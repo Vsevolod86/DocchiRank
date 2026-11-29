@@ -100,7 +100,9 @@ function comparisonSide(anime: Work, members: string[] | undefined, collection: 
         attributes: { [`data-comparison-${side}`]: anime.id, 'data-comparison-carousel': '', 'aria-label': groupLabel(slides.length) },
         contentMarkup: `${slides.join('')}
           <div class="comparison-carousel-controls">
-            <span class="comparison-carousel-position" aria-hidden="true">1 / ${slides.length}</span>
+            <span class="icon-button comparison-carousel-counter" aria-hidden="true">
+              <span class="comparison-carousel-position">1</span><span class="comparison-carousel-divider">/</span><strong>${slides.length}</strong>
+            </span>
             ${renderButton({
                 label: side === 'left' ? 'Пауза карусели слева' : 'Пауза карусели справа',
                 variant: 'icon', className: 'comparison-carousel-pause', attributes: { 'aria-pressed': 'false' },

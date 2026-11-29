@@ -46,7 +46,8 @@ DocchiRank читает копии версии 2 с кратким снимко
         "url": "https://shikimori.io/animes/z9253-steins-gate",
         "communityScore": 9.07, // Дробная оценка сообщества или null.
         "kind": "tv", // Тип аниме, например tv или movie. null означает неизвестный тип.
-        "coverUrl": "https://shikimori.io/system/animes/original/9253.jpg" // HTTP(S)-ссылка или null.
+        "coverUrl": "https://shikimori.io/system/animes/original/9253.jpg", // HTTP(S)-ссылка или null.
+        "franchise": "science_adventure" // Ключ серии Shikimori. Поле необязательно, null означает отсутствие серии.
       }
     ],
     "entries": [ // Записи исходного списка с личными данными.
@@ -94,6 +95,8 @@ DocchiRank читает копии версии 2 с кратким снимко
   }
 }
 ```
+
+Поле `session.input.pendingGroups` содержит подтверждённые стартовые группы ID из `pending`, например `[["9253", "11577"]]`. Поле присутствует, если выбрана хотя бы одна группа. Вопросы внутри неё уже решены и не появляются в журнале.
 
 ### Журнал сравнения
 

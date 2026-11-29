@@ -67,7 +67,9 @@ export class SelectionPersistence {
       error = 'Не удалось сохранить коллекцию в браузере. Прогресс остаётся в этой вкладке. Экспортируй резервную копию.';
     } else if (ticket > this.selectionSequence) {
       this.selectionSequence = ticket;
-      if (!this.remember(id)) error = resumeError;
+      // Новая выборка без сессии не перехватывает кнопку продолжения сохранённого сравнения.
+      const previous = !collection.session && this.resumeId && this.resumeId !== id ? this.store.get(this.resumeId) : null;
+      if (!previous?.session && !this.remember(id)) error = resumeError;
     }
 
     if (this.pendingSaves.get(id) !== ticket) return;

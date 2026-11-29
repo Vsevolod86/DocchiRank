@@ -42,6 +42,7 @@ interface ImportCallbacks {
 /** Выполняет импорт списка и отменяемую подгрузку метаданных. */
 export class ListImport {
   private controller: AbortController | null = null;
+  private refreshId: string | null = null;
   private state: ImportStatus = {
     method: SCREEN_DEFAULTS.importMode, media: DEFAULT_IMPORT_MEDIA, profileInput: '',
     loading: false, cancellable: false, message: '', error: null,
@@ -79,9 +80,10 @@ export class ListImport {
     return demo;
   }
 
-  /** Извлекает ник до начала загрузки и использует его в статусе и запросе. */
-  async importProfile(input: string, media = this.state.media): Promise<void> {
+  /** Загружает новый профиль или обновляет явно переданную текущую коллекцию. */
+  async importProfile(input: string, media = this.state.media, refresh?: Collection): Promise<void> {
     if (this.state.loading) return;
+    this.refreshId = refresh?.id ?? null;
     this.state.media = media;
     let nickname: string;
     try { nickname = parseProfileInput(input); }
@@ -99,7 +101,14 @@ export class ListImport {
         this.state.message = progressMessage({ stage: 'access', loaded: 0 });
         this.callbacks.onChange('profile-verified');
       },
-    }), nickname);
+    }), nickname, refresh);
+  }
+
+  /** Повторяет загрузку с тем же намерением обновить или создать коллекцию. */
+  retryProfile(): Promise<void> {
+    const current = this.callbacks.currentCollection();
+    return this.importProfile(this.state.profileInput, this.state.media,
+      current && current.id === this.refreshId ? current : undefined);
   }
 
   /** Читает выгрузку Shikimori и передаёт её в общий процесс импорта. */
@@ -108,13 +117,14 @@ export class ListImport {
   }
 
   /** Сохраняет полный список и дополняет публичными полями только JSON-выгрузку. */
-  private async importList(method: ImportMethod, read: (options: ImportOptions) => Promise<SourceSnapshot>, input: string): Promise<void> {
+  private async importList(method: ImportMethod, read: (options: ImportOptions) => Promise<SourceSnapshot>,
+    input: string, refresh?: Collection): Promise<void> {
     if (this.state.loading) return;
     this.state.profileInput = input;
     const message = method === 'file' ? 'Читаю JSON-файл…' : '';
     const options = this.start(method, message, method !== 'file');
     try {
-      await this.applyImportedList(await read(options));
+      await this.applyImportedList(await read(options), refresh);
     } catch (error) {
       this.state.message = '';
       if (error instanceof ImportError && error.code === 'cancelled') this.state.message = error.message;
@@ -126,20 +136,30 @@ export class ListImport {
     if (method === 'file') await this.enrichCollection();
   }
 
-  /** Обновляет нужную коллекцию, сохраняя её ID, выборку и кэш метаданных файлового импорта. */
-  private async applyImportedList(snapshot: SourceSnapshot): Promise<void> {
-    const collection = this.callbacks.currentCollection();
-    const { id: profileId, source: sourceKind, nickname } = snapshot.profile;
+  /** Открывает импорт в отдельной коллекции или применяет явное обновление списка. */
+  private async applyImportedList(snapshot: SourceSnapshot, refresh?: Collection): Promise<void> {
+    const next = refresh ? mergeImportedList(refresh, snapshot) : this.createImportedCollection(snapshot);
+    this.callbacks.apply(next, 'import');
+    if (this.state.method === 'profile') this.state.profileInput = snapshot.profile.nickname;
+    this.state.message = `${refresh ? 'Список обновлён' : 'Список загружен'}. Получено записей: ${snapshot.entries.length}.`;
+    await this.callbacks.save(next);
+  }
+
+  /** Различает повторные импорты одного источника, сохраняя его прежние коллекции. */
+  private createImportedCollection(snapshot: SourceSnapshot): Collection {
+    const { id: profileId, source: sourceKind } = snapshot.profile;
     const media = listMedia(snapshot);
     const defaultId = media === 'manga' ? `manga:${sourceKind}:${profileId}` : `${sourceKind}:${profileId}`;
-    const previous = collection?.profile.source === sourceKind && collection.profile.id === profileId && listMedia(collection) === media
-      ? collection : this.store.get(defaultId);
-    const source = previous && sourceKind === 'shikimori-json' ? mergeAnimeMetadata(snapshot, previous.animes) : snapshot;
-    const next = previous ? mergeImportedList(previous, source) : createCollection(source, [], defaultId);
-    this.callbacks.apply(next, 'import');
-    if (this.state.method === 'profile') this.state.profileInput = nickname;
-    this.state.message = `${previous ? 'Список обновлён' : 'Список загружен'}. Получено записей: ${snapshot.entries.length}.`;
-    await this.callbacks.save(next);
+    const saved = this.store.get(defaultId);
+    if (!saved) return createCollection(snapshot, [], defaultId);
+
+    const source = sourceKind === 'shikimori-json' ? mergeAnimeMetadata(snapshot, saved.animes) : snapshot;
+    const next = createCollection(source, [], `collection:${crypto.randomUUID()}`);
+    const names = new Set(this.store.list().filter(collection => listMedia(collection) === media).map(collection => collection.name));
+    let number = 2;
+    while (names.has(`${next.name} (${number})`)) number++;
+    next.name += ` (${number})`;
+    return next;
   }
 
   /** Дополняет импортированный JSON публичными сведениями, сохраняя полученные пакеты при отмене и ошибке. */

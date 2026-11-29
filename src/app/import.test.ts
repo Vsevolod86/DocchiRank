@@ -213,9 +213,14 @@ describe('карточки импорта и восстановление выб
     button('[data-action="load-demo"]').click();
     await vi.waitFor(() => { expect(root.querySelectorAll('input[name="anime"]:checked')).toHaveLength(9); });
     const demo = store.get('demo')!;
-    expect(demo.animes.map(anime => anime.id)).toEqual(['9253', '5114', '32281', '199', '16498', '20583', '2167', '2001', '20']);
+    expect(demo.animes.map(anime => anime.id)).toEqual(['5114', '32281', '199', '16498', '25777', '20583', '2167', '2001', '20']);
     expect(demo.animes.every(anime => anime.coverUrl && anime.communityScore !== null)).toBe(true);
     expect(demo.entries.every(entry => entry.status === 'completed')).toBe(true);
+    button('[data-action="start-comparison"]').click();
+    expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('grouping');
+    expect(root.querySelector('#franchise-groups tbody')?.textContent).toContain('Атака титанов 2');
+    expect(root.querySelector('[data-grouping-count="titles"]')?.textContent).toBe('2 из 2');
+    button('.franchise-setup [data-screen="selection"]').click();
     button('[data-action="select-all"]').click();
     expect(selections.get()).toEqual(saved);
 

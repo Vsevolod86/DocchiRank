@@ -16,6 +16,7 @@ export class PairwiseSorterEngine {
   private readonly sessionId: string;
   private readonly ids: string[];
   private readonly initialKnownPairCount: number;
+  private readonly initialPendingCount: number;
   private readonly comparisonTotal: number;
   private readonly comparisonUpperBound: number;
   private forecastTotal = 0;
@@ -38,7 +39,9 @@ export class PairwiseSorterEngine {
     if (options.strategy !== undefined && !['auto', 'insertion', 'merge'].includes(options.strategy)
       || options.gallopThreshold !== undefined && (!Number.isSafeInteger(options.gallopThreshold) || options.gallopThreshold < 1)
       || options.sessionId !== undefined && (typeof options.sessionId !== 'string' || !options.sessionId.trim())) throw new Error('Некорректные параметры сортировки.');
-    const estimates = estimateComparisons(this.input.known.length, this.input.pending.length);
+    const groups = this.input.pendingGroups ?? [];
+    this.initialPendingCount = this.input.pending.length - groups.reduce((count, group) => count + group.length - 1, 0);
+    const estimates = estimateComparisons(this.input.known.length, this.initialPendingCount);
     const strategy = options.strategy ?? SORTING_SETTINGS.strategy;
     this.options = {
       strategy: strategy === 'auto' ? estimates.selected : strategy,
@@ -48,8 +51,8 @@ export class PairwiseSorterEngine {
     this.sessionId = options.sessionId ?? crypto.randomUUID();
     const knownIds = this.input.known.flat();
     this.ids = [...knownIds, ...this.input.pending];
-    this.initialKnownPairCount = knownIds.length * (knownIds.length - 1) / 2;
-    this.comparisonTotal = this.ids.length * (this.ids.length - 1) / 2 - this.initialKnownPairCount;
+    this.initialKnownPairCount = countPairs(knownIds.length) + groups.reduce((count, group) => count + countPairs(group.length), 0);
+    this.comparisonTotal = countPairs(this.ids.length) - this.initialKnownPairCount;
     this.rebuild();
   }
 
@@ -89,9 +92,13 @@ export class PairwiseSorterEngine {
 
   /** Пересчитывает очередь, сохраняя действующие прямые ответы по оставшимся парам. */
   withPending(pending: readonly Item[]): PairwiseSorterEngine {
+    const pendingIds = pending.map(item => item.id);
+    const selected = new Set(pendingIds);
+    const pendingGroups = this.input.pendingGroups?.map(group => group.filter(id => selected.has(id))).filter(group => group.length > 1);
     const engine = new PairwiseSorterEngine({
       known: this.input.known,
-      pending: pending.map(item => item.id),
+      pending: pendingIds,
+      ...(pendingGroups?.length ? { pendingGroups } : {}),
       queue: priorOrder(pending).map(item => item.id),
     }, this.options);
     const ids = new Set(engine.ids);
@@ -288,7 +295,7 @@ export class PairwiseSorterEngine {
     const answered = this.directPairs.size;
     const { strategy } = this.options;
     const remaining = answered === 0
-      ? forecastComparisons(this.input.known.length, this.input.pending.length, strategy)
+      ? forecastComparisons(this.input.known.length, this.initialPendingCount, strategy)
       : forecastRemainingComparisons(this.input, this.position, strategy, answered);
     this.forecastTotal = Math.min(this.comparisonUpperBound, answered + remaining);
   }
@@ -351,7 +358,7 @@ export class PairwiseSorterEngine {
 
   /** Выбирает детерминированно первую другую неизвестную пару, не исключая тайтлы из сортировки. */
   private findAlternative(excluded: Set<string>): CurrentPair | null {
-    const ids = this.ids;
+    const ids = this.input.pendingGroups ? this.relations.representatives(this.ids) : this.ids;
     const focus = this.waiting ? [this.waiting.leftId, this.waiting.rightId] : [];
     for (const leftId of focus) for (const rightId of ids) {
       if (leftId === rightId || excluded.has(pairKey(leftId, rightId)) || this.relations.compare(leftId, rightId) !== null) continue;
@@ -369,6 +376,11 @@ export class PairwiseSorterEngine {
   private inferredComparisonCount(): number {
     return Math.max(0, this.relations.countKnownPairs() - this.initialKnownPairCount - this.directPairs.size);
   }
+}
+
+/** Считает уникальные неориентированные пары между заданным числом тайтлов. */
+function countPairs(count: number): number {
+  return count < 2 ? 0 : count * (count - 1) / 2;
 }
 
 /** Канонизирует неориентированную пару без ограничений на содержимое ID. */

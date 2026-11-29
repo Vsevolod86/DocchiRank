@@ -11,6 +11,7 @@ export function normalizeSessionInput(input: EngineInput | SessionInput): Sessio
       known: input.known.map(group => group.map(item => item.id)),
       pending: input.pending.map(item => item.id),
       queue: priorOrder(input.pending).map(item => item.id),
+      ...(input.pendingGroups?.length ? { pendingGroups: structuredClone(input.pendingGroups) } : {}),
     };
   }
 
@@ -23,7 +24,11 @@ export function normalizeSessionInput(input: EngineInput | SessionInput): Sessio
     || input.queue.length !== pending.size || queue.size !== pending.size || [...queue].some(id => !pending.has(id))) {
     throw new Error('Повторный ID или несогласованная очередь сравнения.');
   }
-  return structuredClone({ known: input.known, pending: input.pending, queue: input.queue });
+  validatePendingGroups(input.pendingGroups, pending);
+  return structuredClone({
+    known: input.known, pending: input.pending, queue: input.queue,
+    ...(input.pendingGroups?.length ? { pendingGroups: input.pendingGroups } : {}),
+  });
 }
 
 /** Отклоняет несогласованное разделение K/N, а не исправляет его молча. */
@@ -46,6 +51,21 @@ export function validateInput(value: unknown): asserts value is EngineInput {
     group.forEach(check);
   }
   input.pending.forEach(check);
+  validatePendingGroups(input.pendingGroups, new Set(input.pending.map(item => item.id)));
+}
+
+/** Каждая стартовая группа состоит из уникальных ID очереди и содержит минимум два тайтла. */
+function validatePendingGroups(groups: unknown, pending: ReadonlySet<string>): void {
+  if (groups === undefined) return;
+  if (!Array.isArray(groups)) throw new Error('Неверные стартовые группы.');
+  const grouped = new Set<string>();
+  for (const group of groups) {
+    if (!Array.isArray(group) || group.length < 2) throw new Error('В стартовой группе должно быть хотя бы два тайтла.');
+    for (const id of group) {
+      if (!pending.has(id) || grouped.has(id)) throw new Error('В стартовых группах есть повторный ID или тайтл вне очереди.');
+      grouped.add(id);
+    }
+  }
 }
 
 /** Возвращает стабильный предварительный порядок без назначения отношений предпочтения. */
@@ -107,12 +127,14 @@ export function forecastComparisons(knownGroups: number, pending: number, strate
 export function forecastRemainingComparisons(input: SessionInput, position: AlgorithmPosition, strategy: Strategy, answered: number): number {
   if (position.phase === 'done') return 0;
   const { orderedGroups, runs } = position;
-  const knownTitles = input.known.reduce((count, group) => count + group.length, 0);
-  const placedTitles = orderedGroups.reduce((count, group) => count + group.length, 0);
-  const pending = knownTitles + input.pending.length - placedTitles;
+  const groupedMembers = new Set(input.pendingGroups?.flatMap(group => group.slice(1)));
+  const countUnits = (groups: readonly string[][]): number => groups.reduce((count, group) =>
+    count + (groupedMembers.size ? group.filter(id => !groupedMembers.has(id)).length : group.length), 0);
+  const pendingTotal = input.pending.length - groupedMembers.size;
+  const pending = countUnits(input.known) + pendingTotal - countUnits(orderedGroups);
   if (strategy === 'insertion') {
     const forecast = forecastComparisons(orderedGroups.length, pending, strategy);
-    const estimatedSpent = forecastComparisons(input.known.length, input.pending.length - pending, strategy);
+    const estimatedSpent = forecastComparisons(input.known.length, pendingTotal - pending, strategy);
     // Если вставки идут медленнее начальной модели, учитываем фактический темп с запасом.
     const pace = Math.max(1, FORECAST_SETTINGS.insertion.paceMargin * answered / Math.max(1, estimatedSpent));
     return Math.ceil(forecast * pace);
@@ -120,7 +142,7 @@ export function forecastRemainingComparisons(input: SessionInput, position: Algo
 
   const runLengths = runs.map(run => run.length);
   if (position.phase === 'runs') {
-    const scanned = runs.flat().reduce((count, group) => count + group.length, 0);
+    const scanned = runs.reduce((count, run) => count + countUnits(run), 0);
     const unscanned = pending - scanned;
     const blocks = orderedGroups.length ? [orderedGroups.length, ...runLengths] : runLengths;
     // Пока направление не проверено, закладываем короткие блоки для оставшегося хвоста.

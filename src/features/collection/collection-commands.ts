@@ -1,6 +1,7 @@
 import { RATING_DEFAULTS } from '../../config/ratings';
-import { beginComparison, comparisonSelection, updateComparisonSelection } from '../../entities/collection/comparison';
-import type { Collection, Score } from '../../entities/collection/model';
+import { beginComparison, comparisonFranchises, comparisonSelection, updateComparisonSelection } from '../../entities/collection/comparison';
+import type { FranchiseGroup } from '../../entities/collection/comparison';
+import type { Collection, ComparisonMode, Score } from '../../entities/collection/model';
 import { presetRatingCutoffs, ratingAssignments, reconcileRatings, scaleFromCutoffs, scaleToCutoffs, setGroupRating } from '../../entities/collection/ratings';
 import type { RatingCutoffs } from '../../entities/collection/ratings';
 import { PairwiseSorterEngine } from '../../entities/sorting/engine';
@@ -11,10 +12,23 @@ import type { Answer, EngineView, MutationResult } from '../../entities/sorting/
 /** Снимок текущего сравнения, пересмотра и команд оценивания. */
 export interface CollectionView {
   sorting: EngineView | null;
+  franchiseSetup: FranchiseChoice[] | null;
   comparisonError: string | null;
   comparisonRevision: { eventId: string; leftId: string; rightId: string; previousAnswer: Relation } | null;
   comparisonConflict: { answer: Relation; eventIds: string[]; message: string } | null;
   ratingEditor: { center: number; method: 'manual' | 'uniform' | 'bell'; error: string | null };
+}
+
+/** Стартовая группа серии с отметкой, действующей до подтверждения. */
+export interface FranchiseChoice extends FranchiseGroup { checked: boolean; excludedIds: Set<string> }
+
+export const MIN_EDITABLE_FRANCHISE_SIZE = 3;
+
+/** Возвращает подтверждаемые группы как отдельные блоки из двух или более произведений. */
+export function selectedFranchiseGroups(groups: readonly FranchiseChoice[]): string[][] {
+  return groups.filter(group => group.checked)
+    .map(group => group.ids.filter(id => !group.excludedIds.has(id)))
+    .filter(ids => ids.length > 1);
 }
 
 /** Управляет активной коллекцией, сессией и оценками независимо от DOM. */
@@ -23,7 +37,7 @@ export class CollectionCommands {
   private engine: PairwiseSorterEngine | null = null;
   private readonly openedResults = new Set<string>();
   private readonly state: CollectionView = {
-    sorting: null, comparisonError: null, comparisonRevision: null, comparisonConflict: null,
+    sorting: null, franchiseSetup: null, comparisonError: null, comparisonRevision: null, comparisonConflict: null,
     ratingEditor: { center: RATING_DEFAULTS.center, method: 'manual', error: null },
   };
 
@@ -39,6 +53,7 @@ export class CollectionCommands {
   /** Принимает обновлённый снимок коллекции и подготавливает представление её сессии. */
   replaceCollection(collection: Collection): void {
     if (this.active?.id !== collection.id) {
+      this.cancelFranchiseSetup();
       this.state.ratingEditor = { center: RATING_DEFAULTS.center, method: 'manual', error: null };
     }
     if (this.active?.session !== collection.session) {
@@ -71,20 +86,53 @@ export class CollectionCommands {
     return true;
   }
 
-  /** Запускает выбранный сценарий или пересматривает место одного произведения. */
-  startComparison(scenario: Parameters<typeof beginComparison>[1], reviewId?: string): boolean {
-    if (!this.active) return false;
+  /** Продолжает текущий набор или предлагает подтвердить серии перед новой сессией. */
+  startComparison(scenario: ComparisonMode, reviewId?: string, confirmed = false): 'started' | 'grouping' | 'error' {
+    const collection = this.active;
+    if (!collection || (confirmed && !this.state.franchiseSetup)) return 'error';
+
     try {
-      const updated = !reviewId && comparisonSelection(this.active).scenario === scenario
-        ? updateComparisonSelection(this.active) : this.active;
-      this.applyComparison(updated !== this.active ? updated : beginComparison(
-        this.active, reviewId ? 'review' : scenario, reviewId ? [reviewId] : this.active.selectedIds));
-      return true;
+      const updated = !reviewId && comparisonSelection(collection).scenario === scenario
+        ? updateComparisonSelection(collection) : collection;
+      if (updated !== collection) {
+        this.applyComparison(updated);
+        return 'started';
+      }
+
+      const groups = !reviewId && !confirmed ? comparisonFranchises(collection, scenario) : [];
+      if (groups.length) {
+        this.state.franchiseSetup = groups.map(group => ({ ...group, checked: true, excludedIds: new Set<string>() }));
+        this.state.comparisonError = null;
+        return 'grouping';
+      }
+
+      const pendingGroups = confirmed ? selectedFranchiseGroups(this.state.franchiseSetup ?? []) : undefined;
+      this.applyComparison(beginComparison(collection, reviewId ? 'review' : scenario,
+        reviewId ? [reviewId] : collection.selectedIds, pendingGroups));
+      return 'started';
     } catch (error) {
       this.state.comparisonError = error instanceof Error ? error.message : 'Не удалось начать сравнение.';
-      return false;
+      return 'error';
     }
   }
+
+  /** Меняет одну отметку серии или задаёт одно состояние всем группам. */
+  setFranchiseGroups(checked: boolean, key?: string): void {
+    for (const group of this.state.franchiseSetup ?? []) {
+      if (key === undefined || group.key === key) group.checked = checked;
+    }
+  }
+
+  /** Меняет состав включённой группы, сохраняя исключённый тайтл в общем наборе сравнения. */
+  setFranchiseTitle(id: string, checked: boolean): void {
+    const group = this.state.franchiseSetup?.find(choice => choice.ids.includes(id));
+    if (!group?.checked || group.ids.length < MIN_EDITABLE_FRANCHISE_SIZE) return;
+    if (checked) group.excludedIds.delete(id);
+    else group.excludedIds.add(id);
+  }
+
+  /** Отбрасывает неподтверждённый выбор при выходе из подготовки. */
+  cancelFranchiseSetup(): void { this.state.franchiseSetup = null; }
 
   /** Применяет изменённый набор при продолжении, возвращая null, если применять нечего. */
   resumeComparison(): boolean | null {
@@ -203,6 +251,7 @@ export class CollectionCommands {
 
   /** Открывает изменённое сравнение и согласовывает оценки с новым порядком. */
   private applyComparison(collection: Collection): void {
+    this.cancelFranchiseSetup();
     this.replaceCollection(collection);
     this.clearRevision();
     this.state.ratingEditor.error = null;

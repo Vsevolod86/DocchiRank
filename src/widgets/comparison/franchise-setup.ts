@@ -1,0 +1,71 @@
+import { statusLabels, title } from '../../entities/anime/anime-card';
+import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
+import { listMedia } from '../../entities/collection/model';
+import type { Collection } from '../../entities/collection/model';
+import { MIN_EDITABLE_FRANCHISE_SIZE, selectedFranchiseGroups } from '../../features/collection/collection-commands';
+import type { FranchiseChoice } from '../../features/collection/collection-commands';
+import { escapeHtml } from '../../shared/lib/escape-html';
+import { renderButton } from '../../shared/ui/button';
+import { renderInput } from '../../shared/ui/input';
+import { workTableCells } from '../work-table-cells';
+
+/** Показывает флажки серий и выбор состава групп перед первым сравнением. */
+export function franchiseSetupView(collection: Collection, groups: readonly FranchiseChoice[],
+    { displayFields, comparisonError }: { displayFields: Readonly<AnimeDisplayFields>; comparisonError: string | null }): string {
+    const works = new Map(collection.animes.map(work => [work.id, work]));
+    const entries = new Map(collection.entries.map(entry => [entry.animeId, entry]));
+    const statuses = statusLabels(listMedia(collection));
+    const fields = { ...displayFields, russianTitle: displayFields.russianTitle || !displayFields.originalTitle };
+    const orderedGroups = [...groups].sort((left, right) => left.ids.length - right.ids.length);
+    const selectedGroups = selectedFranchiseGroups(groups);
+    const allChecked = groups.every(group => group.checked);
+    const showTitleControls = groups.some(group => group.ids.length >= MIN_EDITABLE_FRANCHISE_SIZE);
+    const totalTitles = groups.reduce((count, group) => count + group.ids.length, 0);
+    const selectedTitles = selectedGroups.reduce((count, ids) => count + ids.length, 0);
+    return `<section class="franchise-setup" aria-labelledby="franchise-setup-heading">
+    <h1 id="franchise-setup-heading" tabindex="-1">Объединить тайтлы одной серии?</h1>
+    <p class="lead">Тайтлы в каждой отмеченной группе получат одно место и одну оценку.${showTitleControls ? '<br>Для объединения отметь хотя бы два тайтла. Остальные будут сравниваться отдельно.' : ''}</p>
+    ${comparisonError ? `<p class="import-error" role="alert">${escapeHtml(comparisonError)}</p>` : ''}
+    <div class="comparison-actions franchise-setup-actions">
+      ${renderButton({ label: 'Начать сравнение', variant: 'primary', attributes: { 'data-action': 'confirm-franchise-groups' } })}
+      ${renderButton({ label: 'К набору', variant: 'text', attributes: { 'data-screen': 'selection' } })}
+    </div>
+    <div class="ordered-result">
+      <div class="result-rating-group">
+        <div class="franchise-setup-toolbar">
+          <div class="franchise-setup-summary" aria-live="polite">
+            <span>Группы <strong data-grouping-count="groups">${selectedGroups.length} из ${groups.length}</strong></span>
+            <span>Тайтлы <strong data-grouping-count="titles">${selectedTitles} из ${totalTitles}</strong></span>
+          </div>
+          ${renderButton({
+        label: allChecked ? 'Снять все отметки' : 'Отметить все', variant: 'text',
+        attributes: { 'data-action': 'toggle-franchise-groups', 'aria-controls': 'franchise-groups' },
+    })}
+        </div>
+        <div class="result-table-wrap" tabindex="0" role="region" aria-label="Тайтлы по сериям">
+        <table id="franchise-groups" class="result-table franchise-group-table" aria-label="Тайтлы по сериям">
+          <thead><tr><th scope="col" class="franchise-group-column">Группа</th>
+            ${showTitleControls ? '<th scope="col" class="franchise-title-column">Тайтл</th>' : ''}
+            <th scope="col" class="result-cover-column"><span class="visually-hidden">Обложка</span></th>
+            <th scope="col" class="result-title-column">Названия</th>
+            ${fields.communityScore ? '<th scope="col" class="result-score-column">Shikimori</th>' : ''}
+            ${fields.userScore ? '<th scope="col" class="result-score-column" aria-label="Моя оценка">Моя</th>' : ''}</tr></thead>
+          ${orderedGroups.map(({ key, ids, checked, excludedIds }) => `<tbody>${ids.map((id, index) => {
+        const work = works.get(id)!;
+        const checkbox = index === 0 ? `<td rowspan="${ids.length}" class="result-rank">${renderInput({
+            type: 'checkbox', name: 'franchise-group', value: key, checked,
+            attributes: { 'aria-label': `Объединить группу «${title(work)}»` },
+        })}</td>` : '';
+        const titleCheckbox = ids.length >= MIN_EDITABLE_FRANCHISE_SIZE ? renderInput({
+            type: 'checkbox', name: 'franchise-title', value: id, checked: !excludedIds.has(id), disabled: !checked,
+            attributes: { 'aria-label': `Включить в группу «${title(work)}»` },
+        }) : '';
+        const titleCell = showTitleControls ? `<td class="franchise-title-toggle">${titleCheckbox}</td>` : '';
+        return `<tr>${checkbox}${titleCell}${workTableCells(work, entries.get(id)!, fields, statuses)}</tr>`;
+    }).join('')}</tbody>`).join('')}
+        </table>
+        </div>
+      </div>
+    </div>
+  </section>`;
+}

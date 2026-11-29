@@ -1,10 +1,11 @@
-import { cover, statusLabels, title } from '../../entities/anime/anime-card';
+import { statusLabels, title } from '../../entities/anime/anime-card';
 import { listMedia } from '../../entities/collection/model';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
 import type { Collection, Score } from '../../entities/collection/model';
 import type { ResultViewData } from '../../features/collection/result-view-data';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderSelect } from '../../shared/ui/select';
+import { workTableCells } from '../work-table-cells';
 
 const ratingOptions = Array.from({ length: 10 }, (_, index) => {
     const value = String(index + 1);
@@ -31,14 +32,8 @@ export function resultTables(collection: Collection, fields: Readonly<AnimeDispl
         const entry = entries.get(id)!;
         const grade = grades[id];
         const russian = escapeHtml(title(anime));
-        const hasRussian = fields.russianTitle && Boolean(anime.russian);
-        const primary = hasRussian ? russian : fields.originalTitle || fields.russianTitle ? escapeHtml(anime.name) : null;
-        const heading = primary === null ? '' : fields.shikimoriLink ? `<a href="${escapeHtml(anime.url)}" target="_blank" rel="noopener noreferrer">${primary}</a>` : `<span>${primary}</span>`;
         return `<tr data-ordered-id="${escapeHtml(id)}" title="${russian}">${index === 0 ? `<th scope="rowgroup" rowspan="${ids.length}" class="result-rank">${rank}</th>` : ''}
-          <td class="result-cover">${cover(anime)}</td>
-          ${showTitles ? `<td class="result-names">${primary === null ? '' : `<span class="result-primary-title" data-card-field="${hasRussian ? 'russianTitle' : 'originalTitle'}" ${hasRussian ? '' : 'lang="en"'}>${heading}</span>`}${hasRussian && fields.originalTitle && anime.name !== anime.russian ? `<span class="result-secondary-title" lang="en" data-card-field="originalTitle">${escapeHtml(anime.name)}</span>` : ''}${fields.status ? `<small data-card-field="status">${entry.status ? statuses[entry.status] : 'Статус неизвестен'}</small>` : ''}</td>` : ''}
-          ${fields.communityScore ? `<td class="result-numeric" data-card-field="communityScore">${anime.communityScore ?? '—'}</td>` : ''}
-          ${fields.userScore ? `<td class="result-numeric" data-card-field="userScore">${entry.originalScore ?? '—'}</td>` : ''}
+          ${workTableCells(anime, entry, fields, statuses)}
           <td>${renderSelect({
             name: 'rating-score', disabled: !editable, value: String(grade ?? ''),
             attributes: { 'data-rating-id': id, 'aria-label': `Новая оценка: ${title(anime)}`,

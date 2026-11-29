@@ -18,7 +18,7 @@ export function startComparisonCarousels(container: HTMLElement): (() => void) |
             active.hidden = true;
             index = (index + 1) % slides.length;
             slides[index]!.hidden = false;
-            position.textContent = `${index + 1} / ${slides.length}`;
+            position.textContent = String(index + 1);
         };
     });
     if (!carousels.length) return null;

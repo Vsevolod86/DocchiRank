@@ -21,10 +21,10 @@ export class Relations {
   private knownPairCount: number | null = null;
   private classSizes: Map<string, number> | null = null;
 
-  /** Инициализирует подтверждённые классы и готовый порядок K без пользовательских ответов. */
-  constructor(input: Pick<SessionInput, 'known' | 'pending'>) {
+  /** Инициализирует исходные равенства и порядок готовой базы до первой пары. */
+  constructor(input: Pick<SessionInput, 'known' | 'pending' | 'pendingGroups'>) {
     [...input.known.flat(), ...input.pending].forEach((id, i) => { this.parents.set(id, id); this.order.set(id, i); });
-    for (const group of input.known) for (const id of group.slice(1)) {
+    for (const group of [...input.known, ...(input.pendingGroups ?? [])]) for (const id of group.slice(1)) {
       this.facts.push({ leftId: group[0]!, rightId: id, answer: 'tie', eventId: null });
       this.parents.set(id, group[0]!);
     }
@@ -88,6 +88,17 @@ export class Relations {
   members(id: string): string[] {
     const root = this.root(id);
     return [...this.parents.keys()].filter(item => this.root(item) === root);
+  }
+
+  /** Сохраняет первый ID каждого класса из стабильного порядка кандидатов. */
+  representatives(ids: readonly string[]): string[] {
+    const seen = new Set<string>();
+    return ids.filter(id => {
+      const root = this.root(id);
+      if (seen.has(root)) return false;
+      seen.add(root);
+      return true;
+    });
   }
 
   /** Стабильно объединяет группы, не создавая новых отношений. */

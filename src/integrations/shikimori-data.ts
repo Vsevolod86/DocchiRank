@@ -145,6 +145,7 @@ function parseWork(value: unknown, media: ListMedia): Work {
     url: httpsUrl(work.url), coverUrl: poster?.mainUrl ? httpsUrl(poster.mainUrl) : null,
     communityScore: communityScore === undefined || communityScore === null || communityScore === 0 ? null : communityScore as number,
     kind,
+    ...(work.franchise !== undefined ? { franchise: optionalText(work.franchise) } : {}),
   };
 }
 

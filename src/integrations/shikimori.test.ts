@@ -35,7 +35,7 @@ describe('импорт Shikimori', () => {
     expect(result.animes[0]).toMatchObject({
       communityScore: 8.76, kind: media === 'manga' ? 'light_novel' : 'tv',
       url: `https://shikimori.io/${media === 'manga' ? 'ranobe' : 'animes'}/1`,
-      coverUrl: 'https://shikimori.io/posters/1.jpg',
+      coverUrl: 'https://shikimori.io/posters/1.jpg', franchise: 'example-series',
     });
     expect(result.animes[1]!.coverUrl).toBeNull();
     expect(fetcher).toHaveBeenCalledTimes(4);
@@ -44,7 +44,7 @@ describe('импорт Shikimori', () => {
     expect(JSON.parse(fetcher.mock.calls[3]![1]!.body as string).query).toContain('page: 2');
     const listQuery = JSON.parse(fetcher.mock.calls[2]![1]!.body as string).query as string;
     expect(listQuery).toContain(`targetType: ${media === 'manga' ? 'Manga' : 'Anime'}`);
-    expect(listQuery).toContain(`${media} { id name russian url score kind poster { mainUrl } }`);
+    expect(listQuery).toContain(`${media} { id name russian url score kind poster { mainUrl } franchise }`);
     for (const [, init] of fetcher.mock.calls) {
       expect(init!.credentials).toBe('omit');
       expect(new Headers(init!.headers).has('Authorization')).toBe(false);
@@ -141,7 +141,7 @@ function page(rates: unknown[]): unknown {
 /** Возвращает запись списка и метаданные первого произведения. */
 function rate(id: number, media: ListMedia = 'anime'): unknown {
   const metadata = id === 1
-    ? { score: 8.76, kind: media === 'manga' ? 'light_novel' : 'tv', poster: { mainUrl: '/posters/1.jpg' } }
+    ? { score: 8.76, kind: media === 'manga' ? 'light_novel' : 'tv', poster: { mainUrl: '/posters/1.jpg' }, franchise: 'example-series' }
     : { poster: null };
   const catalog = media === 'manga' && id === 1 ? 'ranobe' : `${media}s`;
   return {

@@ -39,6 +39,8 @@ export interface Work {
     coverUrl: string | null;
     communityScore: number | null;
     kind?: WorkKind | null;
+    /** Ключ серии в каталоге Shikimori; null означает отсутствие серии. */
+    franchise?: string | null;
     url: string;
 }
 

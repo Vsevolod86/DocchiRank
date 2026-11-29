@@ -149,7 +149,7 @@ main { width: 100%; max-width: var(--workspace-max-width); margin: 0 auto; paddi
   .brand { font-size: 1.4rem; }
   .sidebar-heading { margin: 0 0 1.25rem; }
   .sidebar-actions > .mobile-settings-toggle:not([hidden]) { display: inline-grid; }
-  .sidebar nav { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; }
+  .sidebar nav { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .25rem; }
   .nav-step small, .sidebar-footer { display: none; }
   .nav-step {
     flex-direction: column;
@@ -157,7 +157,7 @@ main { width: 100%; max-width: var(--workspace-max-width); margin: 0 auto; paddi
     padding: .65rem .25rem;
     text-align: center;
   }
-  .nav-step strong { font-size: .875rem; }
+  .nav-step strong { font-size: clamp(.625rem, 2.8vw, .875rem); overflow-wrap: anywhere; }
   main { padding: 1.75rem 1.25rem; }
   .page-footer { padding: 1rem 1.25rem; font-size: .8rem; }
 }

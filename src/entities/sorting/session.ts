@@ -10,10 +10,10 @@ export type Strategy = 'insertion' | 'merge';
 export type Answer = 'left' | 'right' | 'tie' | 'skip';
 
 /** Готовые классы равных K и независимая неупорядоченная очередь N. */
-export interface EngineInput { known: Item[][]; pending: Item[] }
+export interface EngineInput { known: Item[][]; pending: Item[]; pendingGroups?: string[][] }
 
-/** Группы готовой базы, исходный порядок новых тайтлов и очередь сравнений. */
-export interface SessionInput { known: string[][]; pending: string[]; queue: string[] }
+/** Готовая база, новые тайтлы, их очередь и подтверждённые группы без места в рейтинге. */
+export interface SessionInput { known: string[][]; pending: string[]; queue: string[]; pendingGroups?: string[][] }
 
 /** Параметры воспроизводимого цикла; автоматический выбор фиксируется при создании. */
 export interface EngineOptions { strategy?: Strategy | 'auto'; gallopThreshold?: number; sessionId?: string }

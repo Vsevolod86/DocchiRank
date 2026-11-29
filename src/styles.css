@@ -4,20 +4,20 @@
 @import url('./shared/ui/input.css');
 @import url('./shared/ui/card.css');
 
-:root:has(#app :is([data-screen="selection"], [data-screen="result"])[aria-current="step"]) {
+:root:has(#app :is([data-screen="selection"], [data-screen="grouping"], [data-screen="result"])[aria-current="step"]) {
     scrollbar-gutter: stable;
     background-color: var(--surface);
 }
 
-#app:has(:is([data-screen="selection"], [data-screen="result"])[aria-current="step"]) {
+#app:has(:is([data-screen="selection"], [data-screen="grouping"], [data-screen="result"])[aria-current="step"]) {
     background-color: var(--canvas);
 }
 
-:root:not(:has(#app :is([data-screen="selection"], [data-screen="result"])[aria-current="step"])) {
+:root:not(:has(#app :is([data-screen="selection"], [data-screen="grouping"], [data-screen="result"])[aria-current="step"])) {
     scrollbar-width: none;
 }
 
-:root:not(:has(#app :is([data-screen="selection"], [data-screen="result"])[aria-current="step"]))::-webkit-scrollbar {
+:root:not(:has(#app :is([data-screen="selection"], [data-screen="grouping"], [data-screen="result"])[aria-current="step"]))::-webkit-scrollbar {
     display: none;
 }
 
@@ -911,7 +911,7 @@ svg {
 .anime-table-wrap {
     max-width: 100%;
     overflow-x: auto;
-    border: 1px solid var(--line);
+    border: 1px solid var(--control-line);
     border-radius: 12px;
     background: var(--surface);
 }
@@ -954,11 +954,12 @@ svg {
 }
 
 .anime-table thead {
-    background: var(--surface-hover);
-    color: var(--muted);
+    background: var(--table-header-surface);
+    color: var(--text);
 }
 
 .anime-table thead th {
+    border-color: var(--accent-line);
     font-size: .75rem;
     font-weight: 600;
 }
@@ -1016,6 +1017,10 @@ svg {
 
 .anime-table tbody tr:last-child>* {
     border-bottom: 0;
+}
+
+.anime-row:nth-child(even) {
+    background: var(--surface-muted);
 }
 
 .anime-row.selected {
@@ -1192,8 +1197,9 @@ svg {
 }
 
 .comparison-carousel-controls {
+    --carousel-control-size: 1.875rem;
     position: absolute;
-    inset: .35rem .35rem auto;
+    inset: .4375rem .4375rem auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1201,21 +1207,30 @@ svg {
     pointer-events: none;
 }
 
-.comparison-carousel-position {
-    padding: .2rem .25rem;
-    border-radius: .25rem;
-    background: var(--surface);
-    color: var(--text);
-    font-size: .7rem;
+.comparison-carousel-controls > .icon-button { height: var(--carousel-control-size); }
+
+.comparison-carousel-counter {
+    display: inline-flex;
+    justify-content: center;
+    gap: .25rem;
+    width: auto;
+    min-width: var(--carousel-control-size);
+    padding: 0 .4375rem;
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
+.comparison-carousel-divider { color: var(--muted); }
+
 .comparison-carousel-pause {
-    width: 1.75rem;
-    height: 1.75rem;
-    padding: .25rem;
+    width: var(--carousel-control-size);
+    padding: 0;
     pointer-events: auto;
 }
+
+.comparison-carousel-pause:hover { background: var(--accent-hover); }
+.comparison-carousel-pause svg { width: 1rem; height: 1rem; }
 
 .comparison-carousel-pause .carousel-resume-icon,
 .comparison-carousel-pause[aria-pressed="true"] .carousel-pause-icon {

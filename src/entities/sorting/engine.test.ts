@@ -55,6 +55,23 @@ describe('контракты и оценки вопросов', () => {
     }
   });
 
+  it.each<Strategy>(['insertion', 'merge'])('сравнивает стартовые группы целиком и восстанавливает их (%s)', strategy => {
+    const pending = [1, 2, 3, 4, 5].map(id => item(id));
+    const engine = new PairwiseSorterEngine({ known: [], pending, pendingGroups: [['2', '1'], ['4', '3']] }, { strategy });
+    expect(engine.getState().history).toEqual([]);
+    expect(engine.getView().comparisonTotal).toBe(8);
+    expect(engine.getView().remainingEstimate).toBeLessThan(
+      new PairwiseSorterEngine({ known: [], pending }, { strategy }).getView().remainingEstimate,
+    );
+    const adjusted = engine.withPending([item(1), item(3), item(4), item(5)]);
+    expect(adjusted.getState().input.pendingGroups).toEqual([['4', '3']]);
+
+    complete(engine);
+    expect(engine.getView().orderedGroups).toEqual([['1', '2'], ['3', '4'], ['5']]);
+    const restored = PairwiseSorterEngine.restore(engine.getState());
+    expect(restored.getView()).toEqual(engine.getView());
+  });
+
   it('даёт конечный прогноз слияния при неверном размере блока', () => {
     const engine = new PairwiseSorterEngine({ known: [], pending: [1, 2, 3, 4].map(id => item(id)) }, { strategy: 'merge' });
     const { input, progress: { position } } = engine.getState();

@@ -1,4 +1,4 @@
-import { canStartComparison, comparisonFranchises } from '../entities/collection/comparison';
+import { canStartComparison, comparisonFranchises, comparisonSelection, regroupingFranchises } from '../entities/collection/comparison';
 import type { Collection } from '../entities/collection/model';
 import type { CollectionCommands } from '../features/collection/collection-commands';
 import type { ComparisonScenario } from '../features/collection/comparison-scenarios';
@@ -62,7 +62,10 @@ export function navigationAvailability(screen: Screen, collection: Collection | 
     const ready = !loading;
     const hasSession = Boolean(collection?.session);
     const canCompare = collection !== null && canStartComparison(collection, scenario);
+    const mayRegroup = collection !== null && (screen === 'comparison'
+        || screen === 'selection' && comparisonSelection(collection).scenario === scenario);
     const canGroup = screen === 'grouping'
+        || mayRegroup && regroupingFranchises(collection).length > 0
         || screen === 'selection' && collection !== null && canCompare && comparisonFranchises(collection, scenario).length > 0;
     return {
         canCompare,

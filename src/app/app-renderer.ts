@@ -16,11 +16,12 @@ export class AppRenderer {
     private readonly panel: HTMLElement;
     private readonly panelHandleZone: HTMLElement;
     private readonly settingsDialog: SettingsDialog;
+    private readonly statisticsDialog: SettingsDialog;
+    private readonly statisticsContent: HTMLElement;
     private readonly footer: HTMLElement;
     private readonly saveError: HTMLElement;
     private readonly exportButton: HTMLButtonElement;
     private readonly sections = new Map<string, { markup: string; element: Element }>();
-    private readonly openHistory = new Set<string>();
     private previous: AppView | null = null;
     private contentChangedInPlace = false;
     private navigationChangedInPlace = false;
@@ -46,7 +47,13 @@ export class AppRenderer {
             label: 'Настройки', variant: 'icon', className: 'mobile-settings-toggle', hidden: true,
             attributes: { title: 'Настройки', 'data-action': 'open-settings',
                 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'mobile-settings-dialog' },
-            iconPaths: '<path d="M4 7h5m4 0h7M4 17h9m4 0h3"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>',
+            iconPaths: '<path d="M10 3h4l.6 2.5 1 .6 2.5-.7 2 3.5-1.8 1.8v1.2l1.8 1.8-2 3.5-2.5-.7-1 .6L14 20h-4l-.6-2.9-1-.6-2.5.7-2-3.5 1.8-1.8v-1.2L3.9 8.9l2-3.5 2.5.7 1-.6z"/><circle cx="12" cy="11.3" r="2.8"/>',
+          })}
+          ${renderButton({
+            label: 'Статистика', variant: 'icon', className: 'mobile-statistics-toggle', hidden: true,
+            attributes: { title: 'Статистика', 'data-action': 'open-statistics',
+                'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'mobile-statistics-dialog' },
+            iconPaths: '<path d="M4 4v16h16M8 16v-4m5 4V8m5 8V5"/>',
           })}
           </div>
         </div>
@@ -72,6 +79,16 @@ export class AppRenderer {
           })}
         </header>
       </dialog>
+      <dialog class="settings-dialog" id="mobile-statistics-dialog" aria-labelledby="mobile-statistics-heading">
+        <header class="settings-dialog-heading">
+          <h2 id="mobile-statistics-heading">Статистика</h2>
+          ${renderButton({
+            label: 'Закрыть статистику', variant: 'icon', attributes: { 'data-close-settings': 'true' },
+            iconPaths: '<path d="m6 6 12 12M18 6 6 18"/>',
+          })}
+        </header>
+        <div class="statistics-dialog-body"></div>
+      </dialog>
     </div>`;
         this.shell = root.querySelector('.app-shell')!;
         this.navigation = root.querySelector('nav')!;
@@ -84,7 +101,7 @@ export class AppRenderer {
         this.panel.id = 'app-settings-panel';
         this.panelHandleZone = root.querySelector('.sidebar-handle-zone--settings')!;
         this.settingsDialog = new SettingsDialog(
-            root.querySelector('.settings-dialog')!, root.querySelector('.mobile-settings-toggle')!,
+            root.querySelector('#mobile-settings-dialog')!, root.querySelector('.mobile-settings-toggle')!,
             this.panel, this.shell,
             () => {
                 if (this.previous?.screen === 'comparison') {
@@ -92,6 +109,10 @@ export class AppRenderer {
                 }
             },
         );
+        this.statisticsDialog = new SettingsDialog(
+            root.querySelector('#mobile-statistics-dialog')!, root.querySelector('.mobile-statistics-toggle')!,
+        );
+        this.statisticsContent = root.querySelector('.statistics-dialog-body')!;
         bindThemeToggle(root.querySelector('.theme-toggle')!);
         this.bindSidebarHandle(root.querySelector('.sidebar-handle--navigation')!, root.querySelector('.sidebar')!, 'navigation', 'меню');
         this.bindSidebarHandle(root.querySelector('.sidebar-handle--settings')!, this.panel, 'settings', 'боковую панель');
@@ -102,16 +123,25 @@ export class AppRenderer {
         this.settingsDialog.show();
     }
 
-    /** Сверяет подготовленные участки, сохраняя состояние истории и положение прокрутки. */
+    /** Открывает отдельную статистику в мобильной шапке. */
+    showStatistics(): void {
+        this.statisticsContent.innerHTML = this.previous?.mobileStatistics ?? '';
+        this.statisticsDialog.show();
+    }
+
+    /** Сверяет подготовленные участки, сохраняя фокус и положение прокрутки. */
     render(view: AppView, focusHeading: boolean): void {
         const previous = this.previous;
         if (!view.panel || previous?.screen !== view.screen || focusHeading) this.settingsDialog.close();
+        if (!view.mobileStatistics || previous?.screen !== view.screen || focusHeading) this.statisticsDialog.close();
+        this.statisticsDialog.setTitle(view.mobileStatistics ? 'Статистика' : null);
+        if (this.statisticsContent.closest('dialog')?.open && view.mobileStatistics !== previous?.mobileStatistics) {
+            this.statisticsContent.innerHTML = view.mobileStatistics ?? '';
+        }
         const active = this.root.ownerDocument.activeElement;
         const focused = active instanceof HTMLElement && this.root.contains(active) ? active : null;
         const panelScroll = this.panel.scrollTop;
         const sameCollection = previous?.collectionId === view.collectionId;
-        if (!sameCollection) this.openHistory.clear();
-        else if (previous.panel?.sections.history !== view.panel?.sections.history) this.rememberHistory();
 
         if (previous?.navigation !== view.navigation || this.navigationChangedInPlace) {
             this.navigation.innerHTML = view.navigation;
@@ -134,7 +164,7 @@ export class AppRenderer {
             }
         }
         if (previous?.footer !== view.footer) this.footer.innerHTML = view.footer ?? '';
-        this.updatePanel(view.panel, sameCollection);
+        this.updatePanel(view.panel);
         this.resultWidgets.update(this.content, this.panel, view.ratingEditor);
         this.panel.scrollTop = previous?.screen === view.screen ? panelScroll : 0;
         this.previous = view;
@@ -183,7 +213,7 @@ export class AppRenderer {
     }
 
     /** Обновляет секции панели отдельно, сохраняя их порядок и прямых соседей в DOM. */
-    private updatePanel(view: SidePanelView | null, sameCollection: boolean): void {
+    private updatePanel(view: SidePanelView | null): void {
         this.shell.classList.toggle('has-filters', view !== null);
         this.panelHandleZone.hidden = view === null;
         this.settingsDialog.setTitle(view?.label ?? null);
@@ -207,7 +237,7 @@ export class AppRenderer {
         for (const [key, markup] of Object.entries(view.sections)) {
             const previous = this.sections.get(key);
             let element = previous?.element;
-            if (!previous || previous.markup !== markup || !sameCollection && key === 'history') {
+            if (!previous || previous.markup !== markup) {
                 const template = this.root.ownerDocument.createElement('template');
                 template.innerHTML = markup;
                 element = template.content.firstElementChild!;
@@ -215,11 +245,6 @@ export class AppRenderer {
                 if (nextChild === previous?.element) nextChild = element;
                 previous?.element.remove();
                 this.sections.set(key, { markup, element });
-                if (key === 'history') {
-                    for (const entry of element.querySelectorAll<HTMLDetailsElement>('details[data-history-event]')) {
-                        entry.open = this.openHistory.has(entry.dataset.historyEvent!);
-                    }
-                }
             }
             if (element !== nextChild) this.panel.insertBefore(element!, nextChild);
             nextChild = element!.nextElementSibling;
@@ -239,16 +264,6 @@ export class AppRenderer {
             handle.title = label;
             if (!expanded) panel.scrollTop = scrollTop;
         });
-    }
-
-    /** Запоминает открытые записи перед заменой или сворачиванием истории. */
-    private rememberHistory(): void {
-        const history = this.sections.get('history')?.element;
-        if (!history) return;
-        for (const entry of history.querySelectorAll<HTMLDetailsElement>('details[data-history-event]')) {
-            if (entry.open) this.openHistory.add(entry.dataset.historyEvent!);
-            else this.openHistory.delete(entry.dataset.historyEvent!);
-        }
     }
 
     /** Ищет прежний элемент управления по тем же атрибутам, если его участок заменён. */

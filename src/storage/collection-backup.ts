@@ -1,3 +1,5 @@
+import { SORTING_SETTINGS } from '../config/sorting';
+import { trimComparisonArchive } from '../entities/collection/comparison';
 import { createCollection } from '../entities/collection/collection';
 import type { Collection, RatingScale, RatingTransition, Score } from '../entities/collection/model';
 import { scaleToCutoffs } from '../entities/collection/ratings';
@@ -8,7 +10,7 @@ import { cacheSnapshot, validSnapshot } from './snapshot';
 import { BACKUP_SCHEMA_VERSION } from './backup';
 import type { BackupFile } from './backup';
 
-/** Сохраняет полную коллекцию с версиями сессий и сетевыми ссылками вместо изображений. */
+/** Сохраняет коллекцию с недавними действиями и сетевыми ссылками вместо изображений. */
 export function serializeCollectionBackup(collection: Collection): string {
   return JSON.stringify(packCollection(copyCollectionForStorage(collection)), null, 2);
 }
@@ -39,6 +41,9 @@ export function copyCollectionForStorage(collection: Collection): Collection {
 
 /** Готовит проверенную коллекцию к записи, опуская порядок, если его можно восстановить. */
 export function packCollection(collection: Collection): BackupFile {
+  if (comparisonHistorySize(collection) > SORTING_SETTINGS.historyLimit) {
+    throw new Error('Журнал коллекции превышает допустимый предел.');
+  }
   const { session, archivedSessions, orderedIds, ...data } = collection;
   return {
     schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -48,6 +53,12 @@ export function packCollection(collection: Collection): BackupFile {
       ...(archivedSessions ? { archivedSessions: archivedSessions.map(storedSortingSession) } : {}),
     },
   };
+}
+
+/** Считает записи журнала по текущей и архивным сессиям коллекции. */
+export function comparisonHistorySize({ session, archivedSessions }: Pick<BackupFile['collection'], 'session' | 'archivedSessions'>): number {
+  return (session?.history.length ?? 0)
+    + (archivedSessions ?? []).reduce((count, session) => count + session.history.length, 0);
 }
 
 /** Проверяет модель и выводит порядок из сессии в сокращённой копии. */
@@ -80,7 +91,7 @@ function validateCollection(value: unknown, stored = false): Collection {
   return {
     ...collection, name: data.name, orderedIds: [...orderedIds], session, ratings,
     ...(comparisonSelection ? { comparisonSelection } : {}),
-    ...(archivedSessions ? { archivedSessions } : {}),
+    ...(archivedSessions ? { archivedSessions: trimComparisonArchive(archivedSessions, session?.history.length ?? 0) } : {}),
     ...(ratingTransition ? { ratingTransition } : {}),
   };
 }

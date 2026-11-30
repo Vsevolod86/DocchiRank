@@ -24,6 +24,7 @@ export const SCREEN_DEFAULTS = {
         filters: false,
         history: true,
         distribution: false, // Распределение оценок на экране результата.
+        statistics: false, // Изменения оценок на экране результата.
     },
     selectionSettingsCollapsed: false, // Состояние общей панели настроек на экране набора.
     scenario: 'new', // new — с нуля, add — пополнить рейтинг, review — пересмотреть места.

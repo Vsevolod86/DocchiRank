@@ -1,6 +1,7 @@
 import type { Work, Collection } from '../../entities/collection/model';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
+import { checkpointAnswers, recentAnswers } from '../../entities/sorting/checkpoint';
 import { activeActions, effectiveAnswers, isRelation } from '../../entities/sorting/journal';
 import type { SortingEvent } from '../../entities/sorting/session';
 import { cover, title } from '../../entities/anime/anime-card';
@@ -28,7 +29,11 @@ export function historyPanel(collection: Collection, { collapsed, answers, revis
 
 /** Показывает действующие решения всех сессий коллекции от новых к старым. */
 function comparisonHistory(collection: Collection, answers: readonly SortingEvent[], revisionOpen: boolean): string {
-    const archived = (collection.archivedSessions ?? []).map(session => [...effectiveAnswers(activeActions(session.history)).values()]);
+    const archived = (collection.archivedSessions ?? []).map(({ sessionId, checkpoint, history }) => {
+        const actions = activeActions(history, checkpoint?.sequence);
+        const answers = effectiveAnswers(actions, checkpointAnswers(sessionId, checkpoint));
+        return recentAnswers([...answers.values()], checkpoint);
+    });
     const sessions = [answers, ...archived.reverse()];
     const animes = new Map(collection.animes.map(anime => [anime.id, anime]));
     return sessions.map((answers, index) => {
@@ -49,19 +54,13 @@ function historyEntry(event: SortingEvent, animes: ReadonlyMap<string, Work>, cu
     const leftTitle = left ? title(left) : event.leftId ? `Тайтл #${event.leftId}` : '—';
     const rightTitle = right ? title(right) : event.rightId ? `Тайтл #${event.rightId}` : '—';
     const pair = `<span class="history-sequence">${event.sequence}</span><span class="history-pair">${historyPoster(left, leftTitle, event.answer === 'right')}<span class="history-relation" aria-label="${event.answer === 'tie' ? 'Одинаково' : 'Принятое предпочтение'}">${event.answer === 'tie' ? '=' : '/'}</span>${historyPoster(right, rightTitle, event.answer === 'left')}</span>`;
-    if (current) return `<li class="comparison-history-item"><div class="history-row">${pair}
-      ${renderButton({
+    const revise = current ? renderButton({
         label: `Пересмотреть ответ № ${event.sequence}: ${leftTitle} / ${rightTitle}`,
         variant: 'icon', className: 'history-revise-button', disabled: revisionOpen,
         attributes: { 'data-action': 'revise-pair', 'data-event-id': event.id, title: 'Пересмотреть ответ' },
         iconPaths: '<path d="m14 6 4 4M5 19l4-.8L20 7l-4-4L5 14z"/>',
-      })}
-    </div></li>`;
-
-    return `<li><details class="comparison-history-item" data-history-event="${escapeHtml(event.id)}"><summary class="history-row" title="Решение № ${event.sequence}">${pair}
-      <span class="history-edit" aria-hidden="true">⋯</span></summary>
-      <p class="small muted">${escapeHtml(leftTitle)} / ${escapeHtml(rightTitle)}<br>${event.answer === 'tie' ? 'Одинаково' : event.answer === 'left' ? 'Предпочитаю слева' : 'Предпочитаю справа'}</p>
-    </details></li>`;
+    }) : '';
+    return `<li class="history-row">${pair}${revise}</li>`;
 }
 
 /** Подписывает миниатюру и отмечает проигравшую сторону независимо от обложки. */

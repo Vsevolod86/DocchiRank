@@ -1,6 +1,7 @@
 import { cardLink, renderAnimeCard, statusLabels, title } from '../../entities/anime/anime-card';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
 import type { Collection, ListEntry, ListMedia, Work } from '../../entities/collection/model';
+import { canChooseComparisonMode } from '../../entities/collection/comparison';
 import { listMedia } from '../../entities/collection/model';
 import { COMPARISON_SCENARIOS } from '../../features/collection/comparison-scenarios';
 import type { ComparisonScenario } from '../../features/collection/comparison-scenarios';
@@ -30,7 +31,7 @@ export interface SelectionViewOptions {
 /** Показывает доступные произведения с независимыми флажками выбора. */
 export function selectionView(collection: Collection, state: SelectionViewOptions, canCompare: boolean): string {
     const media = listMedia(collection);
-    const details = selectionDetails(collection, state.filters);
+    const details = selectionDetails(collection, state.filters, state.scenario);
     const entries = sortEntries(collection, details.entries, state.listSort);
     const animes = new Map(collection.animes.map(anime => [anime.id, anime]));
     const refresh = collection.profile.source === 'shikimori' ? renderButton({
@@ -78,17 +79,20 @@ function scenarioCards(collection: Collection, state: SelectionViewOptions, canC
     <h2 id="scenario-heading">Что хочешь сделать с рейтингом?</h2>
     <div class="scenario-grid">${COMPARISON_SCENARIOS.map(scenario => {
         const active = state.scenario === scenario.key;
-        const available = scenario.available && (scenario.key === 'new' || collection.orderedIds.length > 0);
+        const available = canChooseComparisonMode(collection, scenario.key);
+        const requirement = collection.orderedIds.length ? 'Нет новых тайтлов без твоей оценки.' : 'Сначала построй порядок.';
+        const selectionHint = scenario.key === 'add' ? 'Выбери новые тайтлы без своей оценки.'
+            : scenario.key === 'review' ? 'Отметь тайтлы, места которых хочешь пересмотреть.' : 'Выбери хотя бы один тайтл.';
         return renderCard({ tag: 'article', padded: false, className: `scenario-card ${active ? 'active' : ''} ${available ? '' : 'unavailable'}`, contentMarkup: `
         <label class="scenario-option">${renderInput({
             type: 'radio', name: 'comparison-scenario', value: scenario.key, checked: active, disabled: !available || state.import.loading,
         })}
           <span><strong class="card-title">${scenario.title}</strong><span class="scenario-description">${scenario.description}</span></span></label>
-        ${!available ? '<p class="scenario-requirement">Сначала построй порядок.</p>' : ''}
+        ${!available ? `<p class="scenario-requirement">${requirement}</p>` : ''}
         ${active ? `<div class="scenario-action">${renderButton({
             label: 'Перейти к сравнению', variant: 'primary', disabled: !canCompare || state.import.loading, attributes: { 'data-action': 'start-comparison' },
         })}
-          <p id="selection-hint" class="muted small" ${canCompare ? 'hidden' : ''}>${collection.selectedIds.length === 0 ? 'Выбери хотя бы один тайтл.' : state.scenario === 'add' ? 'Выбери новые тайтлы, которых ещё нет в порядке.' : 'Сначала построй порядок.'}</p></div>` : ''}
+          <p id="selection-hint" class="muted small" ${canCompare ? 'hidden' : ''}>${selectionHint}</p></div>` : ''}
         ` });
     }).join('')}</div>
     ${collection.session ? renderButton({

@@ -1,5 +1,6 @@
 import type { Collection } from '../entities/collection/model';
 import { resultViewData } from '../features/collection/result-view-data';
+import { selectionFilters } from '../features/selection/filters';
 import { comparisonPage } from '../pages/comparison';
 import type { ComparisonPanelOptions } from '../pages/comparison-panel';
 import { groupingPage } from '../pages/grouping';
@@ -42,11 +43,13 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
   const { displayFields, filters, listSort, collapsedGroups, sorting, comparisonError, comparisonConflict, comparisonRevision } = state;
   const settings = { displayFields, filters, listSort, collapsedGroups, loading: state.import.loading };
   if (screen === 'selection') {
+    const activeFilters = selectionFilters(filters, state.scenario);
     return selectionPage(collection, {
-      cardLayout: state.cardLayout, displayFields, filters, listSort,
+      cardLayout: state.cardLayout, displayFields, filters: activeFilters, listSort,
       scenario: state.scenario, import: state.import, comparisonError, comparisonComplete: sorting?.status === 'complete',
     }, {
-      ...settings, collapsedGroups: { ...collapsedGroups, settings: state.selectionSettingsCollapsed },
+      ...settings, filters: activeFilters, scoreFilterLocked: state.scenario === 'add',
+      collapsedGroups: { ...collapsedGroups, settings: state.selectionSettingsCollapsed },
     }, canCompare);
   }
   if (screen === 'import' || !collection) {
@@ -74,6 +77,6 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
   }
   return resultPage(collection, {
     data: resultViewData(collection, sorting), displayFields, feedback: { sorting, comparisonError, comparisonConflict },
-    editor: state.ratingEditor, distributionCollapsed: collapsedGroups.distribution, panel,
+    editor: state.ratingEditor, distributionCollapsed: collapsedGroups.distribution, statisticsCollapsed: collapsedGroups.statistics, panel,
   });
 }

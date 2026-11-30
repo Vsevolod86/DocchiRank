@@ -1,7 +1,10 @@
 import type { Collection } from '../entities/collection/model';
 import { copyCollectionForStorage } from './collection-backup';
-import { openCollectionDatabase, readCollectionRecords, writeCollectionRecord } from './collection-database';
-import type { CollectionSaveResult } from './collection-database';
+import { deleteCollectionRecord, openCollectionDatabase, readCollectionRecords, writeCollectionRecord } from './collection-database';
+import type { CollectionRevision } from './collection-database';
+
+export type CollectionSaveResult = 'saved' | 'conflict' | 'failed';
+export type CollectionRemovalResult = 'removed' | 'conflict' | 'failed';
 
 /** Граница хранения коллекций: читатель и хранилище владеют разными копиями данных. */
 export interface CollectionStore {
@@ -9,6 +12,8 @@ export interface CollectionStore {
   get(id: string): Collection | null;
   /** Обновляет копию в памяти и сообщает результат постоянной записи после её завершения. */
   set(collection: Collection): Promise<CollectionSaveResult>;
+  /** Удаляет одну коллекцию и сообщает результат после удаления из кэша. */
+  remove(id: string): Promise<CollectionRemovalResult>;
   /** Возвращает независимые копии всех известных коллекций. */
   list(): Collection[];
 }
@@ -29,6 +34,12 @@ export class MemoryCollectionStore implements CollectionStore {
     return 'saved';
   }
 
+  /** Удаляет временную коллекцию из памяти. */
+  async remove(id: string): Promise<CollectionRemovalResult> {
+    this.collections.delete(id);
+    return 'removed';
+  }
+
   /** Перечисляет коллекции без общей изменяемой памяти. */
   list(): Collection[] {
     return Array.from(this.collections.values(), collection => structuredClone(collection));
@@ -38,8 +49,9 @@ export class MemoryCollectionStore implements CollectionStore {
 /** Хранит рабочие копии коллекций и версии, на основе которых вкладка вносит изменения. */
 export class BrowserCollectionStore implements CollectionStore {
   private readonly collections = new Map<string, Collection>();
-  private readonly revisions = new Map<string, number>();
+  private readonly revisions = new Map<string, CollectionRevision>();
   private readonly writes = new Map<string, Promise<CollectionSaveResult>>();
+  private readonly removals = new Set<string>();
 
   /** Связывает рабочие копии с одним соединением IndexedDB. */
   private constructor(private readonly database: IDBDatabase | null) {}
@@ -69,6 +81,7 @@ export class BrowserCollectionStore implements CollectionStore {
 
   /** Ставит снимок в очередь своей коллекции, сохраняя актуальную копию при отказе или конфликте. */
   async set(collection: Collection): Promise<CollectionSaveResult> {
+    if (this.removals.has(collection.id)) return 'conflict';
     let cached: Collection;
     try {
       cached = copyCollectionForStorage(collection);
@@ -84,11 +97,11 @@ export class BrowserCollectionStore implements CollectionStore {
 
     const { id } = cached;
     const write = (this.writes.get(id) ?? Promise.resolve()).then(async (): Promise<CollectionSaveResult> => {
-      const revision = this.revisions.get(id) ?? 0;
       try {
-        const result = await writeCollectionRecord(database, cached, revision);
-        if (result === 'saved') this.revisions.set(id, revision + 1);
-        return result;
+        const result = await writeCollectionRecord(database, cached, this.revisions.get(id) ?? 0);
+        if (typeof result === 'string') return result;
+        this.revisions.set(id, result.revision);
+        return 'saved';
       } catch {
         return 'failed';
       }
@@ -98,6 +111,29 @@ export class BrowserCollectionStore implements CollectionStore {
       return await write;
     } finally {
       if (this.writes.get(id) === write) this.writes.delete(id);
+    }
+  }
+
+  /** Дожидается очереди записи и удаляет рабочую копию после подтверждения транзакции. */
+  async remove(id: string): Promise<CollectionRemovalResult> {
+    const collection = this.collections.get(id);
+    if (!collection) return 'removed';
+    if (this.removals.has(id)) return 'failed';
+
+    this.removals.add(id);
+    try {
+      await this.writes.get(id);
+      if (this.database && collection.profile.source !== 'demo') {
+        const result = await deleteCollectionRecord(this.database, id, this.revisions.get(id) ?? 0);
+        if (result !== 'removed') return result;
+      }
+      this.collections.delete(id);
+      this.revisions.delete(id);
+      return 'removed';
+    } catch {
+      return 'failed';
+    } finally {
+      this.removals.delete(id);
     }
   }
 

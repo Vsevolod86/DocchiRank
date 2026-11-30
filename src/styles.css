@@ -199,6 +199,17 @@ svg {
     color: var(--muted);
 }
 
+.resume-actions {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.resume-actions > .primary {
+    flex: 1;
+    min-width: 0;
+}
+
 .resume-panel select {
     width: 100%;
     min-width: 0;
@@ -393,7 +404,9 @@ svg {
 }
 
 .shikimori-export-dialog,
-.profile-not-found-dialog {
+.profile-not-found-dialog,
+.delete-collection-dialog,
+.backup-preview {
     width: min(32rem, calc(100% - 2rem));
     max-height: calc(100% - 2rem);
     padding: var(--space-lg) var(--space-xl);
@@ -404,7 +417,9 @@ svg {
 }
 
 .shikimori-export-dialog::backdrop,
-.profile-not-found-dialog::backdrop {
+.profile-not-found-dialog::backdrop,
+.delete-collection-dialog::backdrop,
+.backup-preview::backdrop {
     background: var(--backdrop);
 }
 
@@ -416,12 +431,38 @@ svg {
     width: min(25rem, calc(100% - 2rem));
 }
 
-.profile-not-found-dialog h2 {
+.backup-preview {
+    width: max-content;
+    max-width: calc(100% - 2rem);
+}
+
+/* Ширину окна задаёт ряд кнопок, по ней переносятся заголовок и сводка. */
+.backup-preview :is(h2, p) {
+    contain: inline-size;
+}
+
+:is(.profile-not-found-dialog, .delete-collection-dialog, .backup-preview) h2 {
     margin-bottom: var(--space-sm);
+    overflow-wrap: anywhere;
 }
 
 .profile-not-found-dialog footer {
     text-align: end;
+}
+
+.delete-collection-dialog footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-sm);
+    margin-top: var(--space-lg);
+}
+
+.delete-collection-dialog [data-confirm-delete],
+.resume-actions [data-action="delete-collection"]:hover:not(:disabled) {
+    color: var(--danger);
+    border-color: var(--danger-line);
+    background: var(--danger-surface);
 }
 
 .shikimori-export-header {

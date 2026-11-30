@@ -4,8 +4,8 @@ import type { SavedSelection } from '../entities/collection/model';
 export interface SelectionStore {
   /** Читает указатель на доступную для продолжения коллекцию. */
   get(): SavedSelection | null;
-  /** Записывает указатель и сообщает об успехе. */
-  set(selection: SavedSelection): boolean;
+  /** Записывает указатель или очищает его при null. */
+  set(selection: SavedSelection | null): boolean;
 }
 
 // Ключ сохраняет доступ к уже записанному указателю на коллекцию.
@@ -27,11 +27,11 @@ export class BrowserSelectionStore implements SelectionStore {
     }
   }
 
-  /** Сохраняет только ID коллекции. */
-  set(selection: SavedSelection): boolean {
+  /** Сохраняет только ID коллекции или пустой указатель. */
+  set(selection: SavedSelection | null): boolean {
     try {
-      if (!validSelection(selection)) return false;
-      (this.storage ?? window.localStorage).setItem(STORAGE_KEY, JSON.stringify({ collectionId: selection.collectionId }));
+      if (selection !== null && !validSelection(selection)) return false;
+      (this.storage ?? window.localStorage).setItem(STORAGE_KEY, JSON.stringify(selection && { collectionId: selection.collectionId }));
       return true;
     } catch {
       return false;

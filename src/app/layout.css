@@ -23,8 +23,8 @@
 .sidebar-heading { display: flex; justify-content: space-between; align-items: center; gap: .4rem; margin: 0 .25rem 3rem; }
 .brand { display: inline-flex; align-items: center; gap: .7rem; font-size: 1.6rem; font-weight: 750; letter-spacing: -.06em; text-decoration: none; color: var(--text); white-space: nowrap; }
 .sidebar-actions { display: flex; align-items: center; gap: .4rem; }
-.theme-toggle, .mobile-settings-toggle { flex: none; }
-.sidebar-actions > .mobile-settings-toggle { display: none; }
+.theme-toggle, .mobile-settings-toggle, .mobile-statistics-toggle { flex: none; }
+.sidebar-actions > :is(.mobile-settings-toggle, .mobile-statistics-toggle) { display: none; }
 .settings-dialog {
   width: min(28rem, calc(100% - 2rem));
   max-height: calc(100% - 2rem);
@@ -58,7 +58,9 @@
   border: 0;
   overscroll-behavior: contain;
 }
-.settings-dialog .panel-settings > .panel-section-heading { display: none; }
+.settings-dialog .panel-settings > .panel-section-heading,
+#mobile-settings-dialog .rating-statistics { display: none; }
+.statistics-dialog-body { min-width: 0; overflow-y: auto; padding: 1rem; }
 .settings-dialog .settings-subgroups { padding-left: 0; }
 .theme-toggle .theme-sun, .theme-toggle[aria-pressed="true"] .theme-moon { display: none; }
 .theme-toggle[aria-pressed="true"] .theme-sun { display: initial; }
@@ -148,7 +150,7 @@ main { width: 100%; max-width: var(--workspace-max-width); margin: 0 auto; paddi
   }
   .brand { font-size: 1.4rem; }
   .sidebar-heading { margin: 0 0 1.25rem; }
-  .sidebar-actions > .mobile-settings-toggle:not([hidden]) { display: inline-grid; }
+  .sidebar-actions > :is(.mobile-settings-toggle, .mobile-statistics-toggle):not([hidden]) { display: inline-grid; }
   .sidebar nav { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .25rem; }
   .nav-step small, .sidebar-footer { display: none; }
   .nav-step {

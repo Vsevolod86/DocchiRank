@@ -5,6 +5,7 @@ import './entities/anime/anime-card.css';
 import './widgets/anime-card-layout.css';
 import './widgets/comparison-history/history-view.css';
 import './widgets/result/rating-editor.css';
+import './widgets/result/rating-statistics.css';
 import './widgets/result/result-table.css';
 import './widgets/settings/filter-controls.css';
 import { demoSource } from './integrations/demo';

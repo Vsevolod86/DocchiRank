@@ -1,5 +1,5 @@
 import { RATING_DEFAULTS } from '../../config/ratings';
-import { beginComparison, comparisonFranchises, comparisonSelection, updateComparisonSelection } from '../../entities/collection/comparison';
+import { beginComparison, comparisonFranchises, comparisonSelection, regroupingFranchises, trimComparisonArchive, updateComparisonSelection } from '../../entities/collection/comparison';
 import type { FranchiseGroup } from '../../entities/collection/comparison';
 import type { Collection, ComparisonMode, Score } from '../../entities/collection/model';
 import { presetRatingCutoffs, ratingAssignments, reconcileRatings, scaleFromCutoffs, scaleToCutoffs, setGroupRating } from '../../entities/collection/ratings';
@@ -35,6 +35,7 @@ export function selectedFranchiseGroups(groups: readonly FranchiseChoice[]): str
 export class CollectionCommands {
   private active: Collection | null = null;
   private engine: PairwiseSorterEngine | null = null;
+  private regrouping = false;
   private readonly openedResults = new Set<string>();
   private readonly state: CollectionView = {
     sorting: null, franchiseSetup: null, comparisonError: null, comparisonRevision: null, comparisonConflict: null,
@@ -72,6 +73,17 @@ export class CollectionCommands {
     return this.settleRatings();
   }
 
+  /** Закрывает удалённую коллекцию и очищает состояние её сессии. */
+  forgetCollection(id: string): void {
+    this.openedResults.delete(id);
+    if (this.active?.id !== id) return;
+    this.active = null;
+    this.engine = null;
+    this.state.sorting = null;
+    this.cancelFranchiseSetup();
+    this.clearRevision();
+  }
+
   /** Назначает стартовые оценки при первом открытии завершённого результата. */
   initializeRatings(): boolean {
     const view = this.state.sorting;
@@ -92,6 +104,12 @@ export class CollectionCommands {
     if (!collection || (confirmed && !this.state.franchiseSetup)) return 'error';
 
     try {
+      if (confirmed && this.regrouping && this.state.franchiseSetup) {
+        const groups = selectedFranchiseGroups(this.state.franchiseSetup);
+        this.applyComparison(updateComparisonSelection(collection, groups));
+        return 'started';
+      }
+
       const updated = !reviewId && comparisonSelection(collection).scenario === scenario
         ? updateComparisonSelection(collection) : collection;
       if (updated !== collection) {
@@ -116,6 +134,30 @@ export class CollectionCommands {
     }
   }
 
+  /** Открывает слияние для текущей сессии и подставляет уже подтверждённый состав групп. */
+  prepareRegrouping(): boolean {
+    const collection = this.active;
+    const session = collection?.session;
+    if (!collection || !session) return false;
+    const groups = regroupingFranchises(collection);
+    if (!groups.length) return false;
+
+    const previous = new Set(session.input.pending);
+    const grouped = new Set(session.input.pendingGroups?.flat());
+    this.state.franchiseSetup = groups.map(group => {
+      const newGroup = group.ids.filter(id => previous.has(id)).length < 2;
+      const included = group.ids.filter(id => grouped.has(id));
+      return {
+        ...group,
+        checked: newGroup || included.length >= 2,
+        excludedIds: new Set(newGroup || included.length === 0 ? [] : group.ids.filter(id => !grouped.has(id))),
+      };
+    });
+    this.state.comparisonError = null;
+    this.regrouping = true;
+    return true;
+  }
+
   /** Меняет одну отметку серии или задаёт одно состояние всем группам. */
   setFranchiseGroups(checked: boolean, key?: string): void {
     for (const group of this.state.franchiseSetup ?? []) {
@@ -132,7 +174,10 @@ export class CollectionCommands {
   }
 
   /** Отбрасывает неподтверждённый выбор при выходе из подготовки. */
-  cancelFranchiseSetup(): void { this.state.franchiseSetup = null; }
+  cancelFranchiseSetup(): void {
+    this.state.franchiseSetup = null;
+    this.regrouping = false;
+  }
 
   /** Применяет изменённый набор при продолжении, возвращая null, если применять нечего. */
   resumeComparison(): boolean | null {
@@ -273,6 +318,9 @@ export class CollectionCommands {
         return false;
       }
       collection.session = this.engine.getState();
+      if (collection.archivedSessions) {
+        collection.archivedSessions = trimComparisonArchive(collection.archivedSessions, collection.session.history.length);
+      }
       this.state.sorting = this.engine.getView();
       collection.orderedIds = this.state.sorting.orderedGroups.flat();
       if (previousGrades) {

@@ -2,7 +2,7 @@
 export interface SidePanelView {
   className: string;
   label: string;
-  sections: Partial<Record<'distribution' | 'settings' | 'history', string>>;
+  sections: Partial<Record<'distribution' | 'statistics' | 'settings' | 'history', string>>;
 }
 
 /** Разметка отдельного участка страницы и его способ обновления. */
@@ -16,6 +16,7 @@ export interface PageDetail {
 export interface PageView {
   content: string;
   footer?: string;
+  mobileStatistics?: string;
   details: PageDetail[];
   panel: SidePanelView | null;
 }

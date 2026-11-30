@@ -1,14 +1,21 @@
 import type { Collection, ComparisonMode, WorkId } from './model';
 import { ratingAssignments } from './ratings';
 import { PairwiseSorterEngine } from '../sorting/engine';
-import type { Item } from '../sorting/session';
+import { comparisonActionCount } from '../sorting/journal';
+import type { Item, SortingSession } from '../sorting/session';
+import { SORTING_SETTINGS } from '../../config/sorting';
 
-/** Проверяет наличие выбранных произведений и готовой базы для выбранного сценария. */
+/** Проверяет доступность сценария независимо от текущих отметок и фильтров. */
+export function canChooseComparisonMode(collection: Collection, scenario: ComparisonMode): boolean {
+  return scenario === 'new' || collection.orderedIds.length > 0 && comparisonCandidates(collection, scenario).size > 0;
+}
+
+/** Проверяет, что среди отмеченных тайтлов есть кандидаты для запуска сценария. */
 export function canStartComparison(collection: Collection, scenario: ComparisonMode): boolean {
-  if (collection.selectedIds.length === 0) return false;
-  if (scenario === 'new') return true;
+  if (scenario === 'new') return collection.selectedIds.length > 0;
   if (collection.orderedIds.length === 0) return false;
-  return scenario === 'review' || collection.selectedIds.some(id => !collection.orderedIds.includes(id));
+  const candidates = comparisonCandidates(collection, scenario);
+  return collection.selectedIds.some(id => candidates.has(id));
 }
 
 /** Тайтлы одного каталога Shikimori, участвующие в новом цикле сравнения. */
@@ -16,16 +23,15 @@ export interface FranchiseGroup { key: string; ids: WorkId[] }
 
 /** Ищет серии только среди тайтлов, которым предстоит определить место. */
 export function comparisonFranchises(collection: Collection, scenario: ComparisonMode): FranchiseGroup[] {
-  const placed = new Set(scenario === 'add' ? collection.orderedIds : []);
-  const selected = new Set(collection.selectedIds);
-  const groups = new Map<string, FranchiseGroup>();
-  for (const work of collection.animes) {
-    if (!work.franchise || !selected.has(work.id) || placed.has(work.id)) continue;
-    const group = groups.get(work.franchise);
-    if (group) group.ids.push(work.id);
-    else groups.set(work.franchise, { key: work.franchise, ids: [work.id] });
-  }
-  return [...groups.values()].filter(group => group.ids.length > 1);
+  const candidates = scenario === 'new' ? null : comparisonCandidates(collection, scenario);
+  return franchisesForTitles(collection, collection.selectedIds.filter(id => !candidates || candidates.has(id)));
+}
+
+/** Возвращает серии из очереди текущей сессии до первого ответа, включая правки набора. */
+export function regroupingFranchises(collection: Collection): FranchiseGroup[] {
+  const session = collection.session;
+  if (!session?.progress.current || !canRegroup(session)) return [];
+  return franchisesForTitles(collection, comparisonPendingIds(collection, session));
 }
 
 /** Начинает новый цикл, сохраняя готовую базу и подтверждённые группы новых тайтлов. */
@@ -39,11 +45,15 @@ export function beginComparison(collection: Collection, scenario: ComparisonMode
     ? PairwiseSorterEngine.restore(collection.session).getView().orderedGroups
     : collection.orderedIds.map(id => [id]);
   if (scenario !== 'new' && previousGroups.length === 0) throw new Error('Сначала построй исходный порядок.');
-  const chosen = new Set(chosenIds);
-  const knownIds = scenario === 'new' ? [] : previousGroups.map(group => scenario === 'review' ? group.filter(id => !chosen.has(id)) : group).filter(group => group.length > 0);
-  const known = new Set(knownIds.flat());
-  const pendingIds = chosenIds.filter(id => !known.has(id));
-  if (pendingIds.length === 0) throw new Error('В выбранном наборе нет новых произведений для вставки.');
+  const candidates = scenario === 'new' ? null : comparisonCandidates(collection, scenario, previousGroups.flat());
+  const pendingIds = chosenIds.filter(id => !candidates || candidates.has(id));
+  if (pendingIds.length === 0) {
+    throw new Error(scenario === 'review' ? 'Отметь тайтлы, у которых уже есть место в рейтинге.'
+      : 'Отметь новые тайтлы без своей оценки.');
+  }
+  const pendingSet = new Set(pendingIds);
+  const knownIds = scenario === 'new' ? [] : previousGroups
+    .map(group => group.filter(id => !pendingSet.has(id))).filter(group => group.length > 0);
   const item = comparisonItemLookup(collection);
   const engine = new PairwiseSorterEngine({
     known: knownIds.map(group => group.map(item)),
@@ -55,11 +65,15 @@ export function beginComparison(collection: Collection, scenario: ComparisonMode
     : collection.ratings.topScore !== null && previousGroups.length > 0
       ? { scores: ratingAssignments(previousGroups, collection.ratings), changedIds: [...pendingIds] }
       : null;
+  const session = engine.getState();
   return {
     ...structuredClone(collection),
-    session: engine.getState(), orderedIds: engine.getView().orderedGroups.flat(),
+    session, orderedIds: engine.getView().orderedGroups.flat(),
     comparisonSelection: { ids: [...collection.selectedIds], scenario },
-    archivedSessions: [...structuredClone(collection.archivedSessions ?? []), ...(collection.session ? [structuredClone(collection.session)] : [])],
+    archivedSessions: trimComparisonArchive(
+      [...(collection.archivedSessions ?? []), ...(collection.session ? [collection.session] : [])],
+      session.history.length,
+    ),
     ...(ratingTransition ? { ratingTransition } : {}),
   };
 }
@@ -71,28 +85,31 @@ export function comparisonSelection(collection: Collection): NonNullable<Collect
     : { ids: collection.selectedIds });
 }
 
-/** Применяет изменения отметок к незавершённому сравнению, сохраняя готовую базу. */
-export function updateComparisonSelection(collection: Collection): Collection {
+/** Применяет правки набора и подтверждённые до первого ответа группы. */
+export function updateComparisonSelection(collection: Collection, pendingGroups?: string[][]): Collection {
   const session = collection.session;
   if (!session?.progress.current) return collection;
-
+  if (pendingGroups !== undefined && !canRegroup(session)) {
+    throw new Error('Группы можно изменить до первого ответа.');
+  }
+  const groupsChanged = pendingGroups !== undefined && JSON.stringify(pendingGroups) !== JSON.stringify(session.input.pendingGroups ?? []);
   const previousSelection = comparisonSelection(collection);
   const before = new Set(previousSelection.ids);
   const selected = new Set(collection.selectedIds);
-  if (before.size === selected.size && [...before].every(id => selected.has(id))) return collection;
+  if (!groupsChanged && before.size === selected.size && [...before].every(id => selected.has(id))) return collection;
 
   const known = new Set(session.input.known.flat());
-  const pending = new Set(session.input.pending.filter(id => !before.has(id) || selected.has(id)));
-  for (const id of selected) if (!before.has(id) && !known.has(id)) pending.add(id);
+  const pending = new Set(comparisonPendingIds(collection, session));
   if (known.size + pending.size === 0) throw new Error('Выбери хотя бы один тайтл.');
 
   const updated = structuredClone(collection);
   updated.comparisonSelection = { ...previousSelection, ids: [...selected] };
-  if (pending.size === session.input.pending.length && session.input.pending.every(id => pending.has(id))) return updated;
+  if (!groupsChanged && pending.size === session.input.pending.length && session.input.pending.every(id => pending.has(id))) return updated;
 
   const item = comparisonItemLookup(collection);
-  const engine = PairwiseSorterEngine.restore(session).withPending([...pending].map(item));
+  const engine = PairwiseSorterEngine.restore(session).withPending([...pending].map(item), pendingGroups);
   updated.session = engine.getState();
+  if (updated.archivedSessions) updated.archivedSessions = trimComparisonArchive(updated.archivedSessions, updated.session.history.length);
   updated.orderedIds = updated.session.progress.orderedIds;
   if (updated.ratingTransition) {
     const { changedIds, choices } = updated.ratingTransition;
@@ -101,6 +118,60 @@ export function updateComparisonSelection(collection: Collection): Collection {
       Object.entries(choices).filter(([id]) => known.has(id) || pending.has(id)));
   }
   return updated;
+}
+
+/** Оставляет наиболее свежие архивные действия в общем бюджете коллекции. */
+export function trimComparisonArchive(archive: readonly SortingSession[], currentSize: number): SortingSession[] {
+  let budget = SORTING_SETTINGS.historyLimit - currentSize;
+  const recent: SortingSession[] = [];
+  for (let index = archive.length - 1; index >= 0 && budget > 0; index -= 1) {
+    const session = archive[index]!;
+    recent.push(session.history.length > budget
+      ? PairwiseSorterEngine.restore(session).getState(budget) : structuredClone(session));
+    budget -= Math.max(1, session.history.length);
+  }
+  return recent.reverse();
+}
+
+/** Считает возможность слияния по ответам всей сессии, включая свёрнутый журнал. */
+function canRegroup(session: SortingSession): boolean {
+  return (session.checkpoint?.comparisonCount ?? 0) + comparisonActionCount(session.history) === 0;
+}
+
+/** Определяет очередь текущей сессии с учётом ещё не применённых отметок. */
+function comparisonPendingIds(collection: Collection, session: SortingSession): string[] {
+  const previous = comparisonSelection(collection);
+  const before = new Set(previous.ids);
+  const selected = new Set(collection.selectedIds);
+  const known = new Set(session.input.known.flat());
+  const pending = new Set(session.input.pending.filter(id => !before.has(id) || selected.has(id)));
+  const scenario = previous.scenario;
+  const candidates = scenario === 'add' ? comparisonCandidates(collection, scenario, known)
+    : scenario === 'review' ? comparisonCandidates(collection, scenario) : null;
+  for (const id of selected) {
+    if (!before.has(id) && !known.has(id) && (!candidates || candidates.has(id))) pending.add(id);
+  }
+  return [...pending];
+}
+
+/** Собирает только серии с двумя или более тайтлами из переданной очереди. */
+function franchisesForTitles(collection: Collection, ids: readonly string[]): FranchiseGroup[] {
+  const selected = new Set(ids);
+  const groups = new Map<string, FranchiseGroup>();
+  for (const work of collection.animes) {
+    if (!work.franchise || !selected.has(work.id)) continue;
+    const group = groups.get(work.franchise);
+    if (group) group.ids.push(work.id);
+    else groups.set(work.franchise, { key: work.franchise, ids: [work.id] });
+  }
+  return [...groups.values()].filter(group => group.ids.length > 1);
+}
+
+/** Определяет кандидатов на пересмотр или дополнение по существующему порядку. */
+function comparisonCandidates(collection: Collection, scenario: 'review' | 'add', orderedIds: Iterable<string> = collection.orderedIds): Set<string> {
+  const ordered = new Set(orderedIds);
+  if (scenario === 'review') return ordered;
+  return new Set(collection.entries.filter(entry => entry.originalScore === null && !ordered.has(entry.animeId)).map(entry => entry.animeId));
 }
 
 /** Готовит неизменяемый снимок тайтла для движка по данным текущей коллекции. */

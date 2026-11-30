@@ -44,6 +44,22 @@ export class SelectionPersistence {
     return true;
   }
 
+  /** Удаляет сохранение и переключает быстрый доступ, если он указывал на удалённую запись. */
+  async remove(id: string): Promise<string | null> {
+    const result = await this.store.remove(id);
+    if (result === 'conflict') return 'Сохранение изменилось в другой вкладке. Обнови страницу и проверь его перед удалением.';
+    if (result === 'failed') return 'Не удалось удалить сохранение. Попробуй ещё раз.';
+
+    this.saveErrors.delete(id);
+    const savedId = this.selectionStore?.get()?.collectionId;
+    if (this.resumeId === id) this.resumeId = savedId === id ? null : savedId ?? null;
+    if (this.selectionStore && savedId === id) {
+      const next = this.summary().resumeCollectionId;
+      this.selectionStore.set(next === null ? null : { collectionId: next });
+    }
+    return null;
+  }
+
   /** Обновляет указатель после открытия без повторной записи коллекции. */
   rememberOpened(collection: Collection): void {
     if (this.pendingSaves.has(collection.id) || this.saveErrors.has(collection.id)) return;

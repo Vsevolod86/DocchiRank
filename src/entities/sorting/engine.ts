@@ -2,13 +2,14 @@ import { FORECAST_SETTINGS, SORTING_SETTINGS } from '../../config/sorting';
 import { estimateComparisons, forecastComparisons, forecastRemainingComparisons, normalizeSessionInput, priorOrder } from './contracts';
 import { insertion, naturalMerge } from './algorithms';
 import type { SortProgram } from './algorithms';
-import { activeActions, effectiveAnswers, isRelation } from './journal';
+import { activeActions, comparisonActionCount, effectiveAnswers, isRelation } from './journal';
+import { checkpointAnswers, checkpointHistory, readCheckpoint, readRecentHistory, recentAnswers } from './checkpoint';
 import { RelationConflict, Relations } from './relations';
 import type { Relation } from './relations';
 import { storedSortingSession } from './session';
-import type { AlgorithmPosition, Answer, CurrentPair, EngineInput, EngineOptions, EngineView, Item, MutationResult, SessionInput, SortingEvent, SortingSession, StoredSortingSession, Strategy } from './session';
+import type { AlgorithmPosition, Answer, ComparisonCheckpoint, CurrentPair, EngineInput, EngineOptions, EngineView, Item, MutationResult, SessionInput, SortingEvent, SortingSession, StoredSortingSession, Strategy } from './session';
 
-/** Независимый интерактивный сортировщик с доказуемыми отношениями и полным журналом действий. */
+/** Интерактивный сортировщик с доказуемыми отношениями и ограниченным журналом действий. */
 export class PairwiseSorterEngine {
   private static readonly validatedStates = new Map<string, SortingSession>();
   private readonly input: SessionInput;
@@ -21,6 +22,7 @@ export class PairwiseSorterEngine {
   private readonly comparisonUpperBound: number;
   private forecastTotal = 0;
   private history: SortingEvent[] = [];
+  private checkpoint: ComparisonCheckpoint | undefined;
   private active: SortingEvent[] = [];
   private answers: SortingEvent[] = [];
   private relations!: Relations;
@@ -64,37 +66,47 @@ export class PairwiseSorterEngine {
       throw new Error('Неизвестная версия сессии.');
     }
     const engine = new PairwiseSorterEngine(session.input, { ...session.options, sessionId: session.sessionId });
-    const firstAction = session.history.findIndex(event => event?.type !== 'reuse');
-    const reusedCount = firstAction === -1 ? session.history.length : firstAction;
-    engine.loadReusedAnswers(session.history.slice(0, reusedCount));
-    for (const event of session.history.slice(reusedCount)) {
-      if (!event || typeof event !== 'object' || !Array.isArray(event.affectedIds)) throw new Error('Некорректное событие журнала.');
-      let result: MutationResult;
-      if (event.type === 'answer') result = engine.answer(event.answer as Answer);
-      else if (event.type === 'undo') result = engine.undo();
-      else if (event.type === 'revise') result = engine.revise(event.targetEventId!, event.answer as Answer, event.affectedIds.length > 0);
-      else throw new Error('Неизвестное действие в журнале.');
-      if (!result.ok || !same(engine.history[engine.history.length - 1], event)) throw new Error('Нарушена последовательность событий журнала.');
-    }
-    const snapshot = engine.getState();
+    if (session.checkpoint !== undefined) {
+      const ids = new Set(engine.ids);
+      engine.checkpoint = readCheckpoint(session.checkpoint, ids);
+      engine.history = readRecentHistory(session.history, engine.checkpoint, engine.sessionId, ids);
+      engine.rebuild();
+    } else engine.replayHistory(session.history);
+    const snapshot = engine.snapshot();
     const expected = 'progress' in session ? snapshot : storedSortingSession(snapshot);
     if (!same(expected, value)) throw new Error('Состояние не соответствует исходным данным и журналу.');
     return engine;
+  }
+
+  /** Воспроизводит сессию без контрольного состояния, проверяя каждую показанную пару. */
+  private replayHistory(history: SortingEvent[]): void {
+    const firstAction = history.findIndex(event => event?.type !== 'reuse');
+    const reusedCount = firstAction === -1 ? history.length : firstAction;
+    this.loadReusedAnswers(history.slice(0, reusedCount));
+    for (const event of history.slice(reusedCount)) {
+      if (!event || typeof event !== 'object' || !Array.isArray(event.affectedIds)) throw new Error('Некорректное событие журнала.');
+      let result: MutationResult;
+      if (event.type === 'answer') result = this.answer(event.answer as Answer);
+      else if (event.type === 'undo') result = this.undo();
+      else if (event.type === 'revise') result = this.revise(event.targetEventId!, event.answer as Answer, event.affectedIds.length > 0);
+      else throw new Error('Неизвестное действие в журнале.');
+      if (!result.ok || !same(this.history.at(-1), event)) throw new Error('Нарушена последовательность событий журнала.');
+    }
   }
 
   /** Копирует известный неизменённый снимок, иначе выполняет полную проверку журнала. */
   static copyValidatedState(value: unknown): SortingSession {
     const sessionId = value && typeof value === 'object' ? (value as { sessionId?: unknown }).sessionId : null;
     const cached = typeof sessionId === 'string' ? this.validatedStates.get(sessionId) : undefined;
-    if (cached && (same(cached, value) || same(storedSortingSession(cached), value))) return copySession(cached);
+    if (cached && cached.history.length <= SORTING_SETTINGS.historyLimit && (same(cached, value) || same(storedSortingSession(cached), value))) return copySession(cached);
     return this.restore(value).getState();
   }
 
-  /** Пересчитывает очередь, сохраняя действующие прямые ответы по оставшимся парам. */
-  withPending(pending: readonly Item[]): PairwiseSorterEngine {
+  /** Пересчитывает очередь, сохраняя ответы по оставшимся парам и принимая новые стартовые группы. */
+  withPending(pending: readonly Item[], confirmedGroups?: string[][]): PairwiseSorterEngine {
     const pendingIds = pending.map(item => item.id);
     const selected = new Set(pendingIds);
-    const pendingGroups = this.input.pendingGroups?.map(group => group.filter(id => selected.has(id))).filter(group => group.length > 1);
+    const pendingGroups = confirmedGroups ?? this.input.pendingGroups?.map(group => group.filter(id => selected.has(id))).filter(group => group.length > 1);
     const engine = new PairwiseSorterEngine({
       known: this.input.known,
       pending: pendingIds,
@@ -107,13 +119,28 @@ export class PairwiseSorterEngine {
     return engine;
   }
 
-  /** Возвращает изолированный JSON-снимок, включая остановленный поиск и текущую пару. */
-  getState(): SortingSession {
+  /** Возвращает снимок, сворачивая журнал до общего или меньшего архивного лимита. */
+  getState(limit: number = SORTING_SETTINGS.historyLimit): SortingSession {
+    if (!Number.isInteger(limit) || limit < 0 || limit > SORTING_SETTINGS.historyLimit) {
+      throw new Error('Некорректный предел журнала сравнений.');
+    }
+    if (this.history.length > limit) {
+      const { checkpoint, recent } = checkpointHistory(this.sessionId, this.checkpoint, this.history, limit);
+      this.checkpoint = checkpoint;
+      this.history = recent;
+      this.active = recentAnswers(this.active, checkpoint);
+    }
+    return this.snapshot();
+  }
+
+  /** Снимает текущее состояние без изменения журнала, в том числе для проверки при загрузке. */
+  private snapshot(): SortingSession {
     const orderedIds = this.ordered.flat();
     const placed = new Set(orderedIds);
     const pendingIds = this.ids.filter(id => !placed.has(id));
     const snapshot: SortingSession = { ...structuredClone({
       schemaVersion: 2, algorithmVersion: 1, sessionId: this.sessionId, input: this.input, options: this.options,
+      ...(this.checkpoint ? { checkpoint: this.checkpoint } : {}),
       progress: { orderedIds, pendingIds,
         comparisonCount: this.answers.filter(event => isRelation(event.answer)).length, orderedGroups: this.ordered, current: this.current, position: this.position },
     }), history: copyEvents(this.history) };
@@ -147,12 +174,12 @@ export class PairwiseSorterEngine {
       } : null,
       orderedGroups,
       pendingIds: this.ids.filter(id => !placed.has(id)),
-      comparisonCount: this.history.filter(event => event.type === 'revise' || (event.type === 'answer' || event.type === 'reuse') && isRelation(event.answer)).length,
+      comparisonCount: (this.checkpoint?.comparisonCount ?? 0) + comparisonActionCount(this.history),
       directComparisonCount, comparisonTotal: this.comparisonTotal, comparisonUpperBound: this.comparisonUpperBound, inferredComparisonCount,
       canSkip: this.hasAlternative(),
       status, strategy, canUndo: this.active.length > 0,
       remainingEstimate, progressPercent: status === 'complete' ? 100 : Math.min(99, Math.round(100 * directComparisonCount / estimatedTotal)),
-      activeAnswers: copyEvents(this.answers),
+      activeAnswers: copyEvents(recentAnswers(this.answers, this.checkpoint)),
     };
   }
 
@@ -167,7 +194,7 @@ export class PairwiseSorterEngine {
     return { ok: true };
   }
 
-  /** Отменяет последнее действующее действие, сохраняя отменённое событие в полном журнале. */
+  /** Отменяет последнее доступное действие, сохраняя запись об отмене. */
   undo(): MutationResult {
     const previous = this.active[this.active.length - 1];
     if (!previous) return { ok: false };
@@ -180,12 +207,12 @@ export class PairwiseSorterEngine {
   revise(eventId: string, answer: Answer, discardConflicts = false): MutationResult {
     if (!['left', 'right', 'tie'].includes(answer)) throw new Error('Для пересмотра выбери левое, правое или равенство.');
     const previous = this.answers.find(event => event.id === eventId);
-    if (!previous || !isRelation(previous.answer)) return { ok: false };
+    if (!previous || previous.sequence <= (this.checkpoint?.sequence ?? 0) || !isRelation(previous.answer)) return { ok: false };
     const dropped = new Set<string>();
     while (true) {
       const event = this.event('revise', { targetEventId: eventId, leftId: previous.leftId, rightId: previous.rightId, answer, affectedIds: [...dropped] });
       try {
-        this.prepare([...this.history, event]);
+        this.prepare(activeActions([...this.history, event], this.checkpoint?.sequence), checkpointAnswers(this.sessionId, this.checkpoint));
         this.history.push(event); this.rebuild();
         return { ok: true };
       } catch (error) {
@@ -213,19 +240,18 @@ export class PairwiseSorterEngine {
       pairs.add(pair);
       this.history.push(this.event('reuse', { leftId, rightId, answer }));
     }
-    this.restart(this.history);
+    this.restart([...this.history]);
   }
 
   /** Создаёт последовательный ID без зависимости от настенных часов. */
   private event(type: SortingEvent['type'], fields: Partial<SortingEvent> = {}): SortingEvent {
-    const sequence = this.history.length + 1;
+    const sequence = (this.checkpoint?.sequence ?? 0) + this.history.length + 1;
     return { id: `${this.sessionId}:${sequence}`, sequence, type, leftId: null, rightId: null, answer: null, targetEventId: null, affectedIds: [], ...fields };
   }
 
   /** Выводит активные действия и отношения, не меняя живое состояние до успешной проверки. */
-  private prepare(history: SortingEvent[]): { active: SortingEvent[]; answers: SortingEvent[]; relations: Relations } {
-    const active = activeActions(history);
-    const answers = [...effectiveAnswers(active).values()];
+  private prepare(active: SortingEvent[], base: SortingEvent[] = []): { active: SortingEvent[]; answers: SortingEvent[]; relations: Relations } {
+    const answers = [...effectiveAnswers(active, base).values()];
     const relations = new Relations(this.input);
     for (const event of answers) if (isRelation(event.answer)) relations.add({ leftId: event.leftId!, rightId: event.rightId!, answer: event.answer, eventId: event.id });
     return { active, answers, relations };
@@ -233,10 +259,15 @@ export class PairwiseSorterEngine {
 
   /** Перезапускает поиск по действующим отношениям после отмены или пересмотра. */
   private rebuild(): void {
-    const actions = activeActions(this.history);
-    const firstAction = actions.findIndex(event => event.type !== 'reuse');
-    const reusedCount = firstAction === -1 ? actions.length : firstAction;
-    this.restart(actions.slice(0, reusedCount));
+    const checkpoint = this.checkpoint;
+    const frozen = checkpointAnswers(this.sessionId, checkpoint);
+    const restart = checkpoint?.restart ?? 0;
+    const base = frozen.filter(event => event.sequence <= restart);
+    const recent = activeActions(this.history, checkpoint?.sequence);
+    const firstAction = recent.findIndex(event => event.type !== 'reuse');
+    const reusedCount = firstAction === -1 ? recent.length : firstAction;
+    const actions = [...recent.slice(0, reusedCount), ...frozen.filter(event => event.sequence > restart), ...recent.slice(reusedCount)];
+    this.restart(actions.slice(0, reusedCount), base);
     for (let index = reusedCount; index < actions.length; index++) {
       const event = actions[index]!;
       if (event.type === 'answer' && (isRelation(event.answer) || event.answer === 'skip')) {
@@ -244,13 +275,14 @@ export class PairwiseSorterEngine {
           throw new Error(event.answer === 'skip' ? 'Пропуск не соответствует показанной паре.' : 'Журнал не соответствует показанным парам.');
         }
         this.applyAnswer(event, event.answer, false);
-      } else this.restart(actions.slice(0, index + 1));
+      } else this.restart(actions.slice(0, index + 1), base);
     }
+    this.active = recentAnswers(this.active, checkpoint);
   }
 
   /** Пересчитывает границы после действий, меняющих очередь или действующие свидетельства. */
-  private restart(history: SortingEvent[]): void {
-    const state = this.prepare(history);
+  private restart(history: SortingEvent[], base: SortingEvent[] = []): void {
+    const state = this.prepare(history, base);
     this.active = state.active; this.answers = state.answers; this.relations = state.relations;
     this.directPairs = new Set(this.answers.filter(event => isRelation(event.answer)).map(event => pairKey(event.leftId!, event.rightId!)));
     this.skippedPairs = new Set(this.answers.filter(event => event.answer === 'skip').map(event => pairKey(event.leftId!, event.rightId!)));

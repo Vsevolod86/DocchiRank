@@ -1,0 +1,40 @@
+import type { RatingChange } from '../../features/collection/result-view-data';
+import { escapeHtml } from '../../shared/lib/escape-html';
+import { panelGroupToggle } from '../panel-group-toggle';
+
+const buckets = [
+    { change: -2, label: '≤-2', description: 'Снизились на 2 и больше' },
+    { change: -1, label: '-1', description: 'Снизились на 1' },
+    { change: 0, label: '0', description: 'Без изменений' },
+    { change: 1, label: '+1', description: 'Выросли на 1' },
+    { change: 2, label: '≥+2', description: 'Выросли на 2 и больше' },
+    { change: 'new', label: 'Без оценки', description: 'Раньше без оценки' },
+] as const satisfies readonly { change: RatingChange; label: string; description: string }[];
+
+/** Показывает число тайтлов по величинам изменения старой оценки. */
+export function ratingStatistics(chart: string, collapsed: boolean): string {
+    return `<section class="panel-section rating-statistics ${collapsed ? 'is-collapsed' : ''}" aria-labelledby="rating-statistics-heading">
+    <div class="panel-section-heading"><h2 id="rating-statistics-heading">${panelGroupToggle('statistics', 'Статистика', collapsed)}</h2></div>
+    <div id="panel-statistics-options" class="panel-section-content" ${collapsed ? 'hidden' : ''}>
+      ${chart}
+    </div>
+  </section>`;
+}
+
+/** Строит столбики с общей шкалой и текстовыми подписями для всех категорий. */
+export function ratingChangeChart(changes: ReadonlyMap<string, RatingChange>): string {
+    if (!changes.size) return '<p class="small muted">Оценки ещё не назначены.</p>';
+    const counts = new Map<RatingChange, number>();
+    for (const change of changes.values()) counts.set(change, (counts.get(change) ?? 0) + 1);
+    const maximum = Math.max(1, ...counts.values());
+    const bars = buckets.map(bucket => ({ ...bucket, count: counts.get(bucket.change) ?? 0 }));
+    const description = bars.map(bar => `${bar.description}: ${bar.count}`).join(', ');
+    return `<figure class="rating-change-chart" role="img" aria-label="${escapeHtml(`Изменения оценок, число тайтлов. ${description}`)}">
+    ${bars.map(({ change, label, description, count }) => `<div class="rating-change-column" data-rating-change="${change}" title="${escapeHtml(`${description}: ${count}`)}">
+      <div class="rating-change-track">
+        ${count ? `<div class="rating-change-bar" style="height:${100 * count / maximum}%"><span class="rating-change-count">${count}</span></div>` : ''}
+      </div>
+      <span class="rating-change-label">${escapeHtml(label)}</span>
+    </div>`).join('')}
+  </figure>`;
+}

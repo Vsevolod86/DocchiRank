@@ -69,7 +69,7 @@ function collection(): Collection {
   return createCollection({
     profile: { id: '42', nickname: 'User', source: 'shikimori', url: null },
     animes: ['1', '2', '3', '4'].map(id => ({ id, name: id, russian: null, coverUrl: null, communityScore: 8, url: `https://shikimori.io/animes/${id}` })),
-    entries: ['1', '2', '3', '4'].map(id => ({ id, animeId: id, status: 'completed', originalScore: 8, importedAt: '2026-11-19T00:00:00Z' })),
+    entries: ['1', '2', '3', '4'].map(id => ({ id, animeId: id, status: 'completed', originalScore: id === '4' ? null : 8, importedAt: '2026-11-19T00:00:00Z' })),
   }, ['1', '2', '3', '4'], 'collection');
 }
 

@@ -1,4 +1,4 @@
-/** Перемещает одну панель настроек между оболочкой и мобильным диалогом. */
+/** Управляет мобильным диалогом и при необходимости переносит в него боковую панель. */
 export class SettingsDialog {
     private readonly heading: HTMLElement;
     private readonly toggleVisibility: ResizeObserver | null;
@@ -7,9 +7,9 @@ export class SettingsDialog {
     constructor(
         private readonly dialog: HTMLDialogElement,
         private readonly toggle: HTMLButtonElement,
-        private readonly panel: HTMLElement,
-        private readonly desktopHost: HTMLElement,
-        private readonly onToggleFocused: () => void,
+        private readonly panel?: HTMLElement,
+        private readonly desktopHost?: HTMLElement,
+        private readonly onToggleFocused?: () => void,
     ) {
         this.heading = dialog.querySelector('h2')!;
         this.toggleVisibility = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(([entry]) => {
@@ -32,7 +32,7 @@ export class SettingsDialog {
     /** Открывает окно и следит за видимостью кнопки при изменении ширины. */
     show(): void {
         if (this.toggle.hidden || this.dialog.open) return;
-        this.dialog.append(this.panel);
+        if (this.panel) this.dialog.append(this.panel);
         this.dialog.showModal();
         this.toggle.setAttribute('aria-expanded', 'true');
         this.toggleVisibility?.observe(this.toggle);
@@ -46,10 +46,10 @@ export class SettingsDialog {
 
     /** Возвращает панель и восстанавливает фокус также при закрытии по Escape. */
     private restorePanel(): void {
-        if (this.dialog.open || this.panel.parentElement !== this.dialog) return;
+        if (this.dialog.open || this.toggle.getAttribute('aria-expanded') !== 'true') return;
         this.toggleVisibility?.disconnect();
         this.toggle.setAttribute('aria-expanded', 'false');
-        this.desktopHost.append(this.panel);
-        if (this.dialog.ownerDocument.activeElement === this.toggle) this.onToggleFocused();
+        if (this.panel?.parentElement === this.dialog) this.desktopHost?.append(this.panel);
+        if (this.dialog.ownerDocument.activeElement === this.toggle) this.onToggleFocused?.();
     }
 }

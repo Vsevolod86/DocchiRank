@@ -1,11 +1,13 @@
 import { comparisonSelection } from '../../entities/collection/comparison';
-import type { Collection } from '../../entities/collection/model';
+import type { Collection, ComparisonMode } from '../../entities/collection/model';
 import { visibleEntries } from './filters';
 import type { DisplayFilters } from './filters';
 
 /** Готовит видимые записи и состояние выборки для счётчика и массового действия. */
-export function selectionDetails(collection: Collection, filters: DisplayFilters) {
-  const entries = visibleEntries(collection, filters);
+export function selectionDetails(collection: Collection, filters: DisplayFilters, scenario: ComparisonMode) {
+  const visible = visibleEntries(collection, filters);
+  const ordered = scenario === 'review' ? new Set(collection.orderedIds) : null;
+  const entries = ordered ? visible.filter(entry => ordered.has(entry.animeId)) : visible;
   const selected = new Set(collection.selectedIds);
   const visibleSelected = entries.filter(entry => selected.has(entry.animeId)).length;
   const hidden = selected.size - visibleSelected;
@@ -28,8 +30,8 @@ export function selectAnime(collection: Collection, id: string, checked: boolean
 }
 
 /** Переключает видимые отметки, сохраняя выбор скрытых произведений. */
-export function toggleVisibleSelection(collection: Collection, filters: DisplayFilters): boolean {
-  const { entries, selected, allSelected } = selectionDetails(collection, filters);
+export function toggleVisibleSelection(collection: Collection, filters: DisplayFilters, scenario: ComparisonMode): boolean {
+  const { entries, selected, allSelected } = selectionDetails(collection, filters, scenario);
   if (entries.length === 0) return false;
   for (const { animeId } of entries) {
     if (allSelected) selected.delete(animeId);

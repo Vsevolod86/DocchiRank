@@ -151,6 +151,7 @@ describe('выбор групп и карточек', () => {
   it('показывает три сценария и открывает дополнение и пересмотр только при готовом порядке', async () => {
     expect(root.querySelectorAll('.scenario-card')).toHaveLength(3);
     expect(root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="add"]')!.disabled).toBe(true);
+    expect(root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="review"]')!.disabled).toBe(true);
     const collection = store.get('demo')!;
     collection.orderedIds = ['5114', '1'];
     store.set(collection);
@@ -162,9 +163,65 @@ describe('выбор групп и карточек', () => {
     });
     root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="review"]')!.click();
     expect(root.querySelector('.scenario-card.active input')!.getAttribute('value')).toBe('review');
+    expect(cardIds().sort()).toEqual(['1', '5114']);
     expect(root.querySelectorAll('.scenario-card [data-action="start-comparison"]')).toHaveLength(1);
     expect(root.querySelector('.scenario-card.active [data-action="start-comparison"]')).not.toBeNull();
     expect(store.get('demo')).toEqual(collection);
+
+    button('[data-action="select-all"]').click();
+    expect(store.get('demo')!.selectedIds).toEqual(['9253', '199', '33352', '32281']);
+    expect(button('[data-action="start-comparison"]').disabled).toBe(true);
+    root.querySelector<HTMLInputElement>('input[name="anime"][value="5114"]')!.click();
+    button('[data-action="start-comparison"]').click();
+    expect(store.get('demo')!.session!.input.pending).toEqual(['5114']);
+  });
+
+  it('блокирует дополнение, если все тайтлы уже оценены', async () => {
+    const collection = store.get('demo')!;
+    collection.orderedIds = ['5114', '1'];
+    for (const entry of collection.entries) entry.originalScore ??= 7;
+    store.set(collection);
+    button('[data-screen="import"]').click();
+    button('[data-action="load-demo"]').click();
+    const review = () => root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="review"]')!;
+    await vi.waitFor(() => expect(review().disabled).toBe(false));
+    const add = root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="add"]')!;
+    expect(add.disabled).toBe(true);
+    expect(add.closest('.scenario-card')!.textContent).toContain('Нет новых тайтлов без твоей оценки.');
+    add.click();
+    expect(root.querySelector('.scenario-card.active input')!.getAttribute('value')).toBe('new');
+  });
+
+  it('ограничивает дополнение тайтлами без личной оценки и восстанавливает диапазон при смене сценария', async () => {
+    const collection = store.get('demo')!;
+    collection.orderedIds = ['5114', '1'];
+    store.set(collection);
+    button('[data-screen="import"]').click();
+    button('[data-action="load-demo"]').click();
+    const add = () => root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="add"]')!;
+    await vi.waitFor(() => expect(add().disabled).toBe(false));
+    button('[data-action="reset-filters"]').click();
+    setScoreRange(8, 8);
+    add().click();
+    expect(cardIds()).toEqual(['33352', '32281']);
+    const unrated = () => root.querySelector<HTMLInputElement>('[name="score-unrated"]')!;
+    expect(unrated().checked).toBe(true);
+    expect(unrated().disabled).toBe(true);
+
+    button('[data-action="select-all"]').click();
+    expect(store.get('demo')!.selectedIds).toEqual(['5114', '9253', '1', '199']);
+    expect(button('[data-action="start-comparison"]').disabled).toBe(true);
+    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="review"]')!.click();
+    expect(cardIds()).toEqual(['1']);
+    expect(unrated().disabled).toBe(false);
+    expect(root.querySelector<HTMLInputElement>('#score-merged')!.value).toBe('8');
+
+    add().click();
+    button('[data-action="reset-filters"]').click();
+    expect(cardIds()).toEqual(['33352', '32281']);
+    button('[data-action="select-all"]').click();
+    button('[data-action="start-comparison"]').click();
+    expect(store.get('demo')!.session!.input.pending).toEqual(['33352', '32281']);
   });
 
   it('переключает три формата без изменения выборки, фильтров и сортировки, а список не содержит обложек', () => {

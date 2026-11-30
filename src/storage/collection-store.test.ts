@@ -3,9 +3,12 @@ import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { createCollection } from '../entities/collection/collection';
 import type { Collection } from '../entities/collection/model';
 import { PairwiseSorterEngine } from '../entities/sorting/engine';
+import { storedSortingSession } from '../entities/sorting/session';
 import type { Item, Strategy } from '../entities/sorting/session';
+import { BACKUP_SCHEMA_VERSION } from './backup';
 import { BrowserCollectionStore, MemoryCollectionStore } from './collection-store';
 import { parseCollectionBackup, serializeCollectionBackup } from './collection-backup';
+import { openCollectionDatabase, writeCollectionRecord } from './collection-database';
 
 it('изолирует коллекции по ID и возвращает отдельные копии', () => {
   const collection = createCollection({
@@ -73,6 +76,52 @@ describe('постоянные коллекции и резервная копи
     expect(await store.set(changed)).toBe('saved');
   });
 
+  it('сворачивает прежний кэш до 20 действий суммарно для текущей и архивной сессий', async () => {
+    const factory = new IDBFactory();
+    const database = await openCollectionDatabase(factory);
+    const value = collection('long-history');
+    for (const anime of value.animes) anime.kind = null;
+    const input = { known: [], pending: items() };
+    const prior = new PairwiseSorterEngine(input);
+    const active = new PairwiseSorterEngine(input);
+    for (let step = 0; step < 12; step += 1) {
+      expect(prior.answer('skip').ok).toBe(true);
+      expect(active.answer('skip').ok).toBe(true);
+    }
+    value.archivedSessions = [prior.getState()];
+    value.session = active.getState();
+    value.orderedIds = value.session.progress.orderedIds;
+    expect(await writeCollectionRecord(database, value, 0)).toBe('failed');
+    const exported = parseCollectionBackup(serializeCollectionBackup(value));
+    expect(exported.session?.history).toHaveLength(12);
+    expect(exported.archivedSessions?.[0]?.history).toHaveLength(8);
+
+    const { session, archivedSessions, orderedIds: _orderedIds, ...metadata } = value;
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction('collections', 'readwrite');
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error);
+      transaction.objectStore('collections').put({
+        schemaVersion: BACKUP_SCHEMA_VERSION,
+        revision: 1,
+        collection: { ...metadata, session: storedSortingSession(session), archivedSessions: archivedSessions.map(storedSortingSession) },
+      });
+    });
+
+    const restored = (await BrowserCollectionStore.open(factory)).get(value.id)!;
+    expect(restored.session).toEqual(value.session);
+    expect(restored.archivedSessions?.[0]?.history).toHaveLength(8);
+    expect(restored.archivedSessions?.[0]?.progress).toEqual(value.archivedSessions[0]!.progress);
+    const saved = await new Promise<IDBRequest['result']>((resolve, reject) => {
+      const request = database.transaction('collections').objectStore('collections').get(value.id);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    expect(saved.revision).toBe(1);
+    expect(saved.collection.archivedSessions[0].history).toHaveLength(8);
+    database.close();
+  });
+
   it('сохраняет одновременные записи разных коллекций и отклоняет устаревшую версию одной', async () => {
     const database = new IDBFactory();
     const firstTab = await BrowserCollectionStore.open(database);
@@ -89,6 +138,42 @@ describe('постоянные коллекции и резервная копи
     expect(restored.get('first')!.name).toBe('Latest');
     expect(restored.get('second')).not.toBeNull();
     expect(staleTab.get('first')!.name).toBe('Unsaved in second tab');
+  });
+
+  it('удаляет одну коллекцию после ожидающей записи и защищает заново созданную коллекцию от старой вкладки', async () => {
+    const database = new IDBFactory();
+    const store = await BrowserCollectionStore.open(database);
+    await store.set(collection('first'));
+    await store.set(collection('keep'));
+    const stale = await BrowserCollectionStore.open(database);
+    const changed = store.get('first')!;
+    changed.name = 'Последняя версия';
+    const writing = store.set(changed);
+    const removing = store.remove('first');
+    expect(await writing).toBe('saved');
+    expect(await removing).toBe('removed');
+    expect(store.get('first')).toBeNull();
+
+    const reopened = await BrowserCollectionStore.open(database);
+    expect(reopened.list().map(item => item.id)).toEqual(['keep']);
+    expect(await reopened.set(changed)).toBe('saved');
+    expect(await stale.remove('first')).toBe('conflict');
+    expect(await stale.set(collection('first'))).toBe('conflict');
+    expect((await BrowserCollectionStore.open(database)).get('first')?.name).toBe('Последняя версия');
+  });
+
+  it('сохраняет запись после отказа транзакции удаления и позволяет повторить удаление', async () => {
+    const database = new IDBFactory();
+    const store = await BrowserCollectionStore.open(database);
+    await store.set(collection('first'));
+    vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementationOnce(() => {
+      throw new DOMException('blocked', 'InvalidStateError');
+    });
+    expect(await store.remove('first')).toBe('failed');
+    expect(store.get('first')).not.toBeNull();
+    expect((await BrowserCollectionStore.open(database)).get('first')).not.toBeNull();
+    expect(await store.remove('first')).toBe('removed');
+    vi.restoreAllMocks();
   });
 
   it('сохраняет последовательные изменения одной вкладки в порядке вызовов', async () => {

@@ -176,7 +176,7 @@ describe('границы оценок результата', () => {
     button('[data-panel-group="distribution"]').click();
     expect(vi.mocked(store.set).mock.calls).toHaveLength(writes);
     expect(Array.from(root.querySelectorAll('.filter-panel h2'), item => item.textContent!.trim()))
-      .toEqual(['Распределение оценок', 'Настройки', 'История сравнений']);
+      .toEqual(['Распределение оценок', 'Статистика', 'Настройки', 'История сравнений']);
     expect(root.querySelector<HTMLElement>('#panel-display-options')!.hidden).toBe(true);
     expect(root.querySelector<HTMLElement>('#panel-history-options')!.hidden).toBe(true);
     expect(root.querySelector('.result-table thead')!.querySelectorAll('th')).toHaveLength(7);
@@ -191,6 +191,12 @@ describe('границы оценок результата', () => {
     expect(grades()).toEqual({ [ids[0]!]: 9, [ids[1]!]: 8, [ids[2]!]: 8, [ids[3]!]: 7 });
     expect(Array.from(root.querySelectorAll('[data-result-score]'), item => item.getAttribute('data-result-score'))).toEqual(['9', '8', '7']);
     expect(root.querySelectorAll('[data-result-score="8"] tbody tr')).toHaveLength(2);
+    const scoreGroup = (score: number) => root.querySelector<HTMLDetailsElement>(`details[data-result-score="${score}"]`)!;
+    expect(scoreGroup(8).querySelector('summary')?.textContent).toContain('Отлично');
+    scoreGroup(8).open = false;
+    changeScore(ids[3]!, 6);
+    expect(scoreGroup(8).open).toBe(false);
+    changeScore(ids[3]!, 7);
     expect(Array.from(root.querySelectorAll('[data-ordered-id]'), row => row.getAttribute('data-ordered-id'))).toEqual(ids);
     expect(store.get('ratings')!.session).toEqual(original.session);
     expect(store.get('ratings')!.entries).toEqual(original.entries);
@@ -200,6 +206,37 @@ describe('границы оценок результата', () => {
     expect(vi.mocked(store.set)).not.toHaveBeenCalled();
     expect(root.querySelectorAll('.result-table tbody tr')).toHaveLength(4);
     expect(grades()[ids[3]!]).toBe(7);
+  });
+
+  it('обновляет цвета и статистику по старым оценкам после ручной правки', async () => {
+    const collection = store.get('ratings')!;
+    collection.entries.find(entry => entry.animeId === ids[0])!.originalScore = null;
+    collection.entries.find(entry => entry.animeId === ids[1])!.originalScore = 4;
+    expect(await store.set(collection)).toBe('saved');
+    await startApp();
+
+    change('rating-method', 'bell');
+    change('rating-center', '10');
+    changeScore(ids[1]!, 8);
+    changeScore(ids[3]!, 7);
+    changeScore(ids[0]!, 9);
+    const color = (id: string) => root.querySelector<HTMLElement>(`[data-rating-id="${id}"]`)?.dataset.ratingChange;
+    const count = (change: string) => Number(root.querySelector(`.rating-change-column[data-rating-change="${change}"] .rating-change-count`)?.textContent ?? 0);
+    expect(ids.map(color)).toEqual(['new', '2', '0', '-2']);
+    expect(['new', '2', '0', '-2'].map(count)).toEqual([1, 1, 1, 1]);
+
+    changeScore(ids[3]!, 8);
+    expect(color(ids[3]!)).toBe('-1');
+    expect([count('-2'), count('-1'), count('new')]).toEqual([0, 1, 1]);
+    button('[data-action="open-statistics"]').click();
+    const statistics = root.querySelector<HTMLDialogElement>('#mobile-statistics-dialog')!;
+    expect(statistics.open).toBe(true);
+    expect(statistics.querySelector('.rating-change-chart')).not.toBeNull();
+    statistics.querySelector<HTMLButtonElement>('[data-close-settings]')!.click();
+    expect(statistics.open).toBe(false);
+    button('[data-panel-group="statistics"]').click();
+    expect(root.querySelector<HTMLElement>('#panel-statistics-options')!.hidden).toBe(true);
+    expect(root.querySelector<HTMLElement>('#panel-distribution-options')!.hidden).toBe(false);
   });
 
   it('сворачивает распределение, сохраняя способ и оценки при переходах между вкладками', () => {

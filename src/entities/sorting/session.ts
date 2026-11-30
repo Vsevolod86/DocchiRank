@@ -18,7 +18,7 @@ export interface SessionInput { known: string[][]; pending: string[]; queue: str
 /** Параметры воспроизводимого цикла; автоматический выбор фиксируется при создании. */
 export interface EngineOptions { strategy?: Strategy | 'auto'; gallopThreshold?: number; sessionId?: string }
 
-/** Запись полного журнала; undo и revise никогда не удаляют исходные события. */
+/** Запись недавнего действия с номером, общим для сессии. */
 export interface SortingEvent {
   id: string;
   sequence: number;
@@ -55,7 +55,15 @@ export interface SortingProgress {
   position: AlgorithmPosition;
 }
 
-/** Вход и журнал, достаточные для воспроизведения сессии. */
+/** Состояние до недавнего журнала: отношения, точка перезапуска поиска и накопленные счётчики. */
+export interface ComparisonCheckpoint {
+  sequence: number;
+  restart: number;
+  comparisonCount: number;
+  answers: [sequence: number, leftId: string, rightId: string, answer: Answer][];
+}
+
+/** Вход, контрольное состояние и журнал для воспроизведения сессии. */
 export interface StoredSortingSession {
   schemaVersion: 2;
   algorithmVersion: 1;
@@ -63,6 +71,7 @@ export interface StoredSortingSession {
   input: SessionInput;
   options: { strategy: Strategy; gallopThreshold: number };
   history: SortingEvent[];
+  checkpoint?: ComparisonCheckpoint;
 }
 
 /** Рабочий снимок с вычисленным прогрессом для интерфейса. */

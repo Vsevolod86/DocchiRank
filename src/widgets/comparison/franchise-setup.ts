@@ -23,6 +23,7 @@ export function franchiseSetupView(collection: Collection, groups: readonly Fran
     const selectedGroups = selectedFranchiseGroups(groups);
     const allChecked = groups.every(group => group.checked);
     const showTitleControls = groups.some(group => group.ids.length >= MIN_EDITABLE_FRANCHISE_SIZE);
+    const columnCount = 2 + Number(showTitleControls) + Number(fields.communityScore) + Number(fields.userScore);
     const totalTitles = groups.reduce((count, group) => count + group.ids.length, 0);
     const selectedTitles = selectedGroups.reduce((count, ids) => count + ids.length, 0);
     return `<section class="franchise-setup" aria-labelledby="franchise-setup-heading">
@@ -47,25 +48,34 @@ export function franchiseSetupView(collection: Collection, groups: readonly Fran
         </div>
         <div class="result-table-wrap" tabindex="0" role="region" aria-label="Тайтлы по сериям">
         <table id="franchise-groups" class="result-table franchise-group-table" aria-label="Тайтлы по сериям">
-          <thead><tr><th scope="col" class="franchise-group-column">Группа</th>
-            ${showTitleControls ? '<th scope="col" class="franchise-title-column">Тайтл</th>' : ''}
+          <thead><tr>${showTitleControls ? '<th scope="col" class="franchise-title-column">Тайтл</th>' : ''}
             <th scope="col" class="result-cover-column"><span class="visually-hidden">Обложка</span></th>
-            <th scope="col" class="result-title-column">Названия</th>
+            <th scope="col" class="result-title-column">Название</th>
             ${fields.communityScore ? '<th scope="col" class="result-score-column">Shikimori</th>' : ''}
             ${fields.userScore ? '<th scope="col" class="result-score-column" aria-label="Моя оценка">Моя</th>' : ''}</tr></thead>
-          ${orderedGroups.map(({ key, ids, checked, excludedIds }) => `<tbody>${ids.map((id, index) => {
-        const work = works.get(id)!;
-        const checkbox = index === 0 ? `<td rowspan="${ids.length}" class="result-rank">${renderInput({
+          ${orderedGroups.map(({ key, ids, checked, excludedIds }) => {
+        const first = works.get(ids[0]!)!;
+        const groupCheckbox = renderInput({
             type: 'checkbox', name: 'franchise-group', value: key, checked,
-            attributes: { 'aria-label': `Объединить группу «${title(work)}»` },
-        })}</td>` : '';
-        const titleCheckbox = ids.length >= MIN_EDITABLE_FRANCHISE_SIZE ? renderInput({
-            type: 'checkbox', name: 'franchise-title', value: id, checked: !excludedIds.has(id), disabled: !checked,
-            attributes: { 'aria-label': `Включить в группу «${title(work)}»` },
-        }) : '';
-        const titleCell = showTitleControls ? `<td class="franchise-title-toggle">${titleCheckbox}</td>` : '';
-        return `<tr>${checkbox}${titleCell}${workTableCells(work, entries.get(id)!, fields, statuses)}</tr>`;
-    }).join('')}</tbody>`).join('')}
+            attributes: { 'aria-label': `Объединить группу «${title(first)}»` },
+        });
+        const selectedCount = checked ? ids.length - excludedIds.size : 0;
+        return `<tbody>
+          <tr><th scope="rowgroup" class="franchise-group-heading" colspan="${columnCount}">
+            <label class="franchise-group-control">${groupCheckbox}<span>Объединить</span>
+              <span class="franchise-group-count">${selectedCount} из ${ids.length}</span>
+            </label>
+          </th></tr>
+          ${ids.map(id => {
+            const work = works.get(id)!;
+            const titleCheckbox = ids.length >= MIN_EDITABLE_FRANCHISE_SIZE ? `<label>${renderInput({
+                type: 'checkbox', name: 'franchise-title', value: id, checked: !excludedIds.has(id), disabled: !checked,
+                attributes: { 'aria-label': `Включить в группу «${title(work)}»` },
+            })}</label>` : '';
+            const titleCell = showTitleControls ? `<td class="franchise-title-toggle">${titleCheckbox}</td>` : '';
+            return `<tr>${titleCell}${workTableCells(work, entries.get(id)!, fields, statuses)}</tr>`;
+        }).join('')}</tbody>`;
+    }).join('')}
         </table>
         </div>
       </div>

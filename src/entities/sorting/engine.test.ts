@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { FORECAST_SETTINGS } from '../../config/sorting';
+import { FORECAST_SETTINGS, SORTING_SETTINGS } from '../../config/sorting';
 import { PairwiseSorterEngine } from './engine';
 import { estimateComparisons, forecastRemainingComparisons, priorOrder } from './contracts';
 import { Relations } from './relations';
+import { storedSortingSession } from './session';
 import type { Answer, EngineInput, Item, Strategy } from './session';
 
 /** Создаёт независимый пример без зависимости от предметных обложек и API. */
@@ -294,7 +295,52 @@ it('не считает готовую базу новыми выводами и
   expect(graph.countKnownPairs()).toBe(6);
 });
 
-describe('полный журнал и пересмотр', () => {
+describe('журнал и пересмотр', () => {
+  it.each<Strategy>(['insertion', 'merge'])('сохраняет пару, прогресс и недавнюю отмену после сворачивания журнала %s', strategy => {
+    const input = { known: [], pending: shuffled(42, 42).map(value => item(value)) };
+    const options = { strategy, sessionId: 'checkpoint' };
+    const full = new PairwiseSorterEngine(input, options);
+    let compacted = new PairwiseSorterEngine(input, options);
+    const limit = SORTING_SETTINGS.historyLimit;
+    expect(() => compacted.getState(limit + 1)).toThrow(/предел журнала/);
+    for (let step = 0; step < limit * 3; step += 1) {
+      const view = full.getView();
+      const answer = step % 17 === 0 && view.canSkip ? 'skip' : response(full, 2);
+      expect(compacted.getView().current).toEqual(view.current);
+      expect(compacted.answer(answer)).toEqual(full.answer(answer));
+      if (step === 26) {
+        const latest = view.activeAnswers.filter(event => event.answer !== 'skip').at(-1)!;
+        expect(full.revise(latest.id, latest.answer!)).toEqual({ ok: true });
+        expect(compacted.revise(latest.id, latest.answer!)).toEqual({ ok: true });
+      }
+      if (step % 11 === 0) expect(compacted.undo()).toEqual(full.undo());
+      const saved = compacted.getState();
+      expect(saved.history.length).toBeLessThanOrEqual(limit);
+      const expected = full.getView();
+      expect(saved.progress).toMatchObject({
+        current: expected.current,
+        orderedGroups: expected.orderedGroups,
+        pendingIds: expected.pendingIds,
+        comparisonCount: expected.directComparisonCount,
+      });
+      compacted = PairwiseSorterEngine.restore(JSON.parse(JSON.stringify(storedSortingSession(saved))));
+      expect(compacted.getState().progress).toEqual(saved.progress);
+      expect(compacted.getView().comparisonCount).toBe(full.getView().comparisonCount);
+    }
+    expect(compacted.getState().history).toHaveLength(limit);
+    expect(compacted.getView().activeAnswers.length).toBeLessThanOrEqual(limit);
+    const revisedInput = input.pending.slice(1);
+    const reused = compacted.withPending(revisedInput);
+    const reference = full.withPending(revisedInput);
+    expect(reused.getView().current).toEqual(reference.getView().current);
+    expect(reused.answer(response(reference, 2)).ok).toBe(true);
+    const savedWithReuse = reused.getState();
+    expect(savedWithReuse.history.slice(-2).map(event => event.type)).toEqual(['reuse', 'answer']);
+    expect(PairwiseSorterEngine.restore(storedSortingSession(savedWithReuse)).getState()).toEqual(savedWithReuse);
+    complete(full, 2);
+    complete(compacted, 2);
+    expect(compacted.getView().orderedGroups).toEqual(full.getView().orderedGroups);
+  });
   it('валидирует изменённый кэшированный снимок и не разделяет его изменяемую память с копией', () => {
     const engine = new PairwiseSorterEngine({ known: [], pending: [3, 1, 2].map(value => item(value)) });
     engine.answer('left');

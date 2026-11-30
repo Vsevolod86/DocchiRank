@@ -1,7 +1,7 @@
 import { escapeHtml } from '../shared/lib/escape-html';
 
 /** Группы, которые можно независимо сворачивать в боковой панели. */
-export type PanelGroup = 'status' | 'kind' | 'score' | 'sort' | 'settings' | 'display' | 'filters' | 'history' | 'distribution';
+export type PanelGroup = 'status' | 'kind' | 'score' | 'sort' | 'settings' | 'display' | 'filters' | 'history' | 'distribution' | 'statistics';
 
 /** Связывает доступный с клавиатуры заголовок с содержимым группы. */
 export function panelGroupToggle(group: PanelGroup, label: string, collapsed: boolean, singleChild?: PanelGroup): string {

@@ -1,4 +1,5 @@
 import { COMPARISON_KEYS, SCREEN_DEFAULTS } from '../config/interface';
+import { canChooseComparisonMode, comparisonSelection } from '../entities/collection/comparison';
 import type { Collection } from '../entities/collection/model';
 import { listMedia } from '../entities/collection/model';
 import { CollectionBackups, exportBackup } from '../features/backup/collection-backups';
@@ -7,11 +8,12 @@ import { GROUP_DISPLAYS } from '../features/collection/group-display';
 import { canExportShikimori, resultViewData } from '../features/collection/result-view-data';
 import { ListImport } from '../features/import-list/list-import';
 import type { ImportSources } from '../features/import-list/list-import';
-import { createDisplayFilters, cycleDisplayFilter, initialDisplayFilters, toggleFilterGroup, withScoreBound } from '../features/selection/filters';
+import { createDisplayFilters, cycleDisplayFilter, initialDisplayFilters, selectionFilters, toggleFilterGroup, withScoreBound } from '../features/selection/filters';
 import { selectAnime, selectionDetails, toggleVisibleSelection } from '../features/selection/selection';
 import { SelectionPersistence } from '../features/selection/selection-persistence';
 import { downloadJson } from '../shared/lib/download-json';
 import { preventLabelActivationOnCardTitle } from '../shared/ui/card';
+import { showDeleteCollectionDialog } from '../widgets/import/delete-collection-dialog';
 import { showMissingProfileDialog } from '../widgets/import/import-view';
 import { highlightResultLinks } from '../widgets/result/result-table';
 import { openShikimoriExportDialog } from '../widgets/result/shikimori-export-dialog';
@@ -66,6 +68,10 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if (!target || target.matches(':disabled')) return;
     if (target.dataset.action === 'score-track' && target !== event.target) return;
     event.preventDefault();
+    if (target.dataset.action === 'open-statistics') {
+      renderer.showStatistics();
+      return;
+    }
     if (target.dataset.action === 'open-settings') {
       const groups = state.collapsedGroups;
       if (navigation.screen === 'selection') {
@@ -100,6 +106,10 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if (imports.status.loading) return;
 
     if (target.dataset.action === 'resume-selection') { resumeSelection(); return; }
+    if (target.dataset.action === 'delete-collection' && navigation.screen === 'import') {
+      deleteSavedCollection(target);
+      return;
+    }
     if (target.dataset.action === 'retry-list-import') {
       await imports.retryProfile();
       return;
@@ -107,7 +117,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if (target.dataset.action === 'import-backup-copy' || target.dataset.action === 'import-backup-replace') {
       restoreBackup(target.dataset.action === 'import-backup-copy'); return;
     }
-    if (target.dataset.action === 'cancel-backup') { backups.cancel(); render(); return; }
+    if (target.dataset.action === 'cancel-backup') { cancelBackup(); return; }
 
     const collection = commands.collection;
     const destination = screenFromAttribute(target.dataset.screen);
@@ -115,7 +125,12 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       const { screens } = navigationAvailability(navigation.screen, collection, state.scenario, imports.status.loading);
       if (!screens[destination]) return;
       if (destination === 'grouping') {
-        if (navigation.screen !== 'grouping') startComparison();
+        if (navigation.screen === 'grouping') return;
+        const mayRegroup = collection && (navigation.screen === 'comparison' || comparisonSelection(collection).scenario === state.scenario);
+        if (mayRegroup && commands.prepareRegrouping()) {
+          changeScreen('grouping');
+          render(true);
+        } else startComparison();
         return;
       }
       if (destination === 'comparison') {
@@ -227,7 +242,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       return;
     }
     if (target.dataset.action === 'select-all') {
-      if (!toggleVisibleSelection(collection, state.filters)) return;
+      if (!toggleVisibleSelection(collection, selectionFilters(state.filters, state.scenario), state.scenario)) return;
       void saveSelection();
       render();
       root.querySelector<HTMLButtonElement>(`[data-action="${target.dataset.action}"]`)?.focus();
@@ -361,6 +376,20 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if (await backups.read(() => file.text(), render) && navigation.screen === 'import') render();
   }
 
+  /** Закрывает предпросмотр и возвращает фокус к выбору файла. */
+  function cancelBackup(): void {
+    backups.cancel();
+    render();
+    root.querySelector<HTMLInputElement>('#collection-backup')?.focus({ preventScroll: true });
+  }
+
+  /** Отменяет предпросмотр по Escape, очищая данные выбранного файла. */
+  function handleBackupEscape(event: Event): void {
+    if (!(event.target instanceof HTMLDialogElement) || event.target.id !== 'backup-preview-dialog') return;
+    event.preventDefault();
+    cancelBackup();
+  }
+
   /** Открывает коллекцию после выбора пользователем способа восстановления. */
   function restoreBackup(asCopy: boolean): void {
     const restored = backups.restore(asCopy);
@@ -370,6 +399,25 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     imports.setMessage('Коллекция восстановлена.');
     openCollection(restored, true);
     render(true);
+  }
+
+  /** Удаляет подтверждённое сохранение и при необходимости закрывает его текущую сессию. */
+  function deleteSavedCollection(trigger: HTMLElement): void {
+    const collection = persistence.resumeCollection();
+    if (!collection) return;
+    showDeleteCollectionDialog({
+      trigger,
+      name: collection.name,
+      remove: async () => {
+        const error = await persistence.remove(collection.id);
+        if (error) return error;
+        commands.forgetCollection(collection.id);
+        render();
+        return null;
+      },
+      fallbackFocus: () => root.querySelector<HTMLElement>('#resume-collection, [data-action="resume-selection"]:enabled')
+        ?? root.querySelector<HTMLElement>('#collection-backup'),
+    });
   }
 
   /** Открывает сохранённую коллекцию на текущем шаге. */
@@ -494,7 +542,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     }
     if (input.name === 'comparison-scenario') {
       const scenario = COMPARISON_SCENARIOS.find(item => item.key === input.value);
-      if (!scenario || scenario.key !== 'new' && collection.orderedIds.length === 0) return;
+      if (!scenario || !canChooseComparisonMode(collection, scenario.key)) return;
       state.scenario = scenario.key;
       render();
       root.querySelector<HTMLInputElement>(`input[name="comparison-scenario"][value="${scenario.key}"]`)?.focus();
@@ -554,7 +602,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   function updateSelection(): void {
     const collection = commands.collection;
     if (!collection) return;
-    const { selected, countLabel, actionLabel } = selectionDetails(collection, state.filters);
+    const { selected, countLabel, actionLabel } = selectionDetails(collection, selectionFilters(state.filters, state.scenario), state.scenario);
     const { screens, canCompare } = navigationAvailability(navigation.screen, collection, state.scenario, imports.status.loading);
     const count = root.querySelector('#selection-count');
     if (count) count.textContent = countLabel;
@@ -578,6 +626,9 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   /** Открывает сохранённую коллекцию и при необходимости записывает её один раз. */
   function openCollection(collection: Collection, forceSave = false): boolean {
     const changed = commands.open(collection);
+    if (commands.view.sorting?.status === 'comparing' && commands.view.sorting.comparisonCount === 0) {
+      state.scenario = comparisonSelection(collection).scenario ?? state.scenario;
+    }
     const initialized = changeScreen(collection.session ? navigation.comparisonProgressScreen : 'selection');
     if (!forceSave && !changed && !initialized) return false;
     void saveSelection();
@@ -618,7 +669,11 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
 
   /** Отображает подготовленные данные и восстанавливает фокус или прокрутку. */
   function render(focusHeading = false): void {
-    renderer.render(prepareAppView(navigation.screen, commands.collection, prepareView()), focusHeading);
+    const collection = commands.collection;
+    if (navigation.screen === 'selection' && collection && !canChooseComparisonMode(collection, state.scenario)) {
+      state.scenario = SCREEN_DEFAULTS.scenario;
+    }
+    renderer.render(prepareAppView(navigation.screen, collection, prepareView()), focusHeading);
   }
 
   root.addEventListener('click', preventLabelActivationOnCardTitle);
@@ -626,6 +681,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   keyboardScope.addEventListener('keydown', handleComparisonShortcut);
   keyboardScope.addEventListener('keyup', handleComparisonShortcut);
   root.addEventListener('submit', handleSubmit);
+  root.addEventListener('cancel', handleBackupEscape, true);
   root.addEventListener('paste', normalizeShikimoriProfilePaste);
   root.addEventListener('input', handleInput);
   root.addEventListener('change', handleChange);

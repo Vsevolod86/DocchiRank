@@ -1,3 +1,4 @@
+import { LIST_MEDIA_LABELS } from '../../entities/collection/model';
 import type { BackupPreview } from '../../features/backup/collection-backups';
 import { collectionSummary, importError, importFeedback } from '../../features/import-list/import-feedback';
 import type { ImportMethod, ImportStatus } from '../../features/import-list/list-import';
@@ -22,7 +23,7 @@ export function importView(state: ImportViewOptions, importIcon: string): string
     const { loading, media, profileInput } = state.import;
     const method = state.importMode;
     const feedbackInProfile = method === 'profile' && state.import.method === 'profile';
-    const loadLabel = loading ? 'Проверяю ник…' : feedbackInProfile && state.import.error ? 'Повторить загрузку' : 'Загрузить список';
+    const loadLabel = loading ? 'Проверка ника…' : feedbackInProfile && state.import.error ? 'Повторить загрузку' : 'Загрузить список';
     return `<section class="intro">
     <h1 tabindex="-1">Упорядочи тайтлы по своим предпочтениям</h1>
     <p class="lead">Сравнивай аниме, мангу или ранобэ попарно. DocchiRank соберёт из ответов твой личный рейтинг.<br class="desktop-break"> Тайтл выше в списке получит такую же оценку или выше, чем тайтл ниже.</p>
@@ -92,7 +93,14 @@ export function importView(state: ImportViewOptions, importIcon: string): string
                     options: state.collections.map(item => ({ value: item.id, label: `${item.name} · ${LIST_MEDIA_LABELS[item.media]}` })),
                 })}` : ''}
         <p class="small muted">${savedCollection ? `${escapeHtml(savedCollection.nickname)} · ${LIST_MEDIA_LABELS[savedCollection.media]}<br>Выбрано тайтлов: ${savedCollection.selectedCount}` : 'Нет сохранения.'}</p>
-        ${renderButton({ label: 'Продолжить', variant: 'primary', disabled: loading || !canResume, attributes: { 'data-action': 'resume-selection' } })}
+        <div class="resume-actions">
+          ${renderButton({ label: 'Продолжить', variant: 'primary', disabled: loading || !canResume, attributes: { 'data-action': 'resume-selection' } })}
+          ${canResume ? renderButton({
+                    label: 'Удалить сохранение', variant: 'icon', disabled: loading,
+                    attributes: { 'data-action': 'delete-collection', title: 'Удалить сохранение', 'aria-haspopup': 'dialog' },
+                    iconPaths: '<path d="M4 7h16m-10 4v6m4-6v6M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+                }) : ''}
+        </div>
         </div>
       ` })}
     </div>
@@ -139,16 +147,25 @@ export function pendingSelectionView(status: Readonly<ImportStatus>): string {
 export function backupFeedback(backup: Readonly<BackupPreview>, collections: ImportViewOptions['collections']): string {
     const pending = backup.pending;
     return `${backup.error ? `<p class="import-error" role="alert">${escapeHtml(backup.error)}</p>` : ''}${backup.message ? `<p class="import-status" role="status">${escapeHtml(backup.message)}</p>` : ''}
-    ${pending ? renderCard({
-        className: 'backup-preview', attributes: { 'aria-labelledby': 'backup-heading' }, contentMarkup: `
-      <h2 id="backup-heading" class="card-title">Резервная копия: ${escapeHtml(pending.name)}</h2>
-      <p>В списке: ${pending.entries.length}. Выбрано: ${pending.selectedIds.length}. Размещено: ${pending.orderedIds.length}.</p>
+    ${pending ? `<dialog id="backup-preview-dialog" class="backup-preview" aria-labelledby="backup-heading" aria-describedby="backup-summary">
+      <h2 id="backup-heading">Резервная копия: ${escapeHtml(pending.name)}</h2>
+      <p id="backup-summary">В списке: ${pending.entries.length}. Выбрано: ${pending.selectedIds.length}. Размещено: ${pending.orderedIds.length}.</p>
       <div class="comparison-actions">
         ${renderButton({ label: 'Создать отдельную коллекцию', variant: 'primary', attributes: { 'data-action': 'import-backup-copy' } })}
         ${collections.some(item => item.id === pending.id) ? renderButton({
-            label: 'Заменить сохранённую', variant: 'secondary', attributes: { 'data-action': 'import-backup-replace' },
-        }) : ''}
+        label: 'Заменить сохранённую', variant: 'secondary', attributes: { 'data-action': 'import-backup-replace' },
+    }) : ''}
         ${renderButton({ label: 'Отмена', variant: 'secondary', attributes: { 'data-action': 'cancel-backup' } })}
-      </div>` }) : ''}`;
+      </div>
+    </dialog>` : ''}`;
 }
-import { LIST_MEDIA_LABELS } from '../../entities/collection/model';
+
+/** Обновляет обратную связь и открывает окно после появления нового предпросмотра. */
+export function replaceBackupFeedback(slot: HTMLElement, markup: string): void {
+    slot.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+    slot.innerHTML = markup;
+    const dialog = slot.querySelector<HTMLDialogElement>('#backup-preview-dialog');
+    if (!dialog) return;
+    dialog.querySelector<HTMLButtonElement>('[data-action="cancel-backup"]')!.autofocus = true;
+    dialog.showModal();
+}

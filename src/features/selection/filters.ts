@@ -1,6 +1,6 @@
 import { SELECTION_DEFAULTS } from '../../config/selection';
 import { LIST_KINDS, LIST_STATUSES, listMedia } from '../../entities/collection/model';
-import type { Collection, ListEntry, ListMedia, ListStatus, Score, WorkKind } from '../../entities/collection/model';
+import type { Collection, ComparisonMode, ListEntry, ListMedia, ListStatus, Score, WorkKind } from '../../entities/collection/model';
 
 export type FilterMode = 'neutral' | 'include' | 'exclude';
 /** Границы личной оценки и независимый режим просмотра тайтлов без оценок. */
@@ -45,6 +45,11 @@ export function initialDisplayFilters(media: ListMedia): DisplayFilters {
   filters.score = { ...SELECTION_DEFAULTS.score };
   filters.selection = SELECTION_DEFAULTS.selection;
   return filters;
+}
+
+/** Применяет обязательный фильтр дополнения, сохраняя настройки для остальных сценариев. */
+export function selectionFilters(filters: DisplayFilters, scenario: ComparisonMode): DisplayFilters {
+  return scenario === 'add' ? { ...filters, score: { ...filters.score, unratedOnly: true } } : filters;
 }
 
 /** Проверяет условие из DOM и переключает бинарное значение либо тройной флаг отметки. */

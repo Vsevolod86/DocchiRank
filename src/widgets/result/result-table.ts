@@ -8,13 +8,26 @@ import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderSelect } from '../../shared/ui/select';
 import { workTableCells } from '../work-table-cells';
 
+const ratingDescriptions: Record<Score, string> = {
+    1: 'Хуже некуда',
+    2: 'Ужасно',
+    3: 'Очень плохо',
+    4: 'Плохо',
+    5: 'Более-менее',
+    6: 'Нормально',
+    7: 'Хорошо',
+    8: 'Отлично',
+    9: 'Великолепно',
+    10: 'Эпик вин!',
+};
+
 const ratingOptions = Array.from({ length: 10 }, (_, index) => {
     const value = String(index + 1);
     return { value, label: value };
 });
 
 /** Объединяет соседние одинаковые оценки и нумерует классы равных по порядку. */
-export function resultTables(collection: Collection, fields: Readonly<AnimeDisplayFields>, { groups, complete, editable, grades }: ResultViewData): string {
+export function resultTables(collection: Collection, fields: Readonly<AnimeDisplayFields>, { groups, complete, editable, grades, changes }: ResultViewData): string {
     const animes = new Map(collection.animes.map(anime => [anime.id, anime]));
     const buckets: { score: Score | null; groups: { ids: string[]; rank: number }[] }[] = [];
     for (const [index, ids] of groups.entries()) {
@@ -26,25 +39,30 @@ export function resultTables(collection: Collection, fields: Readonly<AnimeDispl
     const showTitles = fields.russianTitle || fields.originalTitle || fields.status;
     const statuses = statusLabels(listMedia(collection));
     const entries = new Map(collection.entries.map(entry => [entry.animeId, entry]));
-    return `<div class="ordered-result">${buckets.map(bucket => `<div class="result-rating-group" data-result-score="${bucket.score ?? 'unrated'}"><div class="result-table-wrap" tabindex="0" role="region" aria-label="Тайтлы с оценкой ${bucket.score ?? 'не назначена'}"><table class="result-table">
-      <caption><strong>${bucket.score === null ? 'Без оценки' : `${bucket.score} / 10`}</strong><span>Тайтлов: ${bucket.groups.reduce((count, group) => count + group.ids.length, 0)}</span></caption>
-      <thead><tr><th scope="col" class="result-number-column">№</th><th scope="col" class="result-cover-column"><span class="visually-hidden">Обложка</span></th>${showTitles ? '<th scope="col" class="result-title-column">Названия</th>' : ''}${fields.communityScore ? '<th scope="col" class="result-score-column">Shikimori</th>' : ''}${fields.userScore ? '<th scope="col" class="result-score-column">Старая</th>' : ''}<th scope="col" class="result-new-score-column">Новая</th><th scope="col" class="result-review-column"><span class="visually-hidden">Пересмотреть место</span></th></tr></thead>
+    return `<div class="ordered-result">${buckets.map((bucket, index) => `<details open class="result-rating-group" data-result-score="${bucket.score ?? 'unrated'}">
+      <summary class="result-rating-heading" id="result-rating-heading-${index}">${bucket.score === null ? '<strong>Без оценки</strong>' : `<strong>${bucket.score} / 10</strong><span>${ratingDescriptions[bucket.score]}</span>`}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="result-table-wrap" tabindex="0" role="region" aria-labelledby="result-rating-heading-${index}"><table class="result-table">
+      <thead><tr><th scope="col" class="result-number-column">№</th><th scope="col" class="result-cover-column"><span class="visually-hidden">Обложка</span></th>${showTitles ? '<th scope="col" class="result-title-column">Название</th>' : ''}${fields.communityScore ? '<th scope="col" class="result-score-column">Shikimori</th>' : ''}${fields.userScore ? '<th scope="col" class="result-score-column">Старая</th>' : ''}<th scope="col" class="result-new-score-column">Новая</th><th scope="col" class="result-review-column"><span class="visually-hidden">Пересмотреть место</span></th></tr></thead>
       ${bucket.groups.map(({ ids, rank }) => `<tbody>${ids.map((id, index) => {
         const anime = animes.get(id)!;
         const entry = entries.get(id)!;
         const grade = grades[id];
+        const change = changes.get(id);
         const russian = escapeHtml(title(anime));
         return `<tr data-ordered-id="${escapeHtml(id)}" title="${russian}">${index === 0 ? `<th scope="rowgroup" rowspan="${ids.length}" class="result-rank">${rank}</th>` : ''}
           ${workTableCells(anime, entry, fields, statuses)}
           <td>${renderSelect({
             name: 'rating-score', disabled: !editable, value: String(grade ?? ''),
-            attributes: { 'data-rating-id': id, 'aria-label': `Новая оценка: ${title(anime)}`,
+            attributes: { 'data-rating-id': id, 'data-rating-change': change === undefined ? undefined : String(change),
+                'aria-label': `Новая оценка: ${title(anime)}`,
                 title: editable ? undefined : 'Сначала заверши сравнение или настройку оценок' },
             options: grade === undefined ? [{ value: '', label: '—' }, ...ratingOptions] : ratingOptions,
           })}</td>
           <td>${complete ? `<button class="result-review-button" data-action="reposition" data-review-id="${escapeHtml(id)}" title="Пересмотреть место" aria-label="Пересмотреть место: ${russian}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20V4m-3 3 3-3 3 3M16 4v16m-3-3 3 3 3-3"/></svg></button>` : ''}</td></tr>`;
       }).join('')}</tbody>`).join('')}
-    </table></div></div>`).join('')}</div>`;
+    </table></div></details>`).join('')}</div>`;
 }
 
 /** Однократно подсвечивает ссылки в таблице после включения их отображения. */
@@ -52,13 +70,16 @@ export function highlightResultLinks(container: ParentNode): void {
     container.querySelector('.ordered-result')?.classList.add('highlight-result-links');
 }
 
-/** Заменяет таблицы и восстанавливает прокрутку каждой сохранившейся группы оценок. */
+/** При обновлении сохраняет раскрытие и горизонтальную прокрутку групп с теми же оценками. */
 export function replaceResultTables(slot: HTMLElement, markup: string): void {
-    const previousScroll = new Map(Array.from(slot.querySelectorAll<HTMLElement>('.result-table-wrap'),
-        table => [table.parentElement?.dataset.resultScore, table.scrollLeft]));
+    const previousGroups = new Map(Array.from(slot.querySelectorAll<HTMLDetailsElement>('.result-rating-group'),
+        group => [group.dataset.resultScore, { open: group.open, scroll: group.querySelector('.result-table-wrap')?.scrollLeft ?? 0 }]));
     slot.innerHTML = markup;
-    for (const table of slot.querySelectorAll<HTMLElement>('.result-table-wrap')) {
-        table.scrollLeft = previousScroll.get(table.parentElement?.dataset.resultScore) ?? 0;
+    for (const group of slot.querySelectorAll<HTMLDetailsElement>('.result-rating-group')) {
+        const previous = previousGroups.get(group.dataset.resultScore);
+        if (!previous) continue;
+        group.querySelector('.result-table-wrap')!.scrollLeft = previous.scroll;
+        group.open = previous.open;
     }
 }
 
@@ -75,7 +96,7 @@ function fitTitleColumn(results: HTMLElement): void {
   results.classList.remove('has-sized-titles');
   results.style.removeProperty('--result-title-width');
   results.style.removeProperty('--result-table-width');
-  const table = results.querySelector<HTMLElement>('.result-table');
+  const table = results.querySelector<HTMLElement>('.result-table:not(details:not([open]) .result-table)');
   const column = table?.querySelector<HTMLElement>('.result-title-column');
   if (!table || !column) return;
 

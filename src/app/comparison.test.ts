@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { LIST_FIXTURE } from './list-fixture';
 import { demoSource } from '../integrations/demo';
+import { DEMO_SNAPSHOT } from '../demo/data';
 import type { ListMetadataSource } from '../integrations/list-source';
 import { PairwiseSorterEngine } from '../entities/sorting/engine';
 import { BrowserCollectionStore } from '../storage/collection-store';
@@ -44,6 +45,11 @@ describe('сравнение реальной коллекции', () => {
     snapshot.animes[3]!.communityScore = 8.72;
     snapshot.entries[3]!.originalScore = 7;
     snapshot.animes.forEach((work, index) => { work.franchise = index < 3 ? 'first-series' : 'second-series'; });
+    snapshot.animes[0]!.russian = 'Январь';
+    snapshot.animes[1]!.russian = 'Август';
+    snapshot.animes[2]!.releaseDate = '2008';
+    snapshot.animes[3]!.releaseDate = '2010-08';
+    snapshot.animes[4]!.releaseDate = '2007-09-16';
     vi.mocked(source.load).mockResolvedValueOnce(snapshot);
     await importAndSelect(5);
     button('[data-screen="grouping"]').click();
@@ -54,13 +60,15 @@ describe('сравнение реальной коллекции', () => {
     expect(groups().map(input => input.checked)).toEqual([true, true]);
     const seriesRows = [...root.querySelectorAll('#franchise-groups tbody')];
     expect(seriesRows.map(series => series.querySelectorAll('tr').length)).toEqual([2, 3]);
+    const sortedTitles = [...seriesRows[1]!.querySelectorAll<HTMLInputElement>('input[name="franchise-title"]')];
+    expect(sortedTitles.map(input => input.value)).toEqual([2, 1, 0].map(index => snapshot.animes[index]!.id));
     expect(seriesRows[0]?.querySelector('input[name="franchise-title"]')).toBeNull();
     const scores = (field: 'communityScore' | 'userScore') =>
       [...root.querySelectorAll(`#franchise-groups [data-card-field="${field}"]`)].map(cell => cell.textContent);
     const scoreHeaders = () => [...root.querySelectorAll('#franchise-groups .result-score-column')].map(cell => cell.textContent);
     expect(scoreHeaders()).toEqual(['Shikimori', 'Моя']);
-    expect(scores('communityScore').slice(0, 2)).toEqual(['8.72', '—']);
-    expect(scores('userScore').slice(0, 2)).toEqual(['7', '—']);
+    expect(scores('communityScore').slice(0, 2)).toEqual(['—', '8.72']);
+    expect(scores('userScore').slice(0, 2)).toEqual(['—', '7']);
 
     button('[data-panel-group="settings"]').click();
     const userScore = () => root.querySelector<HTMLInputElement>('input[name="display-field"][value="userScore"]')!;
@@ -95,6 +103,8 @@ describe('сравнение реальной коллекции', () => {
     expect(restored.session?.progress.orderedGroups).toHaveLength(4);
     const rows = included.map(id => root.querySelector<HTMLSelectElement>(`[data-rating-id="${id}"]`)!.value);
     expect(rows[0]).toBe(rows[1]);
+    const resultGroup = root.querySelector(`[data-ordered-id="${included[0]}"]`)!.closest('tbody')!;
+    expect([...resultGroup.querySelectorAll('tr')].map(row => row.dataset.orderedId)).toEqual([...included].reverse());
   });
   it('передаёт в стартовую группу только отмеченные тайтлы и сохраняет выбор при отключении группы', async () => {
     const snapshot = await source.load('public-user');
@@ -106,11 +116,12 @@ describe('сравнение реальной коллекции', () => {
 
     const group = () => root.querySelector<HTMLInputElement>('input[name="franchise-group"]')!;
     const titles = () => [...root.querySelectorAll<HTMLInputElement>('input[name="franchise-title"]')];
+    const titleOption = (id: string) => titles().find(input => input.value === id)!;
     const counts = () => [...root.querySelectorAll('[data-grouping-count]')].map(count => count.textContent);
     expect(titles().map(input => input.checked)).toEqual([true, true, true]);
     expect(counts()).toEqual(['1 из 1', '3 из 3']);
 
-    titles()[2]!.click();
+    titleOption(series[2]!.id).click();
     expect(counts()).toEqual(['1 из 1', '2 из 3']);
     group().click();
     expect(titles().every(input => input.disabled)).toBe(true);
@@ -118,10 +129,10 @@ describe('сравнение реальной коллекции', () => {
 
     group().click();
     expect(titles().every(input => !input.disabled)).toBe(true);
-    expect(titles().map(input => input.checked)).toEqual([true, true, false]);
-    titles()[1]!.click();
+    expect(titleOption(series[2]!.id).checked).toBe(false);
+    titleOption(series[1]!.id).click();
     expect(counts()).toEqual(['0 из 1', '0 из 3']);
-    titles()[1]!.click();
+    titleOption(series[1]!.id).click();
 
     button('[data-action="confirm-franchise-groups"]').click();
     const input = store.get('shikimori:42')!.session!.input;
@@ -170,7 +181,11 @@ describe('сравнение реальной коллекции', () => {
     await importAndStart();
     const session = () => store.get('shikimori:42')!.session!;
 
-    expect(pressKey('ArrowLeft')).toBe(true);
+    expect(sendKey('keyup', 'ArrowLeft')).toBe(false);
+    expect(sendKey('keydown', 'ArrowLeft')).toBe(true);
+    expect(sendKey('keydown', 'ArrowLeft', { repeat: true })).toBe(true);
+    expect(session().history).toHaveLength(0);
+    expect(sendKey('keyup', 'ArrowLeft')).toBe(true);
     const beforeSkip = session();
     expect(beforeSkip.history.at(-1)?.answer).toBe('left');
     expect(pressKey(' ')).toBe(true);
@@ -190,7 +205,7 @@ describe('сравнение реальной коллекции', () => {
     await startSeparateDemoComparison();
     for (let count = 0; count < 3; count++) button('[data-action="answer"][data-answer="tie"]').click();
     button('[data-panel-group="settings"]').click();
-    root.querySelector<HTMLInputElement>('[name="comparison-group-display"][value="list"]')!.click();
+    chooseGroupDisplay('list');
 
     const group = root.querySelector<HTMLElement>('.comparison-group')!;
     expect(group.getAttribute('aria-label')).toBe('4 тайтла на одном месте');
@@ -209,52 +224,94 @@ describe('сравнение реальной коллекции', () => {
     expect(root.querySelector('.comparison-progress-label strong')?.textContent).toBe('4');
   });
 
-  it('переключает способ показа группы и циклически меняет карточки каждые 2 секунды', async () => {
+  it('переключает способ показа группы и циклически меняет карточки каждые 2,5 секунды', async () => {
     await startSeparateDemoComparison();
     button('[data-action="answer"][data-answer="tie"]').click();
     const group = root.querySelector('[data-comparison-carousel]')!;
     const onLeft = group.hasAttribute('data-comparison-left');
-    const side = onLeft ? 'left' : 'right';
-    const representative = group.getAttribute(`data-comparison-${side}`);
+    const slideIds = [...group.querySelectorAll<HTMLElement>('[data-carousel-work]')].map(card => card.dataset.carouselWork);
+    const dates = slideIds.map(id => Date.parse(DEMO_SNAPSHOT.animes.find(work => work.id === id)!.releaseDate!));
+    expect(dates[0]).toBeLessThan(dates[1]!);
+    const firstWork = slideIds[0];
     button('[data-panel-group="settings"]').click();
-    const mode = (value: string) => root.querySelector<HTMLInputElement>(`[name="comparison-group-display"][value="${value}"]`)!;
-    expect(mode('carousel').checked).toBe(true);
-    expect(root.querySelector<HTMLInputElement>('[name="comparison-group-display"]')?.value).toBe('carousel');
-
-    mode('representative').click();
-    expect(root.querySelector('.comparison-group')).toBeNull();
-    expect(root.querySelector(`.comparison-choice[data-comparison-${side}]`)?.getAttribute(`data-comparison-${side}`)).toBe(representative);
+    expect(root.querySelector<HTMLOptionElement>('select[name="comparison-group-display"] option[selected]')?.value).toBe('representative');
 
     vi.useFakeTimers();
     try {
-      mode('carousel').click();
+      const manual = root.querySelector('[data-comparison-carousel]')!;
+      expect(manual.querySelector('[data-carousel-slide]:not([hidden]) [data-carousel-work]')?.getAttribute('data-carousel-work')).toBe(firstWork);
+      expect(manual.querySelector('.comparison-carousel-pause')).toBeNull();
+      expect(manual.querySelector('.comparison-carousel-counter strong')?.textContent).toBe('2');
+      vi.spyOn(manual, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 160, 250));
+      for (const footer of manual.querySelectorAll('.card-meta')) {
+        vi.spyOn(footer, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 220, 160, 20));
+      }
+      manual.dispatchEvent(new PointerEvent('pointerenter', { clientX: 250, pointerType: 'mouse' }));
+      expect(manual.querySelector('.comparison-carousel-position')?.textContent).toBe('2');
+      manual.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+      vi.advanceTimersByTime(2500);
+      expect(manual.querySelector('.comparison-carousel-position')?.textContent).toBe('2');
+
+      chooseGroupDisplay('carousel');
       const carousel = root.querySelector('[data-comparison-carousel]')!;
       const visibleWork = () => carousel.querySelector('[data-carousel-slide]:not([hidden]) [data-carousel-work]')?.getAttribute('data-carousel-work');
-      expect(root.querySelectorAll('[name="comparison-group-display"]:checked')).toHaveLength(1);
-      expect(visibleWork()).toBe(representative);
+      expect(visibleWork()).toBe(firstWork);
+      expect(carousel.querySelector('[data-carousel-slide][hidden] img')?.getAttribute('loading')).toBe('eager');
       const counter = carousel.querySelector('.comparison-carousel-counter')!;
       expect(counter.querySelector('.comparison-carousel-position')?.textContent).toBe('1');
       expect(counter.querySelector('strong')?.textContent).toBe('2');
-      vi.advanceTimersByTime(1999);
-      expect(visibleWork()).toBe(representative);
+      vi.advanceTimersByTime(2499);
+      expect(visibleWork()).toBe(firstWork);
       vi.advanceTimersByTime(1);
       const second = visibleWork();
-      expect(second).not.toBe(representative);
+      expect(second).toBe(slideIds[1]);
       expect(counter.querySelector('.comparison-carousel-position')?.textContent).toBe('2');
       expect(counter.querySelector('strong')?.textContent).toBe('2');
 
       const pause = carousel.querySelector<HTMLButtonElement>('.comparison-carousel-pause')!;
       pause.click();
-      vi.advanceTimersByTime(2000);
+      vi.advanceTimersByTime(2500);
       expect(visibleWork()).toBe(second);
       pause.click();
-      vi.advanceTimersByTime(2000);
-      expect(visibleWork()).toBe(representative);
+      vi.advanceTimersByTime(2500);
+      expect(visibleWork()).toBe(firstWork);
+
+      vi.spyOn(carousel, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 160, 250));
+      for (const description of carousel.querySelectorAll('.choice-description')) {
+        vi.spyOn(description, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 150, 160, 100));
+      }
+      for (const footer of carousel.querySelectorAll('.card-meta')) {
+        vi.spyOn(footer, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 220, 160, 20));
+      }
+      const point = (type: string, x: number, pointerType = 'mouse', y = 60) =>
+        carousel.dispatchEvent(new PointerEvent(type, { bubbles: type === 'pointermove', clientX: x, clientY: y, pointerType }));
+      point('pointerenter', 250, 'touch');
+      expect(visibleWork()).toBe(firstWork);
+      vi.advanceTimersByTime(1000);
+      point('pointerenter', 250);
+      expect(visibleWork()).toBe(second);
+      expect(carousel.classList.contains('is-cover-hovered')).toBe(true);
+      vi.advanceTimersByTime(5000);
+      expect(visibleWork()).toBe(second);
+      point('pointermove', 105, 'mouse', 235);
+      expect(visibleWork()).toBe(second);
+      point('pointermove', 105, 'mouse', 195);
+      expect(visibleWork()).toBe(firstWork);
+      expect(carousel.classList.contains('is-cover-hovered')).toBe(false);
+      point('pointermove', 250);
+      expect(counter.querySelector('.comparison-carousel-position')?.textContent).toBe('2');
+      expect(carousel.classList.contains('is-cover-hovered')).toBe(true);
+      point('pointerleave', 270);
+      expect(carousel.classList.contains('is-cover-hovered')).toBe(false);
+      vi.advanceTimersByTime(2499);
+      expect(visibleWork()).toBe(second);
+      vi.advanceTimersByTime(1);
+      expect(visibleWork()).toBe(firstWork);
 
       root.querySelector<HTMLElement>('.comparison-section h1')!.focus();
       expect(pressKey(onLeft ? 'ArrowLeft' : 'ArrowRight')).toBe(true);
       expect(root.querySelector('.comparison-progress-label strong')?.textContent).toBe('2');
-      mode('list').click();
+      chooseGroupDisplay('list');
       expect(root.querySelector('[data-comparison-carousel]')).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -332,6 +389,20 @@ describe('сравнение реальной коллекции', () => {
     button('[data-action="undo-comparison"]').click();
     expect(progress().getAttribute('aria-valuenow')).toBe('0');
     expect(progress().getAttribute('aria-valuemax')).toBe(initialEstimate);
+  });
+
+  it('открывает размещённые тайтлы и возвращается к той же паре', async () => {
+    await startSeparateDemoComparison();
+    button('[data-action="answer"][data-answer="tie"]').click();
+    const compareLeft = () => root.querySelector('[data-comparison-left]')?.getAttribute('data-comparison-left');
+    const left = compareLeft();
+    const placed = button('.comparison-tools [data-screen="result"]');
+    expect(placed.textContent).toContain('Посмотреть размещённые');
+    placed.click();
+    expect(root.querySelectorAll('[data-ordered-id]')).toHaveLength(2);
+    button('[data-action="resume-comparison"]').click();
+    expect(compareLeft()).toBe(left);
+    expect(root.querySelector('.comparison-progress-label strong')?.textContent).toBe('1');
   });
 
   it('сохраняет свёрнутую историю после обычных ответов', async () => {
@@ -762,12 +833,25 @@ function selectBackup(file: File): void {
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+/** Меняет режим через выпадающий список настроек сравнения. */
+function chooseGroupDisplay(value: string): void {
+  const choice = root.querySelector<HTMLSelectElement>('select[name="comparison-group-display"]')!;
+  choice.value = value;
+  choice.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
 /** Находит кнопку после очередного обновления интерфейса. */
 function button(selector: string): HTMLButtonElement { return root.querySelector<HTMLButtonElement>(selector)!; }
 
-/** Отправляет клавишу сфокусированному элементу и проверяет отмену стандартного действия. */
+/** Отправляет полное нажатие клавиши и возвращает признак обработки. */
 function pressKey(key: string, options: KeyboardEventInit = {}): boolean {
-  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });
+  const preventedOnPress = sendKey('keydown', key, options);
+  return sendKey('keyup', key, { ...options, repeat: false }) || preventedOnPress;
+}
+
+/** Отправляет отдельную фазу клавиши сфокусированному элементу. */
+function sendKey(type: 'keydown' | 'keyup', key: string, options: KeyboardEventInit = {}): boolean {
+  const event = new KeyboardEvent(type, { key, bubbles: true, cancelable: true, ...options });
   (document.activeElement ?? document.body).dispatchEvent(event);
   return event.defaultPrevented;
 }

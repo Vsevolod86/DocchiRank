@@ -47,6 +47,7 @@ DocchiRank читает копии версии 2 с кратким снимко
         "communityScore": 9.07, // Дробная оценка сообщества или null.
         "kind": "tv", // Тип аниме, например tv или movie. null означает неизвестный тип.
         "coverUrl": "https://shikimori.io/system/animes/original/9253.jpg", // HTTP(S)-ссылка или null.
+        "releaseDate": "2011-04-06", // Дата начала выпуска. Если известен только год или месяц, хранится YYYY или YYYY-MM. Поле необязательно.
         "franchise": "science_adventure" // Ключ серии Shikimori. Поле необязательно, null означает отсутствие серии.
       }
     ],

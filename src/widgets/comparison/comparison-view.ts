@@ -1,6 +1,7 @@
 import { COMPARISON_KEYS } from '../../config/interface';
 import { cover, renderAnimeCard, title } from '../../entities/anime/anime-card';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
+import { compareReleaseDates } from '../../entities/collection/anime-metadata';
 import type { Collection, ListEntry, Work } from '../../entities/collection/model';
 import { listMedia } from '../../entities/collection/model';
 import type { EngineView } from '../../entities/sorting/session';
@@ -83,17 +84,17 @@ export function comparisonShortcuts({ sorting, comparisonRevision, comparisonCon
 
 /** Показывает сторону сравнения в выбранном режиме, сохраняя действие для всей группы. */
 function comparisonSide(anime: Work, members: string[] | undefined, collection: Collection, { displayFields, groupDisplay }: ComparisonOptions, side: 'left' | 'right', disabled: boolean): string {
-    if (!members || members.length < 2 || groupDisplay === 'representative') {
+    if (!members || members.length < 2) {
         const entry = collection.entries.find(item => item.animeId === anime.id)!;
         return comparisonCard(anime, entry, collection, displayFields, side, disabled);
     }
 
     const ids = new Set(members);
-    const works = collection.animes.filter(work => ids.has(work.id));
+    const works = collection.animes.filter(work => ids.has(work.id)).sort(compareReleaseDates);
     if (groupDisplay === 'list') return comparisonGroup(anime.id, works, displayFields, side, disabled);
 
     const entries = new Map(collection.entries.map(entry => [entry.animeId, entry]));
-    const slides = [anime, ...works.filter(work => work.id !== anime.id)].map((work, index) =>
+    const slides = works.map((work, index) =>
         `<div data-carousel-slide ${index === 0 ? '' : 'hidden'}>${comparisonCard(work, entries.get(work.id)!, collection, displayFields, side, disabled, true)}</div>`);
     return renderCard({
         tag: 'article', padded: false, className: 'comparison-carousel',
@@ -103,11 +104,11 @@ function comparisonSide(anime: Work, members: string[] | undefined, collection: 
             <span class="icon-button comparison-carousel-counter" aria-hidden="true">
               <span class="comparison-carousel-position">1</span><span class="comparison-carousel-divider">/</span><strong>${slides.length}</strong>
             </span>
-            ${renderButton({
+            ${groupDisplay === 'carousel' ? renderButton({
                 label: side === 'left' ? 'Пауза карусели слева' : 'Пауза карусели справа',
                 variant: 'icon', className: 'comparison-carousel-pause', attributes: { 'aria-pressed': 'false' },
                 iconPaths: '<path class="carousel-pause-icon" d="M9 5v14m6-14v14"/><path class="carousel-resume-icon" d="m8 5 12 7-12 7Z"/>',
-            })}
+            }) : ''}
           </div>`,
     });
 }

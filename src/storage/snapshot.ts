@@ -11,6 +11,7 @@ export function cacheSnapshot(source: SourceSnapshot): SourceSnapshot {
       id: anime.id, name: anime.name, russian: anime.russian, url: anime.url,
       communityScore: anime.communityScore, kind: anime.kind ?? null, coverUrl: httpUrl(anime.coverUrl) ? anime.coverUrl : null,
       ...(anime.franchise !== undefined ? { franchise: anime.franchise } : {}),
+      ...(anime.releaseDate !== undefined ? { releaseDate: anime.releaseDate } : {}),
     })),
     entries: source.entries.map(entry => ({
       id: entry.id, animeId: entry.animeId, status: entry.status,
@@ -33,6 +34,7 @@ export function validSnapshot(value: unknown): value is SourceSnapshot {
       && httpUrl(anime.url) && (anime.coverUrl === null || httpUrl(anime.coverUrl))
       && (anime.kind === null || isWorkKind(anime.kind, media ?? 'anime'))
       && (anime.franchise === undefined || anime.franchise === null || typeof anime.franchise === 'string' && !!anime.franchise.trim())
+      && (anime.releaseDate === undefined || typeof anime.releaseDate === 'string' && /^\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.test(anime.releaseDate))
       && (anime.communityScore === null || typeof anime.communityScore === 'number' && Number.isFinite(anime.communityScore) && anime.communityScore >= 0 && anime.communityScore <= 10))
     && Array.isArray(entries) && entries.every(entry => entry && typeof entry.id === 'string' && !!entry.id.trim()
       && typeof entry.animeId === 'string' && (entry.status === null || LIST_STATUSES.includes(entry.status))

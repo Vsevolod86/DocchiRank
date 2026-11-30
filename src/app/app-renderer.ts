@@ -1,7 +1,7 @@
 import { exportCollectionButton } from '../features/backup/export-button';
 import type { PageDetail, SidePanelView } from '../pages/page-view';
 import { renderButton } from '../shared/ui/button';
-import { observeAnimeCardTitles } from '../widgets/anime-card-layout';
+import { bindAnimeCardCoverHover, observeAnimeCardTitles } from '../widgets/anime-card-layout';
 import { startComparisonCarousels } from '../widgets/comparison/comparison-carousels';
 import { ResultWidgets } from '../widgets/result/result-widgets';
 import type { AppView } from './app-view';
@@ -76,6 +76,7 @@ export class AppRenderer {
         this.shell = root.querySelector('.app-shell')!;
         this.navigation = root.querySelector('nav')!;
         this.content = root.querySelector('.screen-content')!;
+        bindAnimeCardCoverHover(this.content);
         this.footer = root.querySelector('.page-footer')!;
         this.saveError = root.querySelector('#selection-save-error')!;
         this.exportButton = root.querySelector('#export-unsaved-collection')!;
@@ -206,7 +207,7 @@ export class AppRenderer {
         for (const [key, markup] of Object.entries(view.sections)) {
             const previous = this.sections.get(key);
             let element = previous?.element;
-            if (!previous || previous.markup !== markup || key === 'history' && !sameCollection) {
+            if (!previous || previous.markup !== markup || !sameCollection && key === 'history') {
                 const template = this.root.ownerDocument.createElement('template');
                 template.innerHTML = markup;
                 element = template.content.firstElementChild!;

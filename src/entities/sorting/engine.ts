@@ -296,7 +296,7 @@ export class PairwiseSorterEngine {
     const { strategy } = this.options;
     const remaining = answered === 0
       ? forecastComparisons(this.input.known.length, this.initialPendingCount, strategy)
-      : forecastRemainingComparisons(this.input, this.position, strategy, answered);
+      : Math.round(FORECAST_SETTINGS[strategy].remainingScale * forecastRemainingComparisons(this.input, this.position, strategy, answered));
     this.forecastTotal = Math.min(this.comparisonUpperBound, answered + remaining);
   }
 

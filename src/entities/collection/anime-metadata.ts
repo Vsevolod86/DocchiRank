@@ -1,5 +1,7 @@
 import type { Work, SourceSnapshot } from './model';
 
+const alphabet = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
+
 /** Дополняет снимок публичными полями по ID, сохраняя названия, статусы и оценки из файла. */
 export function mergeAnimeMetadata(source: SourceSnapshot, metadata: readonly Work[]): SourceSnapshot {
   const byId = new Map(metadata.map(anime => [anime.id, anime]));
@@ -11,7 +13,21 @@ export function mergeAnimeMetadata(source: SourceSnapshot, metadata: readonly Wo
       russian: anime.russian ?? details.russian, coverUrl: details.coverUrl,
       communityScore: details.communityScore, kind: details.kind ?? anime.kind ?? null, url: details.url,
       ...(details.franchise !== undefined ? { franchise: details.franchise } : {}),
+      ...(details.releaseDate !== undefined ? { releaseDate: details.releaseDate } : {}),
     } : anime;
   });
   return result;
+}
+
+/** Сравнивает русские названия, используя оригинальные при отсутствии перевода. */
+export function compareWorkTitles(left: Work, right: Work): number {
+  return alphabet.compare(left.russian || left.name, right.russian || right.name);
+}
+
+/** Упорядочивает тайтлы по началу выпуска, а без даты и при равных датах — по названию. */
+export function compareReleaseDates(left: Work, right: Work): number {
+  if (left.releaseDate === right.releaseDate) return compareWorkTitles(left, right);
+  if (!left.releaseDate) return 1;
+  if (!right.releaseDate) return -1;
+  return left.releaseDate < right.releaseDate ? -1 : 1;
 }

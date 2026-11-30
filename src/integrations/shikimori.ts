@@ -6,7 +6,7 @@ import { validateSourceSnapshot } from '../entities/collection/collection';
 import type { ListMetadataSource, ImportOptions, ImportProgress, ListLoadOptions, MetadataResult } from './list-source';
 import { cancelledImport, collectShikimoriList, ImportError, invalidResponse, parseProfile, parseProfileInput, parseWorkPage, SHIKIMORI_ORIGIN, SHIKIMORI_TARGET_TYPE } from './shikimori-data';
 
-const workFields = 'id name russian url score kind poster { mainUrl } franchise';
+const workFields = 'id name russian url score kind poster { mainUrl } franchise airedOn { year month day }';
 
 /** Читает открытые списки напрямую из браузера и последовательно дозирует все запросы. */
 export class ShikimoriSource implements ListMetadataSource {

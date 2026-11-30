@@ -10,6 +10,7 @@ import { LIST_SORTS } from '../../features/selection/list-order';
 import type { ListSort } from '../../features/selection/list-order';
 import { renderButton } from '../../shared/ui/button';
 import { renderInput } from '../../shared/ui/input';
+import { renderSelect } from '../../shared/ui/select';
 import { panelGroupToggle } from '../panel-group-toggle';
 import type { PanelGroup } from '../panel-group-toggle';
 import { scoreFilter } from './score-filter';
@@ -58,14 +59,12 @@ function displaySettings(state: SettingsOptions): string {
     </div></section>`;
 }
 
-/** Показывает выбор одного способа отображения группы с отметкой у активного пункта. */
+/** Показывает способы отображения группы в общем раскрывающемся списке. */
 function groupDisplayOptions(selected: GroupDisplay, disabled: boolean): string {
-    return `<fieldset class="group-display-options">
-      <legend>Показ групп</legend>
-      ${GROUP_DISPLAYS.map(({ key, label }) => `<label>${renderInput({
-        type: 'radio', name: 'comparison-group-display', value: key, checked: selected === key, disabled,
-      })}<span class="group-display-check" aria-hidden="true"></span>${label}</label>`).join('')}
-    </fieldset>`;
+    return `<label class="group-display-select">Показ групп${renderSelect({
+        name: 'comparison-group-display', value: selected, disabled, appearance: 'outlined',
+        options: GROUP_DISPLAYS.map(({ key, label }) => ({ value: key, label })),
+    })}</label>`;
 }
 
 /** Сохраняет группы условий внутри общего подраздела фильтров. */

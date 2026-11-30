@@ -1,5 +1,6 @@
 import { statusLabels, title } from '../../entities/anime/anime-card';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
+import { compareReleaseDates } from '../../entities/collection/anime-metadata';
 import { listMedia } from '../../entities/collection/model';
 import type { Collection } from '../../entities/collection/model';
 import { MIN_EDITABLE_FRANCHISE_SIZE, selectedFranchiseGroups } from '../../features/collection/collection-commands';
@@ -16,7 +17,9 @@ export function franchiseSetupView(collection: Collection, groups: readonly Fran
     const entries = new Map(collection.entries.map(entry => [entry.animeId, entry]));
     const statuses = statusLabels(listMedia(collection));
     const fields = { ...displayFields, russianTitle: displayFields.russianTitle || !displayFields.originalTitle };
-    const orderedGroups = [...groups].sort((left, right) => left.ids.length - right.ids.length);
+    const orderedGroups = [...groups].sort((left, right) => left.ids.length - right.ids.length).map(group => ({
+        ...group, ids: [...group.ids].sort((left, right) => compareReleaseDates(works.get(left)!, works.get(right)!)),
+    }));
     const selectedGroups = selectedFranchiseGroups(groups);
     const allChecked = groups.every(group => group.checked);
     const showTitleControls = groups.some(group => group.ids.length >= MIN_EDITABLE_FRANCHISE_SIZE);

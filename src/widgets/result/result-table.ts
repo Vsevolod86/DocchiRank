@@ -1,4 +1,5 @@
 import { statusLabels, title } from '../../entities/anime/anime-card';
+import { compareReleaseDates } from '../../entities/collection/anime-metadata';
 import { listMedia } from '../../entities/collection/model';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
 import type { Collection, Score } from '../../entities/collection/model';
@@ -14,15 +15,16 @@ const ratingOptions = Array.from({ length: 10 }, (_, index) => {
 
 /** Объединяет соседние одинаковые оценки и нумерует классы равных по порядку. */
 export function resultTables(collection: Collection, fields: Readonly<AnimeDisplayFields>, { groups, complete, editable, grades }: ResultViewData): string {
+    const animes = new Map(collection.animes.map(anime => [anime.id, anime]));
     const buckets: { score: Score | null; groups: { ids: string[]; rank: number }[] }[] = [];
     for (const [index, ids] of groups.entries()) {
         const score = grades[ids[0]!] ?? null;
         if (buckets.at(-1)?.score !== score) buckets.push({ score, groups: [] });
-        buckets.at(-1)!.groups.push({ ids, rank: index + 1 });
+        const ordered = ids.length > 1 ? [...ids].sort((left, right) => compareReleaseDates(animes.get(left)!, animes.get(right)!)) : ids;
+        buckets.at(-1)!.groups.push({ ids: ordered, rank: index + 1 });
     }
     const showTitles = fields.russianTitle || fields.originalTitle || fields.status;
     const statuses = statusLabels(listMedia(collection));
-    const animes = new Map(collection.animes.map(anime => [anime.id, anime]));
     const entries = new Map(collection.entries.map(entry => [entry.animeId, entry]));
     return `<div class="ordered-result">${buckets.map(bucket => `<div class="result-rating-group" data-result-score="${bucket.score ?? 'unrated'}"><div class="result-table-wrap" tabindex="0" role="region" aria-label="Тайтлы с оценкой ${bucket.score ?? 'не назначена'}"><table class="result-table">
       <caption><strong>${bucket.score === null ? 'Без оценки' : `${bucket.score} / 10`}</strong><span>Тайтлов: ${bucket.groups.reduce((count, group) => count + group.ids.length, 0)}</span></caption>

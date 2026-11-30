@@ -41,6 +41,8 @@ export interface Work {
     kind?: WorkKind | null;
     /** Ключ серии в каталоге Shikimori; null означает отсутствие серии. */
     franchise?: string | null;
+    /** Дата начала выпуска в формате YYYY, YYYY-MM или YYYY-MM-DD. */
+    releaseDate?: string;
     url: string;
 }
 

@@ -1,7 +1,7 @@
 /** Настройки, с которыми открывается новая вкладка приложения. */
 export const SCREEN_DEFAULTS = {
     cardLayout: 'compact', // compact — средние карточки, large — крупные, list — таблица.
-    groupDisplay: 'carousel', // carousel — карусель, list — мини-обложки, representative — одна карточка.
+    groupDisplay: 'representative', // carousel — карусель, list — мини-обложки, representative — просмотр наведением.
     displayFields: { // Какие поля показаны при открытии экранов.
         russianTitle: true,
         originalTitle: true,
@@ -35,9 +35,14 @@ export const DEFAULT_IMPORT_MEDIA = 'anime'; // Категория импорт�
 
 // Время в полях с суффиксом Ms указано в миллисекундах.
 export const INTERFACE_TIMING = {
-    groupCarouselMs: 2_000, // Время между сменами карточек группы.
+    groupCarouselMs: 2_500, // Время между сменами карточек группы.
     downloadNoticeMs: 5_000, // Длительность уведомления перед скачиванием оценок.
     downloadNoticeRepeatChance: 0.2, // Шанс повторного показа от 0 до 1. Первый показ гарантирован.
+} as const;
+
+export const COMPARISON_SWIPE = {
+    tapSlopPx: 10, // После такого смещения касание считается перетаскиванием.
+    minDistancePx: 32, // Минимальное горизонтальное смещение для смены обложки.
 } as const;
 
 // key — сочетание клавиш. label — его подпись в подсказке.

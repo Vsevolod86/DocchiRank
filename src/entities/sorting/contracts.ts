@@ -109,21 +109,16 @@ export function estimateComparisons(knownGroups: number, pending: number): { ins
 /** Оценивает число прямых ответов по стратегии и размерам готовой базы и очереди. */
 export function forecastComparisons(knownGroups: number, pending: number, strategy: Strategy): number {
   if (pending === 0 || knownGroups + pending < 2) return 0;
-  // Коэффициенты подобраны для покрытия около 95% синтетических сессий.
   if (strategy === 'insertion') {
-    const averageSize = Math.max(1, knownGroups + (pending - 1) / 2);
-    const { searchMultiplier, searchOffset, knownMultiplier } = FORECAST_SETTINGS.insertion;
-    const searchWork = searchMultiplier * Math.log2(averageSize) - searchOffset;
-    const knownWork = knownMultiplier * Math.log2(1 + knownGroups / pending);
-    return Math.round(pending * Math.max(1, searchWork + knownWork));
+    return Math.round(FORECAST_SETTINGS.insertion.initialScale * estimateInsertionWork(knownGroups, pending));
   }
-  const { minimumRunWork, runOffset, knownMultiplier, margin } = FORECAST_SETTINGS.merge;
-  const pendingWork = (pending - 1) * Math.max(minimumRunWork, Math.log2(pending) - runOffset);
+  const { minimumRunWork, runOffset, knownMultiplier } = FORECAST_SETTINGS.merge;
+  const pendingWork = pending * Math.max(minimumRunWork, Math.log2(pending) - runOffset);
   const knownMergeWork = knownMultiplier * pending * Math.log2(1 + knownGroups / pending);
-  return Math.round(margin * (pendingWork + knownMergeWork));
+  return Math.round(pendingWork + knownMergeWork);
 }
 
-/** Оценивает оставшуюся работу по размещённым тайтлам и подтверждённым блокам. */
+/** Оценивает базовую оставшуюся работу по размещённым тайтлам и подтверждённым блокам. */
 export function forecastRemainingComparisons(input: SessionInput, position: AlgorithmPosition, strategy: Strategy, answered: number): number {
   if (position.phase === 'done') return 0;
   const { orderedGroups, runs } = position;
@@ -133,8 +128,8 @@ export function forecastRemainingComparisons(input: SessionInput, position: Algo
   const pendingTotal = input.pending.length - groupedMembers.size;
   const pending = countUnits(input.known) + pendingTotal - countUnits(orderedGroups);
   if (strategy === 'insertion') {
-    const forecast = forecastComparisons(orderedGroups.length, pending, strategy);
-    const estimatedSpent = forecastComparisons(input.known.length, pendingTotal - pending, strategy);
+    const forecast = estimateInsertionWork(orderedGroups.length, pending);
+    const estimatedSpent = estimateInsertionWork(input.known.length, pendingTotal - pending);
     // Если вставки идут медленнее начальной модели, учитываем фактический темп с запасом.
     const pace = Math.max(1, FORECAST_SETTINGS.insertion.paceMargin * answered / Math.max(1, estimatedSpent));
     return Math.ceil(forecast * pace);
@@ -157,7 +152,17 @@ export function forecastRemainingComparisons(input: SessionInput, position: Algo
   return forecastMergeWork([merged + left + right, ...rest], currentMerge);
 }
 
-/** Оценивает затраты попарных слияний с тем же запасом, что и начальный прогноз. */
+/** Оценивает работу вставками без поправки на покрытие, в том числе для сравнения темпа. */
+function estimateInsertionWork(knownGroups: number, pending: number): number {
+  if (pending === 0 || knownGroups + pending < 2) return 0;
+  const averageSize = Math.max(1, knownGroups + (pending - 1) / 2);
+  const { searchMultiplier, searchOffset, knownMultiplier } = FORECAST_SETTINGS.insertion;
+  const searchWork = searchMultiplier * Math.log2(averageSize) - searchOffset;
+  const knownWork = knownMultiplier * Math.log2(1 + knownGroups / pending);
+  return Math.round(pending * Math.max(1, searchWork + knownWork));
+}
+
+/** Оценивает базовые затраты попарных слияний для текущих блоков. */
 function forecastMergeWork(blocks: number[], currentMerge = 0): number {
   const depths = mergeDepths(blocks.length);
   const work = blocks.reduce((sum, size, index) => sum + size * depths[index]!, 0);

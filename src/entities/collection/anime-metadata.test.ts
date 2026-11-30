@@ -11,13 +11,13 @@ it('дополняет поля по ID без изменения названи
   const before = structuredClone(source);
   const details = [2, 1].map(id => ({
     id: String(id), name: 'From API', russian: 'Название API', coverUrl: 'https://example.com/cover.jpg',
-    communityScore: 8.56, url: `https://shikimori.io/animes/${id}-canonical`,
+    communityScore: 8.56, releaseDate: '2003', url: `https://shikimori.io/animes/${id}-canonical`,
   }));
   const result = mergeAnimeMetadata(source, details);
   expect(result.entries).toEqual(source.entries);
   expect(result.profile).toEqual(source.profile);
   expect(result.animes[0]).toMatchObject({ name: 'From file', russian: 'Из файла', communityScore: 8.56, coverUrl: details[1]!.coverUrl, url: details[1]!.url });
-  expect(result.animes[1]).toMatchObject({ name: 'Second', russian: 'Название API', communityScore: 8.56 });
+  expect(result.animes[1]).toMatchObject({ name: 'Second', russian: 'Название API', communityScore: 8.56, releaseDate: '2003' });
   expect(result.animes[2]).toEqual(source.animes[2]);
   expect(source).toEqual(before);
   result.entries[0]!.originalScore = 9;

@@ -44,7 +44,7 @@ export function importView(state: ImportViewOptions, importIcon: string): string
         <label for="import-method">Способ импорта</label>
         ${renderSelect({
                 name: 'import-method', attributes: { id: 'import-method' }, value: method, appearance: 'outlined', disabled: loading, options: [
-                    { value: 'profile', label: 'По нику' },
+                    { value: 'profile', label: 'С сайта' },
                     { value: 'file', label: 'Из JSON' },
                 ]
             })}

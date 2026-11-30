@@ -1,34 +1,150 @@
-import { INTERFACE_TIMING } from '../../config/interface';
+import { COMPARISON_SWIPE, INTERFACE_TIMING } from '../../config/interface';
 
-/** Запускает смену карточек и возвращает остановку таймера при смене экрана. */
+/** Запоминает начало касания и отличие перетаскивания от нажатия. */
+interface GroupTouch {
+    id: number;
+    x: number;
+    y: number;
+    canSwipe: boolean;
+    dragged: boolean;
+}
+
+/** Подключает управление карточками группы до смены текущей пары. */
 export function startComparisonCarousels(container: HTMLElement): (() => void) | null {
-    const carousels = Array.from(container.querySelectorAll('[data-comparison-carousel]'), carousel => {
-        const slides = carousel.querySelectorAll<HTMLElement>('[data-carousel-slide]');
-        const position = carousel.querySelector<HTMLElement>('.comparison-carousel-position')!;
-        const pause = carousel.querySelector<HTMLButtonElement>('.comparison-carousel-pause')!;
-        let index = 0;
+    const cards = container.querySelectorAll<HTMLElement>('[data-comparison-carousel]');
+    if (!cards.length) return null;
 
-        pause.addEventListener('click', () => {
-            pause.setAttribute('aria-pressed', String(pause.getAttribute('aria-pressed') !== 'true'));
-        });
+    const events = new AbortController();
+    for (const card of cards) bindCarousel(card, events.signal);
+    return () => events.abort();
+}
 
-        return () => {
-            const active = slides[index]!;
-            if (pause.getAttribute('aria-pressed') === 'true' || active.contains(container.ownerDocument.activeElement)) return;
-            active.hidden = true;
-            index = (index + 1) % slides.length;
-            slides[index]!.hidden = false;
-            position.textContent = String(index + 1);
-        };
-    });
-    if (!carousels.length) return null;
+/** Синхронизирует превью мышью, свайпы и автоперелистывание группы. */
+function bindCarousel(card: HTMLElement, signal: AbortSignal): void {
+    const slides = card.querySelectorAll<HTMLElement>('[data-carousel-slide]');
+    const position = card.querySelector<HTMLElement>('.comparison-carousel-position')!;
+    const pause = card.querySelector<HTMLButtonElement>('.comparison-carousel-pause');
+    let index = 0;
+    let mouseOver = false;
+    let touch: GroupTouch | undefined;
+    let suppressClick = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    prepareCovers();
+    restartTimer();
 
-    const timer = setInterval(() => {
-        if (!container.isConnected) {
+    signal.addEventListener('abort', () => clearInterval(timer), { once: true });
+    pause?.addEventListener('click', () => {
+        pause.setAttribute('aria-pressed', String(pause.getAttribute('aria-pressed') !== 'true'));
+        restartTimer();
+    }, { signal });
+
+    card.addEventListener('pointerenter', event => {
+        if (event.pointerType !== 'mouse') return;
+        mouseOver = true;
+        restartTimer();
+        preview(event);
+    }, { signal });
+    card.addEventListener('pointerleave', event => {
+        if (event.pointerType !== 'mouse') return;
+        mouseOver = false;
+        restartTimer();
+    }, { signal });
+    card.addEventListener('pointermove', movePointer, { signal });
+    card.addEventListener('pointerdown', startTouch, { signal });
+    card.addEventListener('pointerup', finishTouch, { signal });
+    card.addEventListener('pointercancel', finishTouch, { signal });
+    card.addEventListener('click', event => {
+        if (!suppressClick || event.detail === 0) return;
+        suppressClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+    }, { signal, capture: true });
+
+    /** Запускает таймер только для активной карусели вне ручного просмотра. */
+    function restartTimer(): void {
+        clearInterval(timer);
+        timer = !mouseOver && !touch && pause?.getAttribute('aria-pressed') === 'false'
+            ? setInterval(advance, INTERFACE_TIMING.groupCarouselMs) : undefined;
+    }
+
+    /** Переключает слайд во вкладке на переднем плане, сохраняя фокус на текущей карточке. */
+    function advance(): void {
+        if (!card.isConnected) {
             clearInterval(timer);
             return;
         }
-        if (!container.ownerDocument.hidden) carousels.forEach(advance => advance());
-    }, INTERFACE_TIMING.groupCarouselMs);
-    return () => clearInterval(timer);
+        const document = card.ownerDocument;
+        if (!document.hidden && !slides[index]!.contains(document.activeElement)) show(index + 1);
+    }
+
+    /** Начинает распознавание основного касания и сохраняет, откуда начался жест. */
+    function startTouch(event: PointerEvent): void {
+        suppressClick = false;
+        if (event.pointerType !== 'touch' || !event.isPrimary) return;
+        touch = {
+            id: event.pointerId, x: event.clientX, y: event.clientY,
+            canSwipe: !overFooter(event.clientY), dragged: false,
+        };
+        restartTimer();
+    }
+
+    /** Отслеживает перетаскивание пальцем или передаёт движение мыши в превью. */
+    function movePointer(event: PointerEvent): void {
+        if (touch?.id === event.pointerId) {
+            touch.dragged ||= Math.max(Math.abs(event.clientX - touch.x), Math.abs(event.clientY - touch.y)) >= COMPARISON_SWIPE.tapSlopPx;
+            return;
+        }
+        preview(event);
+    }
+
+    /** Листает на один тайтл после горизонтального свайпа и подавляет клик после перетаскивания. */
+    function finishTouch(event: PointerEvent): void {
+        const start = touch;
+        if (start?.id !== event.pointerId) return;
+        touch = undefined;
+        if (event.type === 'pointerup') {
+            const horizontal = event.clientX - start.x;
+            const vertical = event.clientY - start.y;
+            const movement = Math.max(Math.abs(horizontal), Math.abs(vertical));
+            suppressClick = start.dragged || movement >= COMPARISON_SWIPE.tapSlopPx;
+            if (start.canSwipe && Math.abs(horizontal) >= COMPARISON_SWIPE.minDistancePx && Math.abs(horizontal) > Math.abs(vertical)) {
+                show(index + (horizontal < 0 ? 1 : -1));
+            }
+        }
+        restartTimer();
+    }
+
+    /** Выбирает слайд по горизонтальной зоне, сохраняя тайтл в полосе оценок и ссылки. */
+    function preview(event: PointerEvent): void {
+        if (event.pointerType !== 'mouse' || event.buttons !== 0 || overFooter(event.clientY)) return;
+        const { left, width } = card.getBoundingClientRect();
+        if (width <= 0) return;
+        const zone = Math.floor((event.clientX - left) * slides.length / width);
+        show(Math.max(0, Math.min(zone, slides.length - 1)));
+    }
+
+    /** Отмеряет нижнюю полосу по верхней границе оценок с учётом переноса строк. */
+    function overFooter(y: number): boolean {
+        const footer = slides[index]!.querySelector('.card-meta')!;
+        return y >= footer.getBoundingClientRect().top;
+    }
+
+    /** Циклически меняет видимый слайд и обновляет счётчик. */
+    function show(target: number): void {
+        const next = (target + slides.length) % slides.length;
+        if (next === index) return;
+        slides[index]!.hidden = true;
+        index = next;
+        slides[index]!.hidden = false;
+        position.textContent = String(index + 1);
+        prepareCovers();
+    }
+
+    /** Начинает загрузку текущей и следующей обложек, пока остальные ещё скрыты. */
+    function prepareCovers(): void {
+        for (const slide of [slides[index], slides[(index + 1) % slides.length]]) {
+            const image = slide?.querySelector('img');
+            if (image?.loading === 'lazy') image.loading = 'eager';
+        }
+    }
 }

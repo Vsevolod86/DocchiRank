@@ -111,6 +111,7 @@ describe('постоянные коллекции и резервная копи
     value.orderedIds = value.session.progress.orderedIds;
     value.entries[0]!.originalScore = 2;
     value.animes[0]!.coverUrl = 'data:image/png;base64,AAAA';
+    value.animes[0]!.releaseDate = '2008-03';
     const backup = serializeCollectionBackup(value);
     const saved = JSON.parse(backup).collection;
     expect(saved.orderedIds).toBeUndefined();
@@ -118,6 +119,7 @@ describe('постоянные коллекции и резервная копи
     expect(saved.session.input).toEqual({ known: [], pending: ['1', '2', '3', '4'], queue: ['1', '3', '4', '2'] });
     const restored = parseCollectionBackup(backup);
     expect(restored.animes[0]!.coverUrl).toBeNull();
+    expect(restored.animes[0]!.releaseDate).toBe('2008-03');
     expect(restored.session).toEqual(engine.getState());
     expect(restored.entries[0]!.originalScore).toBe(2);
     const resumed = PairwiseSorterEngine.restore(restored.session);

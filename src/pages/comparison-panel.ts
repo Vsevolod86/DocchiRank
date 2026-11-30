@@ -11,7 +11,10 @@ export interface ComparisonPanelOptions {
   history: HistoryPanelOptions;
 }
 
-/** Составляет секции, которые одинаковы на сравнении и в результате. */
+/** Собирает общую боковую панель сравнения и результата. */
 export function comparisonSections(collection: Collection, { settings, history }: ComparisonPanelOptions): SidePanelView['sections'] {
-  return { settings: settingsPanel(settings, false), history: historyPanel(collection, history) };
+  return {
+    settings: settingsPanel(settings, false),
+    history: historyPanel(collection, history),
+  };
 }

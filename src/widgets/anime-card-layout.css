@@ -120,10 +120,13 @@
     white-space: nowrap;
 }
 
-@media (hover: hover) {
-    .large .anime-choice:hover:not(:has(.card-title:hover, .card-link:hover)) .choice-description {
-        opacity: 0;
-    }
+.large .is-cover-hovered:not(:has(.card-link:focus-visible)) .choice-description {
+    opacity: 0;
+}
+
+/* Наведение на обёртку сохраняется, когда меняется видимый слайд. */
+.large .comparison-carousel.is-cover-hovered .choice-description {
+    transition: none;
 }
 
 .anime-grid.compact {

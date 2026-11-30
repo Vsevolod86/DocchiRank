@@ -139,6 +139,7 @@ function parseWork(value: unknown, media: ListMedia): Work {
     && (typeof communityScore !== 'number' || !Number.isFinite(communityScore) || communityScore < 0 || communityScore > 10)) {
     throw invalidResponse();
   }
+  const releaseDate = parseReleaseDate(work.airedOn);
   const poster = work.poster === null || work.poster === undefined ? null : record(work.poster);
   return {
     id: identifier(work.id), name: text(work.name), russian: optionalText(work.russian),
@@ -146,7 +147,20 @@ function parseWork(value: unknown, media: ListMedia): Work {
     communityScore: communityScore === undefined || communityScore === null || communityScore === 0 ? null : communityScore as number,
     kind,
     ...(work.franchise !== undefined ? { franchise: optionalText(work.franchise) } : {}),
+    ...(releaseDate !== undefined ? { releaseDate } : {}),
   };
+}
+
+/** Сохраняет только известные части даты из каталога. */
+function parseReleaseDate(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { year, month, day } = value as Record<string, unknown>;
+  if (typeof year !== 'number' || !Number.isInteger(year) || year < 1 || year > 9999) return undefined;
+  const yearText = String(year).padStart(4, '0');
+  if (typeof month !== 'number' || !Number.isInteger(month) || month < 1 || month > 12) return yearText;
+  const monthText = `${yearText}-${String(month).padStart(2, '0')}`;
+  if (typeof day !== 'number' || !Number.isInteger(day) || day < 1 || day > 31) return monthText;
+  return `${monthText}-${String(day).padStart(2, '0')}`;
 }
 
 /** Проверяет объект JSON перед чтением его полей. */

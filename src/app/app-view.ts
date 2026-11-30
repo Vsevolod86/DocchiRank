@@ -68,7 +68,9 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
     return comparisonPage(collection, {
       sorting, comparisonError, comparisonRevision, comparisonConflict, displayFields,
       groupDisplay: state.groupDisplay, loading: state.import.loading,
-    }, { ...panel, settings: { ...settings, groupDisplay: state.groupDisplay } });
+    }, {
+      ...panel, settings: { ...settings, groupDisplay: state.groupDisplay },
+    });
   }
   return resultPage(collection, {
     data: resultViewData(collection, sorting), displayFields, feedback: { sorting, comparisonError, comparisonConflict },

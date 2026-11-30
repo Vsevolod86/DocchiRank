@@ -35,6 +35,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   const commands = new CollectionCommands();
   const navigation = new AppNavigation(commands);
   const keyboardScope: EventTarget = root.closest('dialog') ?? root.ownerDocument;
+  const pressedAnswers = new Map<string, Element>();
   const backups = new CollectionBackups(store);
   const persistence = new SelectionPersistence(store, selections, selections?.get() ?? null);
   const renderer = new AppRenderer(root);
@@ -254,13 +255,23 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     render(true);
   }
 
-  /** Запускает доступную кнопку сравнения по её клавиатурной комбинации. */
+  /** Запоминает нажатие клавиши ответа и подтверждает выбор при отпускании. */
   function handleComparisonShortcut(event: Event): void {
     if (!root.isConnected) {
       keyboardScope.removeEventListener('keydown', handleComparisonShortcut);
+      keyboardScope.removeEventListener('keyup', handleComparisonShortcut);
       return;
     }
-    if (!(event instanceof KeyboardEvent) || navigation.screen !== 'comparison' || event.defaultPrevented || event.isComposing
+    if (!(event instanceof KeyboardEvent)) return;
+
+    const key = event.code || event.key;
+    const released = event.type === 'keyup';
+    const pressed = pressedAnswers.get(key);
+    if (released) {
+      pressedAnswers.delete(key);
+      if (!pressed?.isConnected) return;
+    }
+    if (navigation.screen !== 'comparison' || event.defaultPrevented || event.isComposing
       || event.altKey || event.metaKey || event.shiftKey) return;
 
     const target = event.target;
@@ -276,12 +287,21 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       shortcut = event.code === undo.code ? undo.key : `Control+${event.key.toUpperCase()}`;
       if (shortcut !== undo.key) return;
     }
-    const button = Array.from(root.querySelectorAll<HTMLButtonElement>('button[aria-keyshortcuts]:not(:disabled)'))
-      .find(button => button.getAttribute('aria-keyshortcuts') === shortcut && !button.closest('[hidden]'));
+    const enter = shortcut === 'Enter';
+    const button = enter && target instanceof HTMLButtonElement && target.matches('[data-action="answer"]:enabled')
+      ? target
+      : Array.from(root.querySelectorAll<HTMLButtonElement>('button[aria-keyshortcuts]:not(:disabled)'))
+        .find(button => button.getAttribute('aria-keyshortcuts') === shortcut && !button.closest('[hidden]'));
     if (!button) return;
 
+    const answerScope = enter ? button : button.closest('.comparison-section');
+    if (released && answerScope !== pressed) return;
     event.preventDefault();
     if (event.repeat) return;
+    if (!released && button.dataset.action === 'answer' && answerScope) {
+      pressedAnswers.set(key, answerScope);
+      return;
+    }
     if (target.closest('.filter-panel')) root.querySelector<HTMLElement>('.comparison-section h1')?.focus({ preventScroll: true });
     button.click();
   }
@@ -418,6 +438,14 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
         root.querySelector<HTMLSelectElement>('#import-method')?.focus({ preventScroll: true });
         return;
       }
+      if (select.name === 'comparison-group-display' && navigation.screen === 'comparison') {
+        const option = GROUP_DISPLAYS.find(item => item.key === select.value);
+        if (option && option.key !== state.groupDisplay) {
+          state.groupDisplay = option.key;
+          render();
+        }
+        return;
+      }
       if (select.name === 'resume-collection' && persistence.preferCollection(select.value)) {
         render();
         root.querySelector<HTMLSelectElement>('[name="resume-collection"]')?.focus({ preventScroll: true });
@@ -462,13 +490,6 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       render();
       if (enableResultLinks) highlightResultLinks(root);
       root.querySelector<HTMLInputElement>(`[name="display-field"][value="${field}"]`)?.focus({ preventScroll: true });
-      return;
-    }
-    if (input.name === 'comparison-group-display' && input.checked) {
-      const option = GROUP_DISPLAYS.find(item => item.key === input.value);
-      if (!option) return;
-      state.groupDisplay = option.key;
-      render();
       return;
     }
     if (input.name === 'comparison-scenario') {
@@ -603,6 +624,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   root.addEventListener('click', preventLabelActivationOnCardTitle);
   root.addEventListener('click', event => { void handleClick(event); });
   keyboardScope.addEventListener('keydown', handleComparisonShortcut);
+  keyboardScope.addEventListener('keyup', handleComparisonShortcut);
   root.addEventListener('submit', handleSubmit);
   root.addEventListener('paste', normalizeShikimoriProfilePaste);
   root.addEventListener('input', handleInput);

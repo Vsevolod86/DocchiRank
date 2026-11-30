@@ -1,7 +1,7 @@
 export const GROUP_DISPLAYS = [
-  { key: 'carousel', label: 'Карусель' },
-  { key: 'list', label: 'Список' },
-  { key: 'representative', label: 'Представитель' },
+    { key: 'representative', label: 'По наведению' },
+    { key: 'carousel', label: 'Карусель' },
+    { key: 'list', label: 'Список' },
 ] as const;
 
 /** Способ показа тайтлов, которые делят одно место в сравнении. */

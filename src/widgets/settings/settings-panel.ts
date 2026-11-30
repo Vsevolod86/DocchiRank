@@ -29,7 +29,6 @@ export interface SettingsOptions {
     displayFields: Readonly<AnimeDisplayFields>;
     groupDisplay?: GroupDisplay;
     filters: DisplayFilters;
-    scoreFilterLocked?: boolean;
     listSort: ListSort;
     loading: boolean;
 }
@@ -78,7 +77,7 @@ function filterControls(state: SettingsOptions, media: ListMedia): string {
     <div class="selection-filter">${selectionFilterToggle(state.filters.selection, state.loading)}</div>
     ${filterGroup('status', 'Статус', LIST_STATUSES.map(value => [value, statuses[value]]), state)}
     ${filterGroup('kind', 'Тип произведения', kindFilters(media).map(value => [value, KIND_LABELS[value]]), state)}
-    ${scoreFilter(state.filters.score, state.collapsedGroups.score, state.loading || state.scoreFilterLocked === true)}
+    ${scoreFilter(state.filters.score, state.collapsedGroups.score, state.loading)}
     </div></section>`;
 }
 

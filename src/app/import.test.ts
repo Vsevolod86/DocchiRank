@@ -199,6 +199,26 @@ describe('карточки импорта и восстановление выб
         expect(selections.get()).toBeNull();
     });
 
+    it('показывает совет о первом наборе один раз, после демонстрации', async () => {
+        localStorage.removeItem('docchirank.first-selection-notice-seen');
+        await store.set(createCollection(profileSnapshot(), ['5114'], 'first-selection'));
+        startApp(store);
+        button('[data-action="load-demo"]').click();
+        await vi.waitFor(() => expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('selection'));
+        expect(document.querySelector('#first-selection-notice')).toBeNull();
+
+        button('[data-screen="import"]').click();
+        button('[data-action="resume-selection"]').click();
+        const notice = document.querySelector<HTMLDialogElement>('#first-selection-notice[open]')!;
+        expect(notice.textContent).toContain('до 50 аниме');
+        notice.querySelector('button')!.click();
+        await vi.waitFor(() => expect(document.querySelector('#first-selection-notice')).toBeNull());
+
+        startApp(store);
+        button('[data-action="resume-selection"]').click();
+        expect(document.querySelector('#first-selection-notice')).toBeNull();
+    });
+
     it('всегда показывает продолжение и переключает способ импорта в одной карточке, сохраняя введённый ник', () => {
         expect(Array.from(root.querySelectorAll('.import-card h2'), heading => heading.textContent)).toEqual(['Демонстрация', 'Список Shikimori', 'Продолжить']);
         expect(button('[data-action="resume-selection"]').disabled).toBe(true);

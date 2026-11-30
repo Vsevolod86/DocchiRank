@@ -776,6 +776,7 @@ describe('сравнение реальной коллекции', () => {
       entries: [...original.entries, LIST_FIXTURE.entries[4]!].map(entry => ({ ...entry })),
     };
     incoming.entries[0]!.originalScore = 1;
+    incoming.entries[4]!.originalScore = 7;
     vi.mocked(source.load).mockResolvedValue(incoming);
     button('[data-screen="selection"]').click();
     button('[data-action="refresh"]').click();

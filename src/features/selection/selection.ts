@@ -1,4 +1,4 @@
-import { comparisonSelection } from '../../entities/collection/comparison';
+import { comparisonCandidates, comparisonSelection } from '../../entities/collection/comparison';
 import type { Collection, ComparisonMode } from '../../entities/collection/model';
 import { visibleEntries } from './filters';
 import type { DisplayFilters } from './filters';
@@ -6,15 +6,17 @@ import type { DisplayFilters } from './filters';
 /** Готовит видимые записи и состояние выборки для счётчика и массового действия. */
 export function selectionDetails(collection: Collection, filters: DisplayFilters, scenario: ComparisonMode) {
   const visible = visibleEntries(collection, filters);
-  const ordered = scenario === 'review' ? new Set(collection.orderedIds) : null;
-  const entries = ordered ? visible.filter(entry => ordered.has(entry.animeId)) : visible;
+  const candidates = scenario === 'new' ? null : comparisonCandidates(collection, scenario);
+  const entries = candidates ? visible.filter(entry => candidates.has(entry.animeId)) : visible;
+  const eligibleCount = candidates?.size ?? collection.entries.length;
   const selected = new Set(collection.selectedIds);
   const visibleSelected = entries.filter(entry => selected.has(entry.animeId)).length;
-  const hidden = selected.size - visibleSelected;
+  const selectedCount = candidates ? collection.selectedIds.filter(id => candidates.has(id)).length : selected.size;
+  const hidden = selectedCount - visibleSelected;
   const allSelected = entries.length > 0 && visibleSelected === entries.length;
   return {
-    entries, selected, allSelected,
-    countLabel: `Выбрано: ${selected.size}${hidden ? ` (вне фильтра: ${hidden})` : ''}`,
+    entries, eligibleCount, selected, allSelected,
+    countLabel: `Выбрано: ${selectedCount}${hidden ? ` (вне фильтра: ${hidden})` : ''}`,
     actionLabel: allSelected ? 'Снять видимые отметки' : 'Отметить видимые',
   };
 }

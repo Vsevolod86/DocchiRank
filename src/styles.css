@@ -406,6 +406,7 @@ svg {
 .shikimori-export-dialog,
 .profile-not-found-dialog,
 .delete-collection-dialog,
+.first-selection-notice,
 .backup-preview {
     width: min(32rem, calc(100% - 2rem));
     max-height: calc(100% - 2rem);
@@ -419,6 +420,7 @@ svg {
 .shikimori-export-dialog::backdrop,
 .profile-not-found-dialog::backdrop,
 .delete-collection-dialog::backdrop,
+.first-selection-notice::backdrop,
 .backup-preview::backdrop {
     background: var(--backdrop);
 }
@@ -427,7 +429,7 @@ svg {
     --export-outline: color-mix(in srgb, var(--line), var(--control-line) 65%);
 }
 
-.profile-not-found-dialog {
+:is(.profile-not-found-dialog, .first-selection-notice) {
     width: min(25rem, calc(100% - 2rem));
 }
 
@@ -441,12 +443,12 @@ svg {
     contain: inline-size;
 }
 
-:is(.profile-not-found-dialog, .delete-collection-dialog, .backup-preview) h2 {
+:is(.profile-not-found-dialog, .delete-collection-dialog, .first-selection-notice, .backup-preview) h2 {
     margin-bottom: var(--space-sm);
     overflow-wrap: anywhere;
 }
 
-.profile-not-found-dialog footer {
+:is(.profile-not-found-dialog, .first-selection-notice) footer {
     text-align: end;
 }
 

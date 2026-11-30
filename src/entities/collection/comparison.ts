@@ -18,6 +18,13 @@ export function canStartComparison(collection: Collection, scenario: ComparisonM
   return collection.selectedIds.some(id => candidates.has(id));
 }
 
+/** Определяет кандидатов на пересмотр или дополнение по их наличию в рейтинге. */
+export function comparisonCandidates(collection: Collection, scenario: 'review' | 'add', orderedIds: Iterable<string> = collection.orderedIds): Set<string> {
+  const ordered = new Set(orderedIds);
+  if (scenario === 'review') return ordered;
+  return new Set(collection.entries.filter(entry => !ordered.has(entry.animeId)).map(entry => entry.animeId));
+}
+
 /** Тайтлы одного каталога Shikimori, участвующие в новом цикле сравнения. */
 export interface FranchiseGroup { key: string; ids: WorkId[] }
 
@@ -49,7 +56,7 @@ export function beginComparison(collection: Collection, scenario: ComparisonMode
   const pendingIds = chosenIds.filter(id => !candidates || candidates.has(id));
   if (pendingIds.length === 0) {
     throw new Error(scenario === 'review' ? 'Отметь тайтлы, у которых уже есть место в рейтинге.'
-      : 'Отметь новые тайтлы без своей оценки.');
+      : 'Отметь тайтлы вне рейтинга.');
   }
   const pendingSet = new Set(pendingIds);
   const knownIds = scenario === 'new' ? [] : previousGroups
@@ -165,13 +172,6 @@ function franchisesForTitles(collection: Collection, ids: readonly string[]): Fr
     else groups.set(work.franchise, { key: work.franchise, ids: [work.id] });
   }
   return [...groups.values()].filter(group => group.ids.length > 1);
-}
-
-/** Определяет кандидатов на пересмотр или дополнение по существующему порядку. */
-function comparisonCandidates(collection: Collection, scenario: 'review' | 'add', orderedIds: Iterable<string> = collection.orderedIds): Set<string> {
-  const ordered = new Set(orderedIds);
-  if (scenario === 'review') return ordered;
-  return new Set(collection.entries.filter(entry => entry.originalScore === null && !ordered.has(entry.animeId)).map(entry => entry.animeId));
 }
 
 /** Готовит неизменяемый снимок тайтла для движка по данным текущей коллекции. */

@@ -1,3 +1,6 @@
+/** Рекомендуемый верхний размер набора для первого сравнения. */
+export const FIRST_SELECTION_RECOMMENDED_SIZE = 50;
+
 /** Фильтры, которые применяются при первом открытии набора. */
 export const SELECTION_DEFAULTS = {
     statuses: ['completed', 'rewatching'], // Просмотрено и пересматриваю. Пустой массив включает все статусы.

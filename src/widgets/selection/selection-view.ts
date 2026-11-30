@@ -48,7 +48,7 @@ export function selectionView(collection: Collection, state: SelectionViewOption
     ${scenarioCards(collection, state, canCompare)}
     ${state.comparisonError ? `<p class="import-error" role="alert">${escapeHtml(state.comparisonError)}</p>` : ''}
     <div class="selection-content">
-    <div class="selection-toolbar"><div><span id="selection-count" role="status">${details.countLabel}</span><span class="filter-count" role="status">Показано: ${entries.length} из ${collection.entries.length}</span></div>
+    <div class="selection-toolbar"><div><span id="selection-count" role="status">${details.countLabel}</span><span class="filter-count" role="status">Показано: ${entries.length} из ${details.eligibleCount}</span></div>
       <div class="selection-controls"><div class="text-actions"><button data-action="select-all" title="Переключить выбор всех показанных тайтлов" ${state.import.loading || entries.length === 0 ? 'disabled' : ''}>${details.actionLabel}</button></div>
       ${layoutControls(state)}</div></div>
     ${entries.length === 0 ? `<p class="empty-state">${collection.entries.length === 0 ? 'Список пока пуст.' : 'Нет произведений по заданным фильтрам.'}</p>` : ''}
@@ -80,8 +80,8 @@ function scenarioCards(collection: Collection, state: SelectionViewOptions, canC
     <div class="scenario-grid">${COMPARISON_SCENARIOS.map(scenario => {
         const active = state.scenario === scenario.key;
         const available = canChooseComparisonMode(collection, scenario.key);
-        const requirement = collection.orderedIds.length ? 'Нет новых тайтлов без твоей оценки.' : 'Сначала построй порядок.';
-        const selectionHint = scenario.key === 'add' ? 'Выбери новые тайтлы без своей оценки.'
+        const requirement = collection.orderedIds.length ? 'Все тайтлы уже в рейтинге.' : 'Сначала построй порядок.';
+        const selectionHint = scenario.key === 'add' ? 'Отметь тайтлы вне рейтинга.'
             : scenario.key === 'review' ? 'Отметь тайтлы, места которых хочешь пересмотреть.' : 'Выбери хотя бы один тайтл.';
         return renderCard({ tag: 'article', padded: false, className: `scenario-card ${active ? 'active' : ''} ${available ? '' : 'unavailable'}`, contentMarkup: `
         <label class="scenario-option">${renderInput({

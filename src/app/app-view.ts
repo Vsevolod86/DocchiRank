@@ -1,6 +1,5 @@
 import type { Collection } from '../entities/collection/model';
 import { resultViewData } from '../features/collection/result-view-data';
-import { selectionFilters } from '../features/selection/filters';
 import { comparisonPage } from '../pages/comparison';
 import type { ComparisonPanelOptions } from '../pages/comparison-panel';
 import { groupingPage } from '../pages/grouping';
@@ -43,12 +42,11 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
   const { displayFields, filters, listSort, collapsedGroups, sorting, comparisonError, comparisonConflict, comparisonRevision } = state;
   const settings = { displayFields, filters, listSort, collapsedGroups, loading: state.import.loading };
   if (screen === 'selection') {
-    const activeFilters = selectionFilters(filters, state.scenario);
     return selectionPage(collection, {
-      cardLayout: state.cardLayout, displayFields, filters: activeFilters, listSort,
+      cardLayout: state.cardLayout, displayFields, filters, listSort,
       scenario: state.scenario, import: state.import, comparisonError, comparisonComplete: sorting?.status === 'complete',
     }, {
-      ...settings, filters: activeFilters, scoreFilterLocked: state.scenario === 'add',
+      ...settings,
       collapsedGroups: { ...collapsedGroups, settings: state.selectionSettingsCollapsed },
     }, canCompare);
   }

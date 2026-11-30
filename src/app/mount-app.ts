@@ -8,7 +8,7 @@ import { GROUP_DISPLAYS } from '../features/collection/group-display';
 import { canExportShikimori, resultViewData } from '../features/collection/result-view-data';
 import { ListImport } from '../features/import-list/list-import';
 import type { ImportSources } from '../features/import-list/list-import';
-import { createDisplayFilters, cycleDisplayFilter, initialDisplayFilters, selectionFilters, toggleFilterGroup, withScoreBound } from '../features/selection/filters';
+import { createDisplayFilters, cycleDisplayFilter, initialDisplayFilters, toggleFilterGroup, withScoreBound } from '../features/selection/filters';
 import { selectAnime, selectionDetails, toggleVisibleSelection } from '../features/selection/selection';
 import { SelectionPersistence } from '../features/selection/selection-persistence';
 import { downloadJson } from '../shared/lib/download-json';
@@ -17,6 +17,7 @@ import { showDeleteCollectionDialog } from '../widgets/import/delete-collection-
 import { showMissingProfileDialog } from '../widgets/import/import-view';
 import { highlightResultLinks } from '../widgets/result/result-table';
 import { openShikimoriExportDialog } from '../widgets/result/shikimori-export-dialog';
+import { showFirstSelectionNotice } from '../widgets/selection/first-selection-notice';
 import { previewScoreRange, scoreAtPosition, scoreInputBound } from '../widgets/settings/score-filter';
 import { normalizeShikimoriProfilePaste } from '../widgets/shikimori/profile-field';
 import type { CollectionStore } from '../storage/collection-store';
@@ -38,6 +39,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   const navigation = new AppNavigation(commands);
   const keyboardScope: EventTarget = root.closest('dialog') ?? root.ownerDocument;
   const pressedAnswers = new Map<string, Element>();
+  let firstSelectionNoticeHandled = false;
   const backups = new CollectionBackups(store);
   const persistence = new SelectionPersistence(store, selections, selections?.get() ?? null);
   const renderer = new AppRenderer(root);
@@ -242,7 +244,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       return;
     }
     if (target.dataset.action === 'select-all') {
-      if (!toggleVisibleSelection(collection, selectionFilters(state.filters, state.scenario), state.scenario)) return;
+      if (!toggleVisibleSelection(collection, state.filters, state.scenario)) return;
       void saveSelection();
       render();
       root.querySelector<HTMLButtonElement>(`[data-action="${target.dataset.action}"]`)?.focus();
@@ -602,7 +604,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   function updateSelection(): void {
     const collection = commands.collection;
     if (!collection) return;
-    const { selected, countLabel, actionLabel } = selectionDetails(collection, selectionFilters(state.filters, state.scenario), state.scenario);
+    const { selected, countLabel, actionLabel } = selectionDetails(collection, state.filters, state.scenario);
     const { screens, canCompare } = navigationAvailability(navigation.screen, collection, state.scenario, imports.status.loading);
     const count = root.querySelector('#selection-count');
     if (count) count.textContent = countLabel;
@@ -674,6 +676,11 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       state.scenario = SCREEN_DEFAULTS.scenario;
     }
     renderer.render(prepareAppView(navigation.screen, collection, prepareView()), focusHeading);
+    if (!firstSelectionNoticeHandled && navigation.screen === 'selection' && !imports.status.loading
+        && collection && collection.profile.source !== 'demo') {
+      firstSelectionNoticeHandled = true;
+      showFirstSelectionNotice(root.querySelector<HTMLElement>('.selection-heading h1')!, listMedia(collection));
+    }
   }
 
   root.addEventListener('click', preventLabelActivationOnCardTitle);

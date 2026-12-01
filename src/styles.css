@@ -233,20 +233,21 @@ svg {
 .scenario-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-    grid-auto-rows: 1fr;
+    align-items: start;
     gap: .8rem;
 }
 
 .scenario-card {
     position: relative;
     min-width: 0;
-    min-height: 14rem;
+    height: 14rem;
     display: flex;
     flex-direction: column;
     padding: 1rem;
-    border: 1px solid var(--line);
+    border: 1px solid color-mix(in srgb, var(--control-line), var(--text) 25%);
     border-radius: 12px;
     background: var(--surface);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--control-line) 30%, transparent);
 }
 
 .scenario-card .card-title {
@@ -256,12 +257,7 @@ svg {
 }
 
 .scenario-card.active {
-    border-color: var(--accent-border);
-    background: var(--accent-surface);
-}
-
-.scenario-card.unavailable {
-    background: var(--disabled-surface);
+    background: color-mix(in srgb, var(--surface), var(--accent-surface) 55%);
 }
 
 .scenario-option {
@@ -277,9 +273,10 @@ svg {
     content: '';
 }
 
-/* Радиокнопка и кнопка перехода остаются над зоной нажатия. */
+/* Элементы управления остаются над зоной нажатия карточки. */
 .scenario-option input,
-.scenario-action .button {
+.scenario-action .button,
+.scenario-genre-picker {
     position: relative;
     z-index: 1;
 }
@@ -311,18 +308,102 @@ svg {
     cursor: default;
 }
 
-.scenario-card.unavailable strong {
-    color: var(--muted);
-}
-
-.scenario-requirement {
-    margin: auto 0 0;
-    font-size: .75rem;
-    color: var(--muted);
-}
-
-.scenario-action {
+.scenario-footer {
+    display: grid;
+    gap: var(--space-sm);
     margin-top: auto;
+}
+
+.scenario-card.genre-open :is(.scenario-description, .scenario-action) {
+    display: none;
+}
+
+.scenario-card.genre-open .scenario-footer {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    margin-top: .65rem;
+}
+
+.scenario-genre-picker {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.scenario-genre-picker > .button {
+    width: 100%;
+    flex-shrink: 0;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    padding: .55rem .75rem;
+    color: var(--text);
+    text-align: start;
+    font-size: .85rem;
+}
+
+.scenario-genre-picker > .button::after {
+    width: .44rem;
+    height: .44rem;
+    flex-shrink: 0;
+    margin-right: .18rem;
+    border: solid var(--accent);
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-.1rem) rotate(45deg);
+    content: '';
+}
+
+.scenario-genre-picker > .button[aria-expanded="true"]::after {
+    transform: translateY(.1rem) rotate(225deg);
+}
+
+#genre-options:not([hidden]) {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    margin-top: .35rem;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--surface);
+}
+
+#genre-options > p {
+    margin: .5rem;
+}
+
+.scenario-genres {
+    list-style: none;
+    margin: 0;
+    padding: .25rem;
+}
+
+.scenario-genres button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    width: 100%;
+    min-height: 1.75rem;
+    padding: .2rem .5rem;
+    border-radius: 6px;
+    color: var(--text);
+    text-align: start;
+    font-size: .85rem;
+}
+
+.scenario-genres button:is(:hover, [aria-pressed="true"]) {
+    background: var(--accent-surface);
+}
+
+.scenario-genres button[aria-pressed="true"] {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.genre-count {
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
 }
 
 .scenario-action .button {

@@ -55,13 +55,19 @@ afterEach(() => {
 });
 
 describe('границы оценок результата', () => {
-  it('сам загружает свежий список, сохраняет его поля и открывает импорт после скачивания', async () => {
+  it('загружает свежий список и экспортирует только оценки последнего применённого набора', async () => {
+    const collection = store.get('ratings')!;
+    collection.ratingSetIds = ids.slice(0, 3);
+    collection.selectedIds = [ids[3]!];
+    expect(await store.set(collection)).toBe('saved');
+    await startApp();
     localStorage.removeItem('docchirank.shikimori-download-notice-seen');
     const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:shikimori-export');
     const row = { target_id: Number(ids[0]), target_type: 'Anime', target_title: 'Аниме', score: 0,
       status: 'completed', rewatches: 2, episodes: 12, text: 'Заметка' };
-    loadExport.mockResolvedValueOnce(JSON.stringify([row]));
+    const untouched = { ...row, target_id: Number(ids[3]), score: 1 };
+    loadExport.mockResolvedValueOnce(JSON.stringify([row, untouched]));
     const buttons = root.querySelectorAll<HTMLButtonElement>('[data-action="export-shikimori-json"]');
     expect([...buttons].map(button => [button.classList.contains('primary'), button.disabled])).toEqual([[true, false], [true, false]]);
     expect(root.querySelector('.result-actions [data-action="undo-comparison"]')).toBeNull();
@@ -92,7 +98,7 @@ describe('границы оценок результата', () => {
     expect(warning.hidden).toBe(false);
     expect(dialog.querySelector('[aria-current="step"]')).toBe(steps[2]);
     expect(Array.from(dialog.querySelectorAll('[data-complete]'))).toEqual([steps[0], steps[1]]);
-    expect(Array.from(warning.querySelectorAll('li'), item => item.textContent)).toEqual(['Ковбой Бибоп', 'Унесённые призраками', 'Врата Штейна']);
+    expect(Array.from(warning.querySelectorAll('li'), item => item.textContent)).toEqual(['Ковбой Бибоп', 'Врата Штейна']);
     expect(download).not.toHaveBeenCalled();
     expect(importLink.getAttribute('aria-disabled')).toBe('true');
     expect(notice.hidden).toBe(true);
@@ -114,9 +120,10 @@ describe('границы оценок результата', () => {
     expect((download.mock.contexts[0] as HTMLAnchorElement).download).toBe('Ratings.User_animes-docchirank.json');
     const [blob] = createUrl.mock.calls[0]!;
     expect(blob).toBeInstanceOf(Blob);
-    const [existing, ...added] = JSON.parse(await (blob as Blob).text());
+    const [existing, outsideSet, ...added] = JSON.parse(await (blob as Blob).text());
     expect(existing).toEqual({ ...row, score: grades()[ids[0]!] });
-    expect(added).toHaveLength(3);
+    expect(outsideSet).toEqual(untouched);
+    expect(added).toHaveLength(2);
     expect(added[0]).toEqual({ target_id: 1, target_type: 'Anime', target_title: 'Cowboy Bebop', target_title_ru: 'Ковбой Бибоп',
       score: grades()['1'], status: 'planned', episodes: 0, rewatches: 0, text: null });
     expect(importLink.hasAttribute('aria-disabled')).toBe(false);

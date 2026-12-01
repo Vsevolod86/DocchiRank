@@ -1,7 +1,7 @@
 import { cardLink, renderAnimeCard, statusLabels, title } from '../../entities/anime/anime-card';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
-import type { Collection, ListEntry, ListMedia, Work } from '../../entities/collection/model';
-import { canChooseComparisonMode } from '../../entities/collection/comparison';
+import type { Collection, ListEntry, ListMedia, Work, WorkGenre } from '../../entities/collection/model';
+import { genreOptions } from '../../entities/collection/genres';
 import { listMedia } from '../../entities/collection/model';
 import { COMPARISON_SCENARIOS } from '../../features/collection/comparison-scenarios';
 import type { ComparisonScenario } from '../../features/collection/comparison-scenarios';
@@ -23,6 +23,8 @@ export interface SelectionViewOptions {
     filters: DisplayFilters;
     listSort: ListSort;
     scenario: ComparisonScenario;
+    genrePickerOpen: boolean;
+    selectedGenre: WorkGenre | null;
     import: Readonly<ImportStatus>;
     comparisonError: string | null;
     comparisonComplete: boolean;
@@ -51,7 +53,8 @@ export function selectionView(collection: Collection, state: SelectionViewOption
     <div class="selection-toolbar"><div><span id="selection-count" role="status">${details.countLabel}</span><span class="filter-count" role="status">Показано: ${entries.length} из ${details.eligibleCount}</span></div>
       <div class="selection-controls"><div class="text-actions"><button data-action="select-all" title="Переключить выбор всех показанных тайтлов" ${state.import.loading || entries.length === 0 ? 'disabled' : ''}>${details.actionLabel}</button></div>
       ${layoutControls(state)}</div></div>
-    ${entries.length === 0 ? `<p class="empty-state">${collection.entries.length === 0 ? 'Список пока пуст.' : 'Нет произведений по заданным фильтрам.'}</p>` : ''}
+    ${entries.length === 0 ? `<p class="empty-state">${state.scenario === 'genre' && !collection.genreRanking ? 'Выбери жанр в карточке выше.'
+        : collection.entries.length === 0 ? 'Список пока пуст.' : 'Нет произведений по заданным фильтрам.'}</p>` : ''}
     ${state.cardLayout === 'list' ? selectionTable(collection, entries, state) : `<div id="anime-cards" class="anime-grid ${state.cardLayout}">${entries.map(entry => {
         const anime = animes.get(entry.animeId)!;
         return selectionCard(anime, entry, {
@@ -73,26 +76,29 @@ export function selectionCard(anime: Work, entry: ListEntry, { fields, media = '
     });
 }
 
-/** Объясняет три сценария и размещает переход внутри выбранной карточки. */
+/** Показывает сценарии и размещает переход внутри выбранной карточки. */
 function scenarioCards(collection: Collection, state: SelectionViewOptions, canCompare: boolean): string {
     return `<section class="comparison-scenarios" aria-labelledby="scenario-heading">
     <h2 id="scenario-heading">Что хочешь сделать с рейтингом?</h2>
     <div class="scenario-grid">${COMPARISON_SCENARIOS.map(scenario => {
         const active = state.scenario === scenario.key;
-        const available = canChooseComparisonMode(collection, scenario.key);
-        const requirement = collection.orderedIds.length ? 'Все тайтлы уже в рейтинге.' : 'Сначала построй порядок.';
-        const selectionHint = scenario.key === 'add' ? 'Отметь тайтлы вне рейтинга.'
-            : scenario.key === 'review' ? 'Отметь тайтлы, места которых хочешь пересмотреть.' : 'Выбери хотя бы один тайтл.';
-        return renderCard({ tag: 'article', padded: false, className: `scenario-card ${active ? 'active' : ''} ${available ? '' : 'unavailable'}`, contentMarkup: `
+        const selectionHint = scenario.key === 'genre'
+            ? collection.genreRanking ? 'Отметь хотя бы два тайтла.' : 'Сначала выбери жанр.'
+            : 'Выбери хотя бы один тайтл.';
+        const genreOpen = scenario.key === 'genre' && state.genrePickerOpen;
+        return renderCard({ tag: 'article', padded: false, className: `scenario-card${active ? ' active' : ''}${genreOpen ? ' genre-open' : ''}`, contentMarkup: `
         <label class="scenario-option">${renderInput({
-            type: 'radio', name: 'comparison-scenario', value: scenario.key, checked: active, disabled: !available || state.import.loading,
+            type: 'radio', name: 'comparison-scenario', value: scenario.key, checked: active, disabled: state.import.loading,
         })}
           <span><strong class="card-title">${scenario.title}</strong><span class="scenario-description">${scenario.description}</span></span></label>
-        ${!available ? `<p class="scenario-requirement">${requirement}</p>` : ''}
-        ${active ? `<div class="scenario-action">${renderButton({
-            label: 'Перейти к сравнению', variant: 'primary', disabled: !canCompare || state.import.loading, attributes: { 'data-action': 'start-comparison' },
-        })}
-          <p id="selection-hint" class="muted small" ${canCompare ? 'hidden' : ''}>${selectionHint}</p></div>` : ''}
+        <div class="scenario-footer">
+          ${scenario.key === 'genre' ? genrePicker(collection, state) : ''}
+          ${active ? `<div class="scenario-action">${renderButton({
+              label: scenario.key === 'genre' && collection.session && !state.comparisonComplete ? 'Продолжить сравнение' : 'Перейти к сравнению',
+              variant: 'primary', disabled: !canCompare || state.import.loading, attributes: { 'data-action': 'start-comparison' },
+          })}
+            <p id="selection-hint" class="muted small" ${canCompare ? 'hidden' : ''}>${selectionHint}</p></div>` : ''}
+        </div>
         ` });
     }).join('')}</div>
     ${collection.session ? renderButton({
@@ -100,6 +106,24 @@ function scenarioCards(collection: Collection, state: SelectionViewOptions, canC
         variant: 'text', attributes: { 'data-action': 'resume-comparison' },
     }) : ''}
   </section>`;
+}
+
+/** Открывает список всех жанров коллекции и показывает число тайтлов каждого жанра. */
+function genrePicker(collection: Collection, state: SelectionViewOptions): string {
+    const genre = state.selectedGenre;
+    const options = state.genrePickerOpen ? genreOptions(collection.animes) : [];
+    return `<div class="scenario-genre-picker">
+      ${renderButton({
+        label: genre?.name ?? 'Выбрать жанр', variant: 'secondary', disabled: state.import.loading,
+        attributes: { 'data-action': 'toggle-genre-picker', 'aria-expanded': String(state.genrePickerOpen), 'aria-controls': 'genre-options' },
+    })}
+      <div id="genre-options" ${state.genrePickerOpen ? '' : 'hidden'}>
+        ${options.length ? `<ul class="scenario-genres" aria-label="Жанры">${options.map(option => `<li>
+          <button type="button" class="text-button" data-action="select-genre" data-genre-id="${escapeHtml(option.id)}"
+            aria-pressed="${option.id === genre?.id}" ${state.import.loading ? 'disabled' : ''}><span>${escapeHtml(option.name)}</span> <span class="genre-count">(${option.count})</span></button>
+        </li>`).join('')}</ul>` : `<p class="muted small">${state.import.loading ? 'Загружаю жанры…' : 'В этом списке пока нет жанров.'}</p>`}
+      </div>
+    </div>`;
 }
 
 /** Показывает три сегмента со значками и доступными названиями форматов. */

@@ -1,6 +1,6 @@
 import { RATING_DEFAULTS } from '../../config/ratings';
 import { beginComparison, comparisonSelection, comparisonView, trimComparisonArchive, updateComparisonSelection } from '../../entities/collection/comparison';
-import type { Collection, ComparisonMode, Score } from '../../entities/collection/model';
+import type { Collection, Score } from '../../entities/collection/model';
 import { moveRatingCutoff, presetRatingCutoffs, ratingAssignments, reconcileRatings, scaleFromCutoffs, scaleToCutoffs } from '../../entities/collection/ratings';
 import type { RatingCutoffs, RatingThreshold } from '../../entities/collection/ratings';
 import { PairwiseSorterEngine } from '../../entities/sorting/engine';
@@ -82,20 +82,19 @@ export class CollectionCommands {
   }
 
   /** Возобновляет текущий набор или запускает выбранный сценарий сравнения. */
-  startComparison(scenario: ComparisonMode, reviewId?: string): boolean {
+  startComparison(reviewId?: string): boolean {
     const collection = this.active;
     if (!collection) return false;
 
     try {
-      const updated = !reviewId && comparisonSelection(collection).scenario === scenario
+      const updated = !reviewId && comparisonSelection(collection).scenario === 'new'
         ? updateComparisonSelection(collection) : collection;
       if (updated !== collection) {
         this.applyComparison(updated);
         return true;
       }
 
-      this.applyComparison(beginComparison(collection, reviewId ? 'review' : scenario,
-        reviewId ? [reviewId] : collection.selectedIds));
+      this.applyComparison(beginComparison(collection, reviewId ? 'review' : 'new', reviewId ? [reviewId] : undefined));
       return true;
     } catch (error) {
       this.state.comparisonError = error instanceof Error ? error.message : 'Не удалось начать сравнение.';

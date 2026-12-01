@@ -1,3 +1,4 @@
+import { appliedRatingSetIds } from '../../entities/collection/comparison';
 import type { Collection, Score } from '../../entities/collection/model';
 import { ratingAssignments, reconcileRatings } from '../../entities/collection/ratings';
 import type { ReconciledRatings } from '../../entities/collection/ratings';
@@ -13,6 +14,7 @@ export interface ResultViewData {
     editable: boolean;
     grades: Record<string, Score>;
     changes: ReadonlyMap<string, RatingChange>;
+    exportGrades: ReadonlyMap<string, Score>;
     transition: ReconciledRatings | null;
 }
 
@@ -25,13 +27,16 @@ export function resultViewData(collection: Collection, sorting: EngineView | nul
     const editable = complete && !collection.ratingTransition;
     const grades = transition?.assignments
         ?? (editable ? ratingAssignments(groups, collection.ratings) : collection.ratingTransition?.scores ?? {});
-    return { groups, complete, editable, grades, transition, changes: ratingChanges(collection, groups, grades) };
+    const exportIds = new Set(complete && !transition?.conflict && collection.profile.source !== 'demo'
+        ? appliedRatingSetIds(collection) : []);
+    const exportGrades = new Map(Object.entries(grades).filter(([id]) => exportIds.has(id)));
+    return { groups, complete, editable, grades, transition, exportGrades, changes: ratingChanges(collection, groups, grades) };
 }
 
 /** Проверяет наличие итоговых баллов после распределения всех тайтлов. */
 export function canExportShikimori(collection: Collection, data: ResultViewData): boolean {
     return collection.profile.source !== 'demo' && data.complete && !data.transition?.conflict
-        && Object.keys(data.grades).length > 0;
+        && data.exportGrades.size > 0;
 }
 
 /** Сопоставляет новые и исходные оценки только для тайтлов в текущем результате. */

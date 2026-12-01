@@ -14,6 +14,7 @@ export function mergeAnimeMetadata(source: SourceSnapshot, metadata: readonly Wo
       communityScore: details.communityScore, kind: details.kind ?? anime.kind ?? null, url: details.url,
       ...(details.franchise !== undefined ? { franchise: details.franchise } : {}),
       ...(details.releaseDate !== undefined ? { releaseDate: details.releaseDate } : {}),
+      ...(details.genres !== undefined ? { genres: structuredClone(details.genres) } : {}),
     } : anime;
   });
   return result;

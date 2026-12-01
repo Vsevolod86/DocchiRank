@@ -633,7 +633,7 @@ describe('сравнение реальной коллекции', () => {
     expect(root.querySelector(latestValid ? '.import-error:not([hidden])' : '.backup-preview')).toBeNull();
   });
 
-  it('добавляет тайтл после повторного импорта, сохраняя старый порядок и исходные данные завершённого цикла', async () => {
+  it('после обновления списка оставляет старую сессию до запуска нового сравнения', async () => {
     await importAndStart();
     finishComparison();
     const original = store.get('shikimori:42')!;
@@ -650,12 +650,44 @@ describe('сравнение реальной коллекции', () => {
     await vi.waitFor(() => { expect(root.querySelectorAll('.anime-choice')).toHaveLength(5); expect(root.querySelector('[data-action="cancel-import"]')).toBeNull(); });
     expect(store.get(original.id)!.session).toEqual(original.session);
     root.querySelector<HTMLElement>('[data-anime="33352"]')!.click();
-    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="add"]')!.click();
     button('[data-action="start-comparison"]').click();
-    expect(store.get(original.id)!.session!.input.pending).toEqual(['33352']);
+    expect(store.get(original.id)!.session!.input.pending).toContain('33352');
     finishComparison();
-    expect(store.get(original.id)!.orderedIds.filter(id => id !== '33352')).toEqual(original.orderedIds);
-    expect(store.get(original.id)!.archivedSessions).toEqual([original.session]);
+    expect(store.get(original.id)!.orderedIds).toContain('33352');
+    expect(store.get(original.id)!.archivedSessions).toContainEqual(original.session);
+  });
+
+  it('подгружает жанры для сохранённого списка и восстанавливает отдельную жанровую сессию', async () => {
+    await importAndStart();
+    const generalId = 'shikimori:42';
+    const original = store.get(generalId)!;
+    const drama = { id: '8', name: 'Драма' };
+    vi.mocked(source.enrich).mockImplementationOnce(async snapshot => ({
+      snapshot: { ...snapshot, animes: snapshot.animes.map((work, index) => ({ ...work, genres: index < 3 ? [drama] : [] })) },
+      matched: snapshot.animes.length, error: null,
+    }));
+    button('nav [data-screen="selection"]').click();
+    button('[data-action="toggle-genre-picker"]').click();
+    await vi.waitFor(() => expect(button('[data-genre-id="8"]').disabled).toBe(false));
+    expect(button('[data-genre-id="8"]').textContent).toBe('Драма (3)');
+    button('[data-genre-id="8"]').click();
+    button('[data-action="start-comparison"]').click();
+    button('[data-action="answer"][data-answer="tie"]').click();
+    await persisted;
+
+    const id = 'genre:8:shikimori:42';
+    const genre = store.get(id)!;
+    expect(genre.session?.progress.comparisonCount).toBe(1);
+    expect(genre.ratingSetIds).toEqual(['5114', '9253', '1']);
+    expect(store.get(generalId)?.session).toEqual(original.session);
+    expect(parseCollectionBackup(serializeCollectionBackup(genre)).genreRanking).toEqual({
+      sourceCollectionId: generalId, genre: drama,
+    });
+
+    await startApp();
+    button('[data-action="resume-selection"]').click();
+    expect(store.get(id)?.session).toEqual(genre.session);
+    expect(root.querySelector('.comparison-progress-label strong')?.textContent).toBe('1');
   });
 
   it('продолжает существующую коллекцию, если быстрый указатель ссылается на отсутствующий ID', async () => {

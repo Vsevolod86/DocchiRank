@@ -2,12 +2,14 @@ import type { Collection } from '../../entities/collection/model';
 import type { CollectionView } from '../../features/collection/collection-commands';
 import { comparisonFeedback } from '../../features/collection/comparison-controls';
 import { renderButton } from '../../shared/ui/button';
+import { escapeHtml } from '../../shared/lib/escape-html';
 
 /** Показывает результат, общую таблицу рейтинга и переход к сравнению. */
 export function resultView(collection: Collection, state: Pick<CollectionView, 'sorting' | 'comparisonError' | 'comparisonConflict'>,
     complete: boolean): string {
     const showShikimoriExport = collection.profile.source !== 'demo';
     return `<section><div class="section-heading"><div><h1 tabindex="-1">${complete ? 'Твой личный рейтинг' : 'Промежуточный рейтинг'}</h1>
+    ${collection.genreRanking ? `<p class="small muted">Жанр: ${escapeHtml(collection.genreRanking.genre.name)}</p>` : ''}
     <p class="lead">${complete ? 'Оценки можно менять. Места в рейтинге сохранятся.' : 'Некоторые тайтлы ещё предстоит сравнить.'}</p></div></div>
     ${showShikimoriExport ? '<div id="result-shikimori-export"></div>' : ''}
     ${comparisonFeedback(collection, state)}

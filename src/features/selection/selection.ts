@@ -1,12 +1,15 @@
-import { comparisonCandidates, comparisonSelection } from '../../entities/collection/comparison';
-import type { Collection, ComparisonMode } from '../../entities/collection/model';
+import { comparisonSelection } from '../../entities/collection/comparison';
+import { genreTitleIds } from '../../entities/collection/genres';
+import type { Collection } from '../../entities/collection/model';
+import type { ComparisonScenario } from '../collection/comparison-scenarios';
 import { visibleEntries } from './filters';
 import type { DisplayFilters } from './filters';
 
 /** Готовит видимые записи и состояние выборки для счётчика и массового действия. */
-export function selectionDetails(collection: Collection, filters: DisplayFilters, scenario: ComparisonMode) {
+export function selectionDetails(collection: Collection, filters: DisplayFilters, scenario: ComparisonScenario) {
   const visible = visibleEntries(collection, filters);
-  const candidates = scenario === 'new' ? null : comparisonCandidates(collection, scenario);
+  const genre = collection.genreRanking?.genre;
+  const candidates = scenario === 'new' ? null : genre ? genreTitleIds(collection, genre.id) : new Set<string>();
   const entries = candidates ? visible.filter(entry => candidates.has(entry.animeId)) : visible;
   const eligibleCount = candidates?.size ?? collection.entries.length;
   const selected = new Set(collection.selectedIds);
@@ -32,7 +35,7 @@ export function selectAnime(collection: Collection, id: string, checked: boolean
 }
 
 /** Переключает видимые отметки, сохраняя выбор скрытых произведений. */
-export function toggleVisibleSelection(collection: Collection, filters: DisplayFilters, scenario: ComparisonMode): boolean {
+export function toggleVisibleSelection(collection: Collection, filters: DisplayFilters, scenario: ComparisonScenario): boolean {
   const { entries, selected, allSelected } = selectionDetails(collection, filters, scenario);
   if (entries.length === 0) return false;
   for (const { animeId } of entries) {

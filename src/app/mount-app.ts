@@ -1,9 +1,10 @@
 import { COMPARISON_KEYS, SCREEN_DEFAULTS } from '../config/interface';
-import { canChooseComparisonMode, comparisonSelection } from '../entities/collection/comparison';
-import type { Collection } from '../entities/collection/model';
+import { canStartComparison } from '../entities/collection/comparison';
+import type { Collection, WorkGenre } from '../entities/collection/model';
 import { listMedia } from '../entities/collection/model';
 import { CollectionBackups, exportBackup } from '../features/backup/collection-backups';
 import { CollectionCommands } from '../features/collection/collection-commands';
+import { openGenreRanking, openGeneralRanking } from '../features/collection/genre-rankings';
 import { GROUP_DISPLAYS } from '../features/collection/group-display';
 import { canExportShikimori, resultViewData } from '../features/collection/result-view-data';
 import { ListImport } from '../features/import-list/list-import';
@@ -40,6 +41,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   const navigation = new AppNavigation(commands);
   const keyboardScope: EventTarget = root.closest('dialog') ?? root.ownerDocument;
   const pressedAnswers = new Map<string, Element>();
+  const rememberedGenres = new Map<string, { genre: WorkGenre; rankingId: string }>();
   let firstSelectionNoticeHandled = false;
   const backups = new CollectionBackups(store);
   const persistence = new SelectionPersistence(store, selections, selections?.get() ?? null);
@@ -152,6 +154,18 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     }
     if (!collection) return;
     if (handleRatingAction(target)) return;
+    if (navigation.screen === 'selection' && target.dataset.action === 'toggle-genre-picker') {
+      showGenrePicker(!state.genrePickerOpen);
+      return;
+    }
+    if (navigation.screen === 'selection' && target.dataset.action === 'select-genre' && target.dataset.genreId) {
+      const ranking = openGenreRanking(store, collection, target.dataset.genreId);
+      if (ranking) {
+        switchRanking(ranking);
+        root.querySelector<HTMLButtonElement>('[data-action="toggle-genre-picker"]')?.focus({ preventScroll: true });
+      }
+      return;
+    }
     if (target.dataset.action === 'start-comparison') { startComparison(); return; }
     if (target.dataset.action === 'resume-comparison') { resumeComparison(); return; }
     if (target.dataset.action === 'reposition' && target.dataset.reviewId) { startComparison(target.dataset.reviewId); return; }
@@ -159,7 +173,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if (navigation.screen === 'result' && target.dataset.action === 'export-shikimori-json') {
       const data = resultViewData(collection, commands.view.sorting);
       if (!commands.view.comparisonConflict && canExportShikimori(collection, data)) {
-        openShikimoriExportDialog(collection, new Map(Object.entries(data.grades)), sources.shikimori);
+        openShikimoriExportDialog(collection, data.exportGrades, sources.shikimori);
       }
       return;
     }
@@ -243,9 +257,41 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     }
   }
 
+  /** Показывает жанры и при необходимости подгружает их для сохранённого списка. */
+  function showGenrePicker(open: boolean): void {
+    state.genrePickerOpen = open;
+    render();
+    if (open) void imports.enrichCollection(true);
+  }
+
+  /** Запоминает последний выбранный жанр отдельно для каждой исходной коллекции. */
+  function setRankingScenario(collection: Collection): void {
+    const ranking = collection.genreRanking;
+    state.scenario = ranking ? 'genre' : 'new';
+    state.genrePickerOpen = false;
+    if (ranking) rememberedGenres.set(ranking.sourceCollectionId, { genre: ranking.genre, rankingId: collection.id });
+  }
+
+  /** Переключает коллекцию рейтинга в наборе, сохраняя результаты каждого жанра. */
+  function switchRanking(collection: Collection): void {
+    const changed = commands.open(collection);
+    setRankingScenario(collection);
+    if (changed) void saveSelection();
+    else if (collection.session) persistence.rememberOpened(collection);
+    render();
+  }
+
   /** Открывает выбранный сценарий, сохраняя сессию и стартовые оценки вместе. */
   function startComparison(reviewId?: string): void {
-    if (commands.startComparison(state.scenario, reviewId)) {
+    const collection = commands.collection;
+    if (!collection || !reviewId && !canStartComparison(collection, state.scenario)) return;
+    if (!reviewId && collection.genreRanking && collection.session?.progress.current) {
+      resumeComparison();
+      return;
+    }
+
+    state.genrePickerOpen = false;
+    if (commands.startComparison(reviewId)) {
       changeScreen(navigation.comparisonProgressScreen);
       void saveSelection();
     }
@@ -380,7 +426,6 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const restored = backups.restore(asCopy);
     if (!restored) return;
     state.filters = initialDisplayFilters(listMedia(restored));
-    state.scenario = 'new';
     imports.setMessage('Коллекция восстановлена.');
     openCollection(restored, true);
     render(true);
@@ -421,7 +466,9 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     commands.replaceCollection(collection);
     if (reason === 'update') return;
     if (reason === 'restore' || previousId !== collection.id) state.filters = initialDisplayFilters(listMedia(collection));
-    if (reason === 'restore' || collection.orderedIds.length === 0) state.scenario = 'new';
+    if (reason === 'restore' || previousId !== collection.id) {
+      setRankingScenario(collection);
+    }
     navigate('selection');
   }
 
@@ -520,9 +567,19 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     }
     if (input.name === 'comparison-scenario') {
       const scenario = COMPARISON_SCENARIOS.find(item => item.key === input.value);
-      if (!scenario || !canChooseComparisonMode(collection, scenario.key)) return;
-      state.scenario = scenario.key;
-      render();
+      if (!scenario) return;
+      if (scenario.key === 'new') {
+        switchRanking(openGeneralRanking(store, collection));
+      } else {
+        const remembered = rememberedGenres.get(collection.id);
+        const ranking = remembered && openGenreRanking(store, collection, remembered.genre.id, remembered.rankingId);
+        if (ranking) switchRanking(ranking);
+        else {
+          rememberedGenres.delete(collection.id);
+          state.scenario = 'genre';
+          showGenrePicker(true);
+        }
+      }
       root.querySelector<HTMLInputElement>(`input[name="comparison-scenario"][value="${scenario.key}"]`)?.focus();
       return;
     }
@@ -604,9 +661,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   /** Открывает сохранённую коллекцию и при необходимости записывает её один раз. */
   function openCollection(collection: Collection, forceSave = false): boolean {
     const changed = commands.open(collection);
-    if (commands.view.sorting?.status === 'comparing' && commands.view.sorting.comparisonCount === 0) {
-      state.scenario = comparisonSelection(collection).scenario ?? state.scenario;
-    }
+    setRankingScenario(collection);
     const initialized = changeScreen(collection.session ? navigation.comparisonProgressScreen : 'selection');
     if (!forceSave && !changed && !initialized) return false;
     void saveSelection();
@@ -638,18 +693,18 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
 
   /** Собирает состояние экрана из данных независимых сценариев. */
   function prepareView(): ViewState {
+    const collection = commands.collection;
+    const selectedGenre = collection?.genreRanking?.genre
+      ?? (collection && rememberedGenres.get(collection.id)?.genre) ?? null;
     return {
-      ...state, ...commands.view, ...persistence.summary(commands.collection?.id),
-      import: imports.status, backup: backups.preview,
+      ...state, ...commands.view, ...persistence.summary(collection?.id),
+      import: imports.status, backup: backups.preview, selectedGenre,
     };
   }
 
   /** Отображает подготовленные данные и восстанавливает фокус или прокрутку. */
   function render(focusHeading = false): void {
     const collection = commands.collection;
-    if (navigation.screen === 'selection' && collection && !canChooseComparisonMode(collection, state.scenario)) {
-      state.scenario = SCREEN_DEFAULTS.scenario;
-    }
     renderer.render(prepareAppView(navigation.screen, collection, prepareView()), focusHeading);
     if (!firstSelectionNoticeHandled && navigation.screen === 'selection' && !imports.status.loading
         && collection && collection.profile.source !== 'demo') {

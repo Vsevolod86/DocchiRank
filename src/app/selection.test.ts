@@ -12,7 +12,18 @@ beforeEach(async () => {
   document.body.innerHTML = '<div id="app"></div>';
   root = document.querySelector<HTMLElement>('#app')!;
   store = new MemoryCollectionStore();
-  mountApp(root, { demo: { load: async () => structuredClone(LIST_FIXTURE) }, shikimori: new ShikimoriSource() }, store);
+  const fixture = structuredClone(LIST_FIXTURE);
+  const drama = { id: '8', name: 'Драма' };
+  const adventure = { id: '2', name: 'Приключения' };
+  const fantasy = { id: '10', name: 'Фэнтези' };
+  const sport = { id: '30', name: 'Спорт' };
+  fixture.animes[0]!.genres = [drama, adventure];
+  fixture.animes[1]!.genres = [drama];
+  fixture.animes[2]!.genres = [adventure, fantasy];
+  fixture.animes[3]!.genres = [fantasy];
+  fixture.animes[4]!.genres = [sport];
+  fixture.animes[5]!.genres = [drama];
+  mountApp(root, { demo: { load: async () => structuredClone(fixture) }, shikimori: new ShikimoriSource() }, store);
   button('[data-action="load-demo"]').click();
   await vi.waitFor(() => { expect(cardIds()).toHaveLength(5); });
   button('[data-action="reset-filters"]').click();
@@ -149,83 +160,57 @@ describe('выбор групп и карточек', () => {
     expect(store.get('demo')!.selectedIds).toEqual(selected);
   });
 
-  it('показывает три сценария и открывает дополнение и пересмотр только при готовом порядке', async () => {
-    expect(root.querySelectorAll('.scenario-card')).toHaveLength(3);
-    expect(root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="add"]')!.disabled).toBe(true);
-    expect(root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="review"]')!.disabled).toBe(true);
-    const collection = store.get('demo')!;
-    collection.orderedIds = ['5114', '1'];
-    collection.entries.find(entry => entry.animeId === '5114')!.originalScore = null;
-    store.set(collection);
-    button('[data-screen="import"]').click();
-    button('[data-action="load-demo"]').click();
-    await vi.waitFor(() => {
-      expect(root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="review"]')!.disabled).toBe(false);
-      expect(root.querySelectorAll('.anime-choice')).toHaveLength(5);
-    });
-    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="review"]')!.click();
-    expect(root.querySelector('.scenario-card.active input')!.getAttribute('value')).toBe('review');
-    expect(cardIds().sort()).toEqual(['1', '5114']);
-    expect(root.querySelectorAll('.scenario-card [data-action="start-comparison"]')).toHaveLength(1);
-    expect(root.querySelector('.scenario-card.active [data-action="start-comparison"]')).not.toBeNull();
-    expect(store.get('demo')).toEqual(collection);
-
-    button('[data-action="select-all"]').click();
-    expect(store.get('demo')!.selectedIds).toEqual(['9253', '199', '33352', '32281']);
-    expect(button('[data-action="start-comparison"]').disabled).toBe(true);
-    root.querySelector<HTMLInputElement>('input[name="anime"][value="5114"]')!.click();
-    button('[data-action="start-comparison"]').click();
-    expect(store.get('demo')!.session!.input.pending).toEqual(['5114']);
-  });
-
-  it('блокирует дополнение, если все тайтлы уже в рейтинге', async () => {
-    const collection = store.get('demo')!;
-    collection.orderedIds = collection.entries.map(entry => entry.animeId);
-    store.set(collection);
-    button('[data-screen="import"]').click();
-    button('[data-action="load-demo"]').click();
-    const review = () => root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="review"]')!;
-    await vi.waitFor(() => expect(review().disabled).toBe(false));
-    const add = root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="add"]')!;
-    expect(add.disabled).toBe(true);
-    expect(add.closest('.scenario-card')!.textContent).toContain('Все тайтлы уже в рейтинге.');
-    add.click();
-    expect(root.querySelector('.scenario-card.active input')!.getAttribute('value')).toBe('new');
-  });
-
-  it('показывает в дополнении тайтлы вне рейтинга и сохраняет ручной фильтр оценки', async () => {
-    const collection = store.get('demo')!;
-    collection.orderedIds = ['5114', '1'];
-    store.set(collection);
-    button('[data-screen="import"]').click();
-    button('[data-action="load-demo"]').click();
-    const add = () => root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="add"]')!;
-    await vi.waitFor(() => expect(add().disabled).toBe(false));
-    button('[data-action="reset-filters"]').click();
-    add().click();
-    const eligible = ['199', '32281', '33352', '9253'];
-    expect(cardIds().sort()).toEqual(eligible);
-    expect(root.querySelector('.filter-count')!.textContent).toBe('Показано: 4 из 4');
-    expect(root.querySelector('#selection-count')!.textContent).toBe('Выбрано: 4');
-
+  it('показывает два сценария и сортирует жанры по числу тайтлов, а при равенстве по названию', () => {
+    expect(root.querySelectorAll('.scenario-card')).toHaveLength(2);
+    expect(root.querySelector('input[name="comparison-scenario"][value="add"]')).toBeNull();
+    expect(root.querySelector('input[name="comparison-scenario"][value="review"]')).toBeNull();
     setScoreRange(8, 8);
+    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="genre"]')!.click();
+    expect(Array.from(root.querySelectorAll('#genre-options button'), item => item.textContent?.trim()))
+      .toEqual(['Драма (3)', 'Приключения (2)', 'Фэнтези (2)', 'Спорт (1)']);
+    expect(button('[data-action="start-comparison"]').disabled).toBe(true);
+    button('[data-genre-id="8"]').click();
     expect(cardIds()).toEqual(['9253']);
-    expect(root.querySelector<HTMLInputElement>('[name="score-unrated"]')!.disabled).toBe(false);
-    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="review"]')!.click();
-    expect(cardIds()).toEqual(['1']);
+    expect(root.querySelector('.filter-count')!.textContent).toBe('Показано: 1 из 3');
+    expect(root.querySelector('#selection-count')!.textContent).toBe('Выбрано: 3 (вне фильтра: 2)');
     expect(root.querySelector<HTMLInputElement>('#score-merged')!.value).toBe('8');
 
-    add().click();
-    button('[data-action="reset-filters"]').click();
-    button('[data-action="select-all"]').click();
-    expect(store.get('demo')!.selectedIds).toEqual(['5114', '1']);
+    button('[data-action="toggle-genre-picker"]').click();
+    button('[data-genre-id="30"]').click();
     expect(button('[data-action="start-comparison"]').disabled).toBe(true);
+  });
 
-    button('[data-action="select-all"]').click();
+  it('продолжает рейтинг жанра и сохраняет общий рейтинг независимо', () => {
+    const original = store.get('demo');
+    button('[data-action="toggle-genre-picker"]').click();
+    button('[data-genre-id="8"]').click();
+    expect(cardIds().sort()).toEqual(['32281', '5114', '9253']);
+
+    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="new"]')!.click();
+    expect(button('[data-action="toggle-genre-picker"]').textContent).toBe('Драма');
+    button('[data-action="toggle-genre-picker"]').click();
+    expect(root.querySelector('[data-genre-id="8"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(cardIds()).toHaveLength(6);
+    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="genre"]')!.click();
+    expect(button('[data-action="toggle-genre-picker"]').getAttribute('aria-expanded')).toBe('false');
+    expect(cardIds().sort()).toEqual(['32281', '5114', '9253']);
+
     button('[data-action="start-comparison"]').click();
-    const { pending, known } = store.get('demo')!.session!.input;
-    expect([...pending].sort()).toEqual(eligible);
-    expect(known).toEqual([['5114'], ['1']]);
+    button('[data-action="answer"][data-answer="tie"]').click();
+    const id = 'genre:8:demo';
+    const saved = store.get(id)!;
+    expect(saved.session?.history).toHaveLength(1);
+    expect(saved.ratingSetIds?.sort()).toEqual(['32281', '5114', '9253']);
+
+    button('nav [data-screen="selection"]').click();
+    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="new"]')!.click();
+    expect(cardIds()).toHaveLength(6);
+    expect(store.get('demo')).toEqual(original);
+
+    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="genre"]')!.click();
+    button('[data-action="start-comparison"]').click();
+    expect(store.get(id)!.session).toEqual(saved.session);
+    expect(root.querySelector('.comparison-progress-label strong')?.textContent).toBe('1');
   });
 
   it('переключает три формата без изменения выборки, фильтров и сортировки, а список не содержит обложек', () => {

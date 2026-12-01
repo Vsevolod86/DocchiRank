@@ -6,7 +6,7 @@ import { scaleToCutoffs } from '../entities/collection/ratings';
 import { PairwiseSorterEngine } from '../entities/sorting/engine';
 import { storedSortingSession } from '../entities/sorting/session';
 import type { ItemHint, ItemHintLookup, SortingSession } from '../entities/sorting/session';
-import { cacheSnapshot, validSnapshot } from './snapshot';
+import { cacheSnapshot, validGenre, validSnapshot } from './snapshot';
 import { BACKUP_SCHEMA_VERSION } from './backup';
 import type { BackupFile } from './backup';
 
@@ -89,6 +89,16 @@ function validateCollection(value: unknown, stored = false): Collection {
   const sessionIds = [...(session ? [session] : []), ...(archivedSessions ?? [])].map(value => value.sessionId);
   if (new Set(sessionIds).size !== sessionIds.length) throw new Error('Сессии коллекции содержат повторные идентификаторы.');
   const comparisonSelection = data.comparisonSelection === undefined ? undefined : readComparisonSelection(data.comparisonSelection, listed);
+  const ratingSetIds = data.ratingSetIds;
+  if (ratingSetIds !== undefined && (!Array.isArray(ratingSetIds) || !validIds(ratingSetIds, listed))) {
+    throw new Error('Неверный набор для экспорта оценок.');
+  }
+  const genreRanking = data.genreRanking;
+  if (genreRanking !== undefined && (!genreRanking || typeof genreRanking !== 'object'
+    || typeof genreRanking.sourceCollectionId !== 'string' || !genreRanking.sourceCollectionId.trim()
+    || genreRanking.sourceCollectionId === data.id || !validGenre(genreRanking.genre))) {
+    throw new Error('Неверный жанровый рейтинг.');
+  }
   const ratings = readRatings(data.ratings, listed);
   const ratingTransition = data.ratingTransition === undefined ? undefined : readRatingTransition(data.ratingTransition, listed);
   if (!ratingTransition && session && session.progress.pendingIds.length === 0) {
@@ -97,6 +107,8 @@ function validateCollection(value: unknown, stored = false): Collection {
   return {
     ...collection, name: data.name, orderedIds: [...orderedIds], session, ratings,
     ...(comparisonSelection ? { comparisonSelection } : {}),
+    ...(ratingSetIds ? { ratingSetIds: [...ratingSetIds] } : {}),
+    ...(genreRanking ? { genreRanking: structuredClone(genreRanking) } : {}),
     ...(archivedSessions ? { archivedSessions: trimComparisonArchive(archivedSessions, session?.history.length ?? 0) } : {}),
     ...(ratingTransition ? { ratingTransition } : {}),
   };

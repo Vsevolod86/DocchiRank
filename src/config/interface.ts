@@ -27,7 +27,8 @@ export const SCREEN_DEFAULTS = {
         statistics: false, // Изменения оценок на экране результата.
     },
     selectionSettingsCollapsed: false, // Состояние общей панели настроек на экране набора.
-    scenario: 'new', // new — с нуля, add — пополнить рейтинг, review — пересмотреть места.
+    scenario: 'new', // new — с нуля, genre — по жанрам.
+    genrePickerOpen: false, // Список жанров в карточке сценария.
     importMode: 'profile', // profile — по нику или ссылке, file — из JSON.
 } as const;
 

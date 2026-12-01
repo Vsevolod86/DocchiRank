@@ -43,7 +43,8 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
   if (screen === 'selection') {
     return selectionPage(collection, {
       cardLayout: state.cardLayout, displayFields, filters, listSort,
-      scenario: state.scenario, import: state.import, comparisonError, comparisonComplete: sorting?.status === 'complete',
+      scenario: state.scenario, genrePickerOpen: state.genrePickerOpen, selectedGenre: state.selectedGenre,
+      import: state.import, comparisonError, comparisonComplete: sorting?.status === 'complete',
     }, {
       ...settings,
       collapsedGroups: { ...collapsedGroups, settings: state.selectionSettingsCollapsed },

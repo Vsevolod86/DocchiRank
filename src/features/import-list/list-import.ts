@@ -162,23 +162,28 @@ export class ListImport {
     return next;
   }
 
-  /** Дополняет импортированный JSON публичными сведениями, сохраняя полученные пакеты при отмене и ошибке. */
-  private async enrichCollection(): Promise<void> {
+  /** Дополняет импортированный или восстановленный список, сохраняя успешно загруженные пакеты. */
+  async enrichCollection(onlyMissingGenres = false): Promise<void> {
     const current = this.callbacks.currentCollection();
     if (!current || current.profile.source === 'demo' || this.state.loading) return;
+
+    const animes = onlyMissingGenres ? current.animes.filter(work => work.genres === undefined) : current.animes;
+    if (animes.length === 0) return;
+    const ids = new Set(animes.map(work => work.id));
+    const input = onlyMissingGenres ? { ...current, animes, entries: current.entries.filter(entry => ids.has(entry.animeId)) } : current;
     const options = this.start('metadata', 'Подгружаю сведения о тайтлах…', true);
     try {
-      const result = await this.sources.shikimori.enrich(current, options);
+      const result = await this.sources.shikimori.enrich(input, options);
       const updated = mergeImportedList(current, result.snapshot);
       this.callbacks.apply(updated, 'update');
       await this.callbacks.save(updated);
-      this.state.message = `Получены сведения о тайтлах: ${result.matched} из ${current.animes.length}.`;
+      this.state.message = `Получены сведения о тайтлах: ${result.matched} из ${animes.length}.`;
       if (result.error instanceof ImportError && result.error.code === 'cancelled') {
         this.state.message += ' Подгрузка отменена; список и полученные сведения сохранены.';
       } else if (result.error) {
         this.state.error = { message: `Подгрузка завершена не полностью. ${result.error.message} Чтобы повторить её, импортируй тот же JSON.` };
-      } else if (result.matched < current.animes.length) {
-        this.state.message += ` Для ${current.animes.length - result.matched} произведений Shikimori не вернул сведения; они остались в наборе.`;
+      } else if (result.matched < animes.length) {
+        this.state.message += ` Для ${animes.length - result.matched} произведений Shikimori не вернул сведения; они остались в наборе.`;
       }
     } catch {
       this.state.message = '';

@@ -1,31 +1,28 @@
-import type { Collection, ComparisonMode } from './model';
+import type { Collection } from './model';
+import { genreTitleIds, selectedGenreIds } from './genres';
 import { ratingAssignments } from './ratings';
 import { PairwiseSorterEngine } from '../sorting/engine';
 import type { EngineView, Item, SortingSession } from '../sorting/session';
 import { SORTING_SETTINGS } from '../../config/sorting';
 
-/** Проверяет доступность сценария независимо от текущих отметок и фильтров. */
-export function canChooseComparisonMode(collection: Collection, scenario: ComparisonMode): boolean {
-  return scenario === 'new' || collection.orderedIds.length > 0 && comparisonCandidates(collection, scenario).size > 0;
+/** Проверяет применимость выбранного набора, включая минимум двух тайтлов для жанра. */
+export function canStartComparison(collection: Collection, scenario: 'new' | 'genre'): boolean {
+  return scenario === 'new'
+    ? !collection.genreRanking && collection.selectedIds.length > 0
+    : !!collection.genreRanking && selectedGenreIds(collection).length >= 2;
 }
 
-/** Проверяет, что среди отмеченных тайтлов есть кандидаты для запуска сценария. */
-export function canStartComparison(collection: Collection, scenario: ComparisonMode): boolean {
-  if (scenario === 'new') return collection.selectedIds.length > 0;
-  if (collection.orderedIds.length === 0) return false;
-  const candidates = comparisonCandidates(collection, scenario);
-  return collection.selectedIds.some(id => candidates.has(id));
-}
-
-/** Определяет кандидатов на пересмотр или дополнение по их наличию в рейтинге. */
-export function comparisonCandidates(collection: Collection, scenario: 'review' | 'add', orderedIds: Iterable<string> = collection.orderedIds): Set<string> {
-  const ordered = new Set(orderedIds);
-  if (scenario === 'review') return ordered;
-  return new Set(collection.entries.filter(entry => !ordered.has(entry.animeId)).map(entry => entry.animeId));
+/** Восстанавливает набор для экспорта в сохранениях, созданных до явного снимка. */
+export function appliedRatingSetIds(collection: Collection): readonly string[] {
+  if (collection.ratingSetIds) return collection.ratingSetIds;
+  const input = collection.session?.input;
+  if (!input?.pending.length) return collection.orderedIds;
+  return input.pending;
 }
 
 /** Начинает новый цикл сравнения, сохраняя готовую базу. */
-export function beginComparison(collection: Collection, scenario: ComparisonMode, chosenIds = collection.selectedIds): Collection {
+export function beginComparison(collection: Collection, scenario: 'new' | 'review',
+  chosenIds = selectedGenreIds(collection)): Collection {
   const listed = new Set(collection.entries.map(entry => entry.animeId));
   if (chosenIds.length === 0 || new Set(chosenIds).size !== chosenIds.length || chosenIds.some(id => !listed.has(id))) {
     throw new Error('Выбери хотя бы одно произведение из списка.');
@@ -33,13 +30,16 @@ export function beginComparison(collection: Collection, scenario: ComparisonMode
   const previousGroups = collection.session
     ? comparisonView(PairwiseSorterEngine.restore(collection.session)).orderedGroups
     : collection.orderedIds.map(id => [id]);
-  if (scenario !== 'new' && previousGroups.length === 0) throw new Error('Сначала построй исходный порядок.');
-  const candidates = scenario === 'new' ? null : comparisonCandidates(collection, scenario, previousGroups.flat());
-  const pendingIds = chosenIds.filter(id => !candidates || candidates.has(id));
-  if (pendingIds.length === 0) {
-    throw new Error(scenario === 'review' ? 'Отметь тайтлы, у которых уже есть место в рейтинге.'
-      : 'Отметь тайтлы вне рейтинга.');
+  if (scenario === 'review' && (chosenIds.length !== 1 || !previousGroups.some(group => group.includes(chosenIds[0]!)))) {
+    throw new Error('Для пересмотра выбери один тайтл из рейтинга.');
   }
+  if (scenario === 'new' && collection.genreRanking) {
+    const eligible = genreTitleIds(collection, collection.genreRanking.genre.id);
+    if (chosenIds.length < 2 || chosenIds.some(id => !eligible.has(id))) {
+      throw new Error('Отметь хотя бы два тайтла выбранного жанра.');
+    }
+  }
+  const pendingIds = chosenIds;
   const pendingSet = new Set(pendingIds);
   const knownIds = scenario === 'new' ? [] : previousGroups
     .map(group => group.filter(id => !pendingSet.has(id))).filter(group => group.length > 0);
@@ -59,7 +59,8 @@ export function beginComparison(collection: Collection, scenario: ComparisonMode
   return {
     ...structuredClone(collection),
     session, orderedIds: engine.getView().orderedGroups.flat(),
-    comparisonSelection: { ids: [...collection.selectedIds], scenario },
+    comparisonSelection: { ids: [...(scenario === 'new' ? pendingIds : selectedGenreIds(collection))], scenario },
+    ratingSetIds: [...(scenario === 'new' ? pendingIds : appliedRatingSetIds(collection))],
     archivedSessions: trimComparisonArchive(
       [...(collection.archivedSessions ?? []), ...(collection.session ? [collection.session] : [])],
       session.history.length,
@@ -88,15 +89,18 @@ export function updateComparisonSelection(collection: Collection): Collection {
   if (!session?.progress.current) return collection;
   const previousSelection = comparisonSelection(collection);
   const before = new Set(previousSelection.ids);
-  const selected = new Set(collection.selectedIds);
+  if (previousSelection.scenario === 'review' && collection.ratingSetIds && session.input.pending.length === 1) return collection;
+  const selected = new Set(selectedGenreIds(collection));
   if (before.size === selected.size && [...before].every(id => selected.has(id))) return collection;
 
   const known = new Set(session.input.known.flat());
   const pending = new Set(comparisonPendingIds(collection, session));
   if (known.size + pending.size === 0) throw new Error('Выбери хотя бы один тайтл.');
+  if (collection.genreRanking && pending.size < 2) throw new Error('Отметь хотя бы два тайтла выбранного жанра.');
 
   const updated = structuredClone(collection);
   updated.comparisonSelection = { ...previousSelection, ids: [...selected] };
+  updated.ratingSetIds = [...pending];
   if (pending.size === session.input.pending.length && session.input.pending.every(id => pending.has(id))) return updated;
 
   const item = comparisonItemLookup(collection);
@@ -147,12 +151,10 @@ function reviewOpponents(previousOrder: readonly string[], pending: ReadonlySet<
 function comparisonPendingIds(collection: Collection, session: SortingSession): string[] {
   const previous = comparisonSelection(collection);
   const before = new Set(previous.ids);
-  const selected = new Set(collection.selectedIds);
+  const selected = new Set(selectedGenreIds(collection));
   const known = new Set(session.input.known.flat());
   const pending = new Set(session.input.pending.filter(id => !before.has(id) || selected.has(id)));
-  const scenario = previous.scenario;
-  const candidates = scenario === 'add' ? comparisonCandidates(collection, scenario, known)
-    : scenario === 'review' ? comparisonCandidates(collection, scenario) : null;
+  const candidates = previous.scenario === 'review' ? new Set(collection.orderedIds) : null;
   for (const id of selected) {
     if (!before.has(id) && !known.has(id) && (!candidates || candidates.has(id))) pending.add(id);
   }

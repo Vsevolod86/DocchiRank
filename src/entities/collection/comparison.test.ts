@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { beginComparison, canStartComparison } from './comparison';
+import { beginComparison, canStartComparison, updateComparisonSelection } from './comparison';
 import { createCollection } from './collection';
 import type { Collection } from './model';
 import { PairwiseSorterEngine } from '../sorting/engine';
-import { ratingAssignments, reconcileRatings } from './ratings';
+import { ratingAssignments } from './ratings';
 
 describe('сценарии коллекции', () => {
-  it('добавляет только новые выбранные произведения, разделяя места базы и сохраняя данные предыдущего цикла', () => {
+  it('начинает новое сравнение с отмеченными тайтлами и сохраняет прошлые циклы в архиве', () => {
     const original = collection();
     const prior = new PairwiseSorterEngine({ known: [[item('1'), item('2')], [item('3')]], pending: [] });
     original.session = prior.getState();
@@ -14,13 +14,11 @@ describe('сценарии коллекции', () => {
     original.archivedSessions = [older];
     original.orderedIds = ['1', '2', '3'];
     original.selectedIds = ['1', '4'];
-    original.entries[0]!.originalScore = 1;
-    for (const work of original.animes) if (work.id === '3' || work.id === '4') work.franchise = 'shared-series';
     const before = structuredClone(original);
-    const next = beginComparison(original, 'add');
+    const next = beginComparison(original, 'new');
     expect(original).toEqual(before);
-    expect(next.session!.input).toMatchObject({ known: [['1'], ['2'], ['3']], pending: ['4'], queue: ['4'] });
-    expect(next.session!.progress.current).toEqual({ leftId: '4', rightId: '3' });
+    expect(next.session!.input).toMatchObject({ known: [], pending: ['1', '4'] });
+    expect(next.ratingSetIds).toEqual(['1', '4']);
     expect(next.archivedSessions).toEqual([older, prior.getState()]);
     next.archivedSessions![0]!.input.known[0]![0] = 'changed';
     expect(original.archivedSessions[0]!.input.known[0]![0]).toBe('4');
@@ -38,32 +36,43 @@ describe('сценарии коллекции', () => {
     expect(original.orderedIds).toEqual(['1', '2', '3', '4']);
   });
 
-  it('принимает единственный тайтл без вопроса и отклоняет пустой набор или дополнение без новых ID', () => {
+  it('принимает один тайтл в общем рейтинге, требуя два для жанрового', () => {
     const original = collection();
     original.selectedIds = ['1'];
     const single = beginComparison(original, 'new');
     expect(single.session!.progress.current).toBeNull();
     expect(single.orderedIds).toEqual(['1']);
-    expect(canStartComparison(single, 'add')).toBe(false);
-    expect(() => beginComparison(single, 'add')).toThrow();
+    const genre = { id: '8', name: 'Драма' };
+    original.animes[0]!.genres = [genre];
+    original.genreRanking = { sourceCollectionId: 'general', genre };
+    expect(canStartComparison(original, 'genre')).toBe(false);
+    expect(() => beginComparison(original, 'new')).toThrow('Отметь хотя бы два тайтла выбранного жанра.');
     original.selectedIds = [];
     expect(canStartComparison(original, 'new')).toBe(false);
     expect(() => beginComparison(original, 'new')).toThrow();
   });
 
-  it('фиксирует прежние оценки до удаления пересматриваемой опоры и не меняет их при повторном запуске', () => {
+  it('сохраняет оценки и последний применённый набор при пересмотре одного места', () => {
     const original = collection();
     original.session = new PairwiseSorterEngine({ known: [[item('1')], [item('2')], [item('3')]], pending: [] }).getState();
     original.orderedIds = ['1', '2', '3'];
+    original.ratingSetIds = ['2', '3'];
     original.ratings = { topScore: 9, boundaries: [{ aboveId: '2', belowId: '3', scoreBelow: 7 }] };
     const expected = ratingAssignments([['1'], ['2'], ['3']], original.ratings);
     const reviewing = beginComparison(original, 'review', ['2']);
     expect(reviewing.ratingTransition).toEqual({ scores: expected, changedIds: ['2'] });
     expect(reviewing.ratings).toEqual(original.ratings);
-    const adding = beginComparison(reviewing, 'add', ['4']);
-    expect(adding.ratingTransition).toEqual({ scores: expected, changedIds: ['2', '4'] });
-    expect(reconcileRatings([['1'], ['3'], ['2'], ['4']], original.ratings, adding.ratingTransition!).assignments)
-      .toEqual({ '1': 9, '3': 7, '2': 7, '4': 7 });
+    expect(reviewing.ratingSetIds).toEqual(['2', '3']);
+    expect(() => beginComparison(reviewing, 'review', ['1', '3'])).toThrow('один тайтл');
+  });
+
+  it('обновляет набор для экспорта только при применении новых отметок', () => {
+    const original = collection();
+    original.selectedIds = ['1', '2', '3'];
+    const comparing = beginComparison(original, 'new');
+    comparing.selectedIds = ['1', '3', '4'];
+    expect(comparing.ratingSetIds).toEqual(['1', '2', '3']);
+    expect(updateComparisonSelection(comparing).ratingSetIds).toEqual(['1', '3', '4']);
   });
 });
 

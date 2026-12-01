@@ -37,6 +37,7 @@ describe('импорт Shikimori', () => {
       url: `https://shikimori.io/${media === 'manga' ? 'ranobe' : 'animes'}/1`,
       coverUrl: 'https://shikimori.io/posters/1.jpg', franchise: 'example-series',
       releaseDate: media === 'manga' ? '2005-02' : '2005-02-06',
+      genres: [{ id: '8', name: 'Драма' }],
     });
     expect(result.animes[1]!.coverUrl).toBeNull();
     expect(fetcher).toHaveBeenCalledTimes(4);
@@ -45,7 +46,7 @@ describe('импорт Shikimori', () => {
     expect(JSON.parse(fetcher.mock.calls[3]![1]!.body as string).query).toContain('page: 2');
     const listQuery = JSON.parse(fetcher.mock.calls[2]![1]!.body as string).query as string;
     expect(listQuery).toContain(`targetType: ${media === 'manga' ? 'Manga' : 'Anime'}`);
-    expect(listQuery).toContain(`${media} { id name russian url score kind poster { mainUrl } franchise airedOn { year month day } }`);
+    expect(listQuery).toContain(`${media} { id name russian url score kind poster { mainUrl } franchise airedOn { year month day } genres { id name russian kind } }`);
     for (const [, init] of fetcher.mock.calls) {
       expect(init!.credentials).toBe('omit');
       expect(new Headers(init!.headers).has('Authorization')).toBe(false);
@@ -154,7 +155,11 @@ function page(rates: unknown[]): unknown {
 function rate(id: number, media: ListMedia = 'anime'): unknown {
   const metadata = id === 1
     ? { score: 8.76, kind: media === 'manga' ? 'light_novel' : 'tv', poster: { mainUrl: '/posters/1.jpg' }, franchise: 'example-series',
-        airedOn: { year: 2005, month: 2, day: media === 'manga' ? null : 6 } }
+        airedOn: { year: 2005, month: 2, day: media === 'manga' ? null : 6 },
+        genres: [
+          { id: '8', name: 'Drama', russian: 'Драма', kind: 'genre' },
+          { id: '40', name: 'Psychological', russian: 'Психологическое', kind: 'theme' },
+        ] }
     : { poster: null };
   const catalog = media === 'manga' && id === 1 ? 'ranobe' : `${media}s`;
   return {

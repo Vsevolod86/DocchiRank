@@ -1,5 +1,5 @@
 import { SHIKIMORI_REQUESTS } from '../config/shikimori';
-import type { ListEntry, ListMedia, ListStatus, Profile, SourceSnapshot, Work } from '../entities/collection/model';
+import type { ListEntry, ListMedia, ListStatus, Profile, SourceSnapshot, Work, WorkGenre } from '../entities/collection/model';
 import { isWorkKind, LIST_STATUSES } from '../entities/collection/model';
 import type { ImportOptions } from './list-source';
 
@@ -145,6 +145,7 @@ function parseWork(value: unknown, media: ListMedia): Work {
     throw invalidResponse();
   }
   const releaseDate = parseReleaseDate(work.airedOn);
+  const genres = parseGenres(work.genres);
   const poster = work.poster === null || work.poster === undefined ? null : record(work.poster);
   return {
     id: identifier(work.id), name: text(work.name), russian: optionalText(work.russian),
@@ -153,7 +154,22 @@ function parseWork(value: unknown, media: ListMedia): Work {
     kind,
     ...(work.franchise !== undefined ? { franchise: optionalText(work.franchise) } : {}),
     ...(releaseDate !== undefined ? { releaseDate } : {}),
+    ...(genres !== undefined ? { genres } : {}),
   };
+}
+
+/** Читает жанры, отбрасывая темы и демографические теги. */
+function parseGenres(value: unknown): WorkGenre[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value)) throw invalidResponse();
+  const genres = new Map<string, WorkGenre>();
+  for (const raw of value) {
+    const genre = record(raw);
+    if (genre.kind !== 'genre') continue;
+    const id = identifier(genre.id);
+    genres.set(id, { id, name: optionalText(genre.russian) ?? text(genre.name) });
+  }
+  return [...genres.values()];
 }
 
 /** Сохраняет только известные части даты из каталога. */

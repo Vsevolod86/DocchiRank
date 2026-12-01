@@ -526,7 +526,7 @@ describe('сравнение реальной коллекции', () => {
     const pending = [4, 1, 3, 2].map(rank => ({
       id: collection.entries[rank - 1]!.animeId, title: String(rank), userScore: null, communityScore: null,
     }));
-    const engine = new PairwiseSorterEngine({ known: [], pending });
+    const engine = new PairwiseSorterEngine({ known: [], pending }, { random: () => .99 });
     for (let step = 0; step < 10; step++) {
       const pair = engine.getView().current;
       if (!pair) break;

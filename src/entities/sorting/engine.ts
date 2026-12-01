@@ -1,5 +1,5 @@
 import { FORECAST_SETTINGS, SORTING_SETTINGS } from '../../config/sorting';
-import { forecastComparisons, forecastRemainingComparisons, insertionUpperBound, normalizeSessionInput, priorOrder } from './contracts';
+import { comparisonHints, forecastComparisons, forecastRemainingComparisons, insertionQueue, insertionUpperBound, normalizeSessionInput } from './contracts';
 import { insertion } from './algorithms';
 import type { SortProgram } from './algorithms';
 import { activeActions, comparisonActionCount, effectiveAnswers, isRelation } from './journal';
@@ -7,12 +7,14 @@ import { checkpointAnswers, checkpointHistory, readCheckpoint, readRecentHistory
 import { RelationConflict, Relations } from './relations';
 import type { Relation } from './relations';
 import { storedSortingSession } from './session';
-import type { AlgorithmPosition, Answer, ComparisonCheckpoint, CurrentPair, EngineInput, EngineOptions, EngineView, Item, MutationResult, SessionInput, SortingEvent, SortingProgress, SortingSession, StoredSortingSession } from './session';
+import type { AlgorithmPosition, Answer, ComparisonCheckpoint, CurrentPair, EngineInput, EngineOptions, EngineView, Item, ItemHint, ItemHintLookup, MutationResult, SessionInput, SortingEvent, SortingSession, StoredSortingSession } from './session';
 
 /** Интерактивный сортировщик с доказуемыми отношениями и ограниченным журналом действий. */
 export class PairwiseSorterEngine {
   private static readonly validatedStates = new Map<string, SortingSession>();
   private readonly input: SessionInput;
+  private readonly hints: ReadonlyMap<string, ItemHint>;
+  private readonly random: () => number;
   private readonly sessionId: string;
   private readonly ids: string[];
   private readonly initialKnownPairCount: number;
@@ -37,13 +39,16 @@ export class PairwiseSorterEngine {
 
   /** Проверяет и фиксирует готовую базу и очередь вставок. */
   constructor(input: EngineInput | SessionInput, options: EngineOptions = {}) {
-    this.input = normalizeSessionInput(input);
+    this.random = options.random ?? (() => Math.random());
+    this.input = normalizeSessionInput(input, this.random);
+    this.hints = new Map(Object.entries(this.input.hints ?? {}));
     if (options.sessionId !== undefined && (typeof options.sessionId !== 'string' || !options.sessionId.trim())) {
       throw new Error('Некорректный идентификатор сессии.');
     }
     const groups = this.input.pendingGroups ?? [];
     this.initialPendingCount = this.input.pending.length - groups.reduce((count, group) => count + group.length - 1, 0);
-    this.comparisonUpperBound = insertionUpperBound(this.input.known.length, this.initialPendingCount);
+    const preferFranchise = this.input.pending.some(id => this.hints.get(id)?.[1] != null);
+    this.comparisonUpperBound = insertionUpperBound(this.input.known.length, this.initialPendingCount, preferFranchise);
     this.sessionId = options.sessionId ?? crypto.randomUUID();
     const knownIds = this.input.known.flat();
     this.ids = [...knownIds, ...this.input.pending];
@@ -53,13 +58,13 @@ export class PairwiseSorterEngine {
   }
 
   /** Воспроизводит сессию, сверяя каждое событие с показанной парой. */
-  static restore(value: unknown): PairwiseSorterEngine {
+  static restore(value: unknown, legacyHint?: ItemHintLookup): PairwiseSorterEngine {
     if (!value || typeof value !== 'object') throw new Error('Некорректное состояние сессии.');
     const saved = value as SortingSession | StoredSortingSession | LegacySortingSession;
-    if (saved.schemaVersion !== 2 || ![1, 2].includes(saved.algorithmVersion) || !Array.isArray(saved.history)) {
+    if (saved.schemaVersion !== 2 || ![1, 2, 3].includes(saved.algorithmVersion) || !Array.isArray(saved.history)) {
       throw new Error('Неизвестная версия сессии.');
     }
-    const session = saved.algorithmVersion === 1 ? migrateSession(saved) : saved;
+    const session = saved.algorithmVersion === 3 ? saved : migrateSession(saved, legacyHint);
     const engine = new PairwiseSorterEngine(session.input, { sessionId: session.sessionId });
     if (session.checkpoint !== undefined || session.replayAfter !== undefined) {
       const ids = new Set(engine.ids);
@@ -96,24 +101,28 @@ export class PairwiseSorterEngine {
   }
 
   /** Копирует известный неизменённый снимок, иначе выполняет полную проверку журнала. */
-  static copyValidatedState(value: unknown): SortingSession {
+  static copyValidatedState(value: unknown, legacyHint?: ItemHintLookup): SortingSession {
     const sessionId = value && typeof value === 'object' ? (value as { sessionId?: unknown }).sessionId : null;
     const cached = typeof sessionId === 'string' ? this.validatedStates.get(sessionId) : undefined;
     if (cached && cached.history.length <= SORTING_SETTINGS.historyLimit && (same(cached, value) || same(storedSortingSession(cached), value))) return copySession(cached);
-    return this.restore(value).getState();
+    return this.restore(value, legacyHint).getState();
   }
 
   /** Пересчитывает очередь, сохраняя ответы и стартовые группы из прежней сессии. */
-  withPending(pending: readonly Item[]): PairwiseSorterEngine {
+  withPending(pending: readonly Item[], knownItems?: readonly Item[]): PairwiseSorterEngine {
     const pendingIds = pending.map(item => item.id);
     const selected = new Set(pendingIds);
+    const knownIds = new Set(this.input.known.flat());
+    const knownHints = knownItems ? comparisonHints(knownItems)
+      : Object.fromEntries([...this.hints].filter(([id]) => knownIds.has(id)));
     const pendingGroups = this.input.pendingGroups?.map(group => group.filter(id => selected.has(id))).filter(group => group.length > 1);
     const engine = new PairwiseSorterEngine({
       known: this.input.known,
       pending: pendingIds,
       ...(pendingGroups?.length ? { pendingGroups } : {}),
-      queue: priorOrder(pending).map(item => item.id),
-    });
+      queue: insertionQueue(pending, this.random),
+      hints: { ...knownHints, ...comparisonHints(pending) },
+    }, { random: this.random });
     const ids = new Set(engine.ids);
     engine.loadReusedAnswers(this.answers.filter(event =>
       isRelation(event.answer) && ids.has(event.leftId!) && ids.has(event.rightId!)));
@@ -140,7 +149,7 @@ export class PairwiseSorterEngine {
     const placed = new Set(orderedIds);
     const pendingIds = this.ids.filter(id => !placed.has(id));
     const snapshot: SortingSession = { ...structuredClone({
-      schemaVersion: 2, algorithmVersion: 2, sessionId: this.sessionId, input: this.input,
+      schemaVersion: 2, algorithmVersion: 3, sessionId: this.sessionId, input: this.input,
       ...(this.replayAfter === undefined ? {} : { replayAfter: this.replayAfter }),
       ...(this.checkpoint ? { checkpoint: this.checkpoint } : {}),
       progress: { orderedIds, pendingIds,
@@ -298,7 +307,7 @@ export class PairwiseSorterEngine {
     const known = this.input.known.map(group => take(group[0]!)).filter(group => group.length > 0);
     const pending = this.input.queue.map(take).filter(group => group.length > 0);
     const stable = (ids: string[]): string[] => this.relations.stableGroup(ids);
-    this.program = insertion(known, pending, stable);
+    this.program = insertion(known, pending, stable, this.hints, (left, right) => this.relations.compare(left, right) === null);
     this.advance();
     this.refreshForecast();
   }
@@ -352,7 +361,7 @@ export class PairwiseSorterEngine {
     this.current = null;
     this.waiting = null;
     this.alternativeAvailable = null;
-    this.position = { phase: 'done', orderedGroups: structuredClone(this.ordered), candidateId: null, lower: 0, upper: 0, probe: 0, step: 1 };
+    this.position = { phase: 'done', orderedGroups: structuredClone(this.ordered), candidateId: null, lower: 0, upper: 0, probe: 0 };
   }
 
   /** Возвращает ответ генератору только для его пары; диагностическая пара лишь дополняет отношения. */
@@ -411,31 +420,30 @@ export class PairwiseSorterEngine {
   }
 }
 
-/** Снимок прежнего формата, в котором стратегия определяла последовательность пар. */
-interface LegacySortingSession extends Omit<StoredSortingSession, 'algorithmVersion' | 'replayAfter'> {
-  algorithmVersion: 1;
-  options: { strategy: 'insertion' | 'merge'; gallopThreshold: number };
-  progress?: Omit<SortingProgress, 'position'> & { position: AlgorithmPosition & { runs: unknown[] } };
+/** Данные сессии из версии с другим порядком вопросов. */
+interface LegacySortingSession extends Omit<StoredSortingSession, 'algorithmVersion'> {
+  algorithmVersion: 1 | 2;
+  options?: { strategy: 'insertion' | 'merge'; gallopThreshold: number };
+  progress?: unknown;
 }
 
-/** Сохраняет журнал слияния как исходные отношения и оставляет точное воспроизведение старых вставок. */
-function migrateSession(session: LegacySortingSession): StoredSortingSession | SortingSession {
+/** Переносит ответы и очередь, позволяя новому поиску рассчитать следующий вопрос. */
+function migrateSession(session: LegacySortingSession, legacyHint?: ItemHintLookup): StoredSortingSession {
   const { options, progress, ...saved } = session;
-  if (!options || (options.strategy !== 'insertion' && options.strategy !== 'merge')
-    || !Number.isSafeInteger(options.gallopThreshold) || options.gallopThreshold < 1) {
+  if (saved.algorithmVersion === 1 && (!options || (options.strategy !== 'insertion' && options.strategy !== 'merge')
+    || !Number.isSafeInteger(options.gallopThreshold) || options.gallopThreshold < 1)) {
     throw new Error('Некорректные параметры сохранённой сессии.');
   }
-  const normalized = { ...saved, algorithmVersion: 2 as const };
-  if (options.strategy === 'merge') {
-    // Старые пары могли появляться в другом порядке. Их ответы остаются действующими.
-    const replayAfter = saved.history.length ? saved.history.at(-1)?.sequence : saved.checkpoint?.sequence;
-    if (saved.history.length && replayAfter === undefined) throw new Error('Нарушена нумерация журнала.');
-    return { ...normalized, ...(replayAfter === undefined ? {} : { replayAfter }) };
+  const input = normalizeSessionInput(saved.input);
+  if (saved.input.hints === undefined && legacyHint) {
+    input.hints = Object.fromEntries([...input.known.flat(), ...input.pending].flatMap(id => {
+      const hint = legacyHint(id);
+      return hint ? [[id, hint]] : [];
+    }));
   }
-  if (progress === undefined) return normalized;
-  const { runs, ...position } = progress.position;
-  if (!Array.isArray(runs) || runs.length > 0) throw new Error('Неверная позиция сортировки вставками.');
-  return { ...normalized, progress: { ...progress, position } };
+  const replayAfter = saved.history.length ? saved.history.at(-1)?.sequence : saved.checkpoint?.sequence;
+  if (saved.history.length && replayAfter === undefined) throw new Error('Нарушена нумерация журнала.');
+  return { ...saved, algorithmVersion: 3, input, ...(replayAfter === undefined ? {} : { replayAfter }) };
 }
 
 /** Считает уникальные неориентированные пары между заданным числом тайтлов. */

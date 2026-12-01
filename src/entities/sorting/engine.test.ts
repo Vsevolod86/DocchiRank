@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SORTING_SETTINGS } from '../../config/sorting';
 import { PairwiseSorterEngine } from './engine';
-import { insertionUpperBound, priorOrder } from './contracts';
+import { insertionQueue, insertionUpperBound, priorOrder } from './contracts';
 import { Relations } from './relations';
 import { storedSortingSession } from './session';
 import type { Answer, EngineInput, Item } from './session';
@@ -53,6 +53,17 @@ describe('контракты и оценки вопросов', () => {
     }
   });
 
+  it('перемешивает малые наборы и сначала извлекает пять опор из очереди от 21 тайтла', () => {
+    const works = Array.from({ length: 22 }, (_, index) => ({ ...item(index + 1), communityScore: 10 - index / 10 }));
+    const shuffle = () => 0;
+
+    expect(insertionQueue(works.slice(0, 20), shuffle)).toEqual([...works.slice(1, 20), works[0]!].map(work => work.id));
+    expect(insertionQueue(works.slice(0, 21), shuffle).slice(0, 5)).toEqual(['3', '6', '9', '12', '15']);
+    const queue = insertionQueue(works, shuffle);
+    expect(queue.slice(0, 5)).toEqual(['4', '7', '10', '13', '16']);
+    expect(queue.slice(5)).toEqual(['2', '3', '5', '6', '8', '9', '11', '12', '14', '15', '17', '18', '19', '20', '21', '22', '1']);
+  });
+
   it('восстанавливает стартовые группы сохранённой сессии и сохраняет их при правке набора', () => {
     const pending = [1, 2, 3, 4, 5].map(id => item(id));
     const ids = pending.map(work => work.id);
@@ -83,8 +94,34 @@ describe('контракты и оценки вопросов', () => {
 });
 
 describe('сортировка вставками', () => {
+  it('сразу после первой пары переходит к двоичному поиску с приоритетом франшизы', () => {
+    const known = Array.from({ length: 10 }, (_, index) => [item(index + 1)]);
+    known[0]!.push({ ...item(20), communityScore: 8.9, franchise: 'series' });
+    known[1] = [{ ...item(2), communityScore: 9 }];
+    known[5] = [{ ...item(6), communityScore: 8.4, franchise: 'series' }];
+    known[7] = [{ ...item(8), communityScore: 8.1, franchise: 'series' }];
+    const candidate = { ...item(90), communityScore: 9, franchise: 'series' };
+    const engine = new PairwiseSorterEngine({ known, pending: [candidate] });
+
+    expect(engine.getView().current).toEqual({ leftId: '90', rightId: '20' });
+    const standalone = new PairwiseSorterEngine({ known, pending: [{ ...candidate, franchise: 'other' }] });
+    expect(standalone.getView().current).toEqual({ leftId: '90', rightId: '2' });
+
+    expect(engine.answer('right').ok).toBe(true);
+
+    const state = engine.getState();
+    expect(state.progress.position.phase).toBe('binary');
+    expect(state.progress.current?.rightId).toBe('8');
+    const restored = PairwiseSorterEngine.restore(storedSortingSession(state));
+    expect(restored.getState()).toEqual(state);
+    expect(restored.answer('left').ok).toBe(true);
+    expect(restored.getView().current?.rightId).toBe('6');
+    expect(restored.answer('right').ok).toBe(true);
+    expect(restored.getView().current?.rightId).toBe('7');
+  });
   it('уточняет прогноз после каждых 25 прямых ответов и восстанавливает его из журнала', () => {
-    const engine = new PairwiseSorterEngine({ known: [], pending: shuffled(150, 17).map(value => item(value)) });
+    const pending = shuffled(150, 17).map(value => ({ ...item(value), franchise: `series-${value % 20}` }));
+    const engine = new PairwiseSorterEngine({ known: [], pending }, { random: () => .99 });
     const forecast = () => {
       const view = engine.getView();
       return view.directComparisonCount + view.remainingEstimate;
@@ -115,7 +152,8 @@ describe('сортировка вставками', () => {
   });
 
   it('считает все транзитивные следствия обычных ответов, даже если алгоритм их не запрашивал', () => {
-    const engine = new PairwiseSorterEngine({ known: [], pending: [1, 2, 3, 4].map(value => item(value)) });
+    const pending = [1, 2, 3, 4].map(value => ({ ...item(value), communityScore: 10 - value }));
+    const engine = new PairwiseSorterEngine({ known: [], pending }, { random: () => .99 });
     engine.answer(response(engine));
     expect(engine.getView().inferredComparisonCount).toBe(0);
     engine.answer(response(engine));
@@ -153,14 +191,14 @@ describe('сортировка вставками', () => {
 
   it('после полного круга пропусков возвращает нужную пару, а транзитивные ответы считает без повторного чтения прямых', () => {
     const input = { known: [], pending: [3, 1, 2].map(value => item(value)) };
-    const cycle = new PairwiseSorterEngine(input);
+    const cycle = new PairwiseSorterEngine(input, { random: () => .99 });
     const first = cycle.getView().current;
     cycle.answer('skip'); cycle.answer('skip'); cycle.answer('skip');
     expect(cycle.getView().current).toEqual(first);
     expect(cycle.getView().comparisonCount).toBe(0);
     expect(PairwiseSorterEngine.restore(cycle.getState()).getState()).toEqual(cycle.getState());
 
-    const engine = new PairwiseSorterEngine(input);
+    const engine = new PairwiseSorterEngine(input, { random: () => .99 });
     engine.answer('skip');
     engine.answer(response(engine));
     engine.answer(response(engine));
@@ -230,7 +268,7 @@ describe('сортировка вставками', () => {
     }
   });
 
-  it('точно отменяет и восстанавливает каждый шаг, включая поиск направления и экспоненциальные пробы', () => {
+  it('точно отменяет и восстанавливает каждый шаг, включая первую пробу и двоичный поиск', () => {
     const input: EngineInput = { known: [[item(2)], [item(5)], [item(9)], [item(13)]], pending: [15, 1, 12, 3, 10, 4, 11, 6, 8, 7].map(x => item(x)) };
     const engine = new PairwiseSorterEngine(input);
     const phases = new Set<string>();
@@ -248,9 +286,7 @@ describe('сортировка вставками', () => {
       expect(engine.getState()).toEqual(restored.getState());
       expect(engine.getState().progress).toEqual(after);
     }
-    expect(phases.has('hint')).toBe(true);
-    expect(phases.has('gallop-left') || phases.has('gallop-right')).toBe(true);
-    expect(phases.has('binary')).toBe(true);
+    expect(phases).toEqual(new Set(['hint', 'binary']));
     expect(engine.getState().history.some(x => x.type === 'undo')).toBe(true);
   });
 
@@ -279,7 +315,7 @@ it('не считает готовую базу новыми выводами и
 describe('журнал и пересмотр', () => {
   it('сохраняет пару, прогресс и недавнюю отмену после сворачивания журнала', () => {
     const input = { known: [], pending: shuffled(42, 42).map(value => item(value)) };
-    const options = { sessionId: 'checkpoint' };
+    const options = { sessionId: 'checkpoint', random: () => .99 };
     const full = new PairwiseSorterEngine(input, options);
     let compacted = new PairwiseSorterEngine(input, options);
     const limit = SORTING_SETTINGS.historyLimit;
@@ -311,8 +347,10 @@ describe('журнал и пересмотр', () => {
     expect(compacted.getState().history).toHaveLength(limit);
     expect(compacted.getView().activeAnswers.length).toBeLessThanOrEqual(limit);
     const revisedInput = input.pending.slice(1);
+    const random = vi.spyOn(Math, 'random').mockReturnValue(.99);
     const reused = compacted.withPending(revisedInput);
     const reference = full.withPending(revisedInput);
+    random.mockRestore();
     expect(reused.getView().current).toEqual(reference.getView().current);
     expect(reused.answer(response(reference, 2)).ok).toBe(true);
     const savedWithReuse = reused.getState();
@@ -357,7 +395,7 @@ describe('журнал и пересмотр', () => {
   });
 
   it('сохраняет историю при исправлении, обнаруживает конфликт и отменяет изменение целиком', () => {
-    const engine = new PairwiseSorterEngine({ known: [], pending: [4, 1, 3, 2].map(value => item(value)) });
+    const engine = new PairwiseSorterEngine({ known: [], pending: [4, 1, 3, 2].map(value => item(value)) }, { random: () => .99 });
     complete(engine);
     const before = engine.getState().progress;
     const first = engine.getView().activeAnswers[0]!;

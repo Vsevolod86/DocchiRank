@@ -189,7 +189,8 @@ describe('постоянные коллекции и резервная копи
   it('экспортирует и продолжает сессию с прежней очередью после обновления оценок', () => {
     const pending = items();
     pending[1]!.userScore = 4;
-    const engine = new PairwiseSorterEngine({ known: [], pending }, { sessionId: 'current-session' });
+    pending[0]!.franchise = 'initial-series';
+    const engine = new PairwiseSorterEngine({ known: [], pending }, { sessionId: 'current-session', random: () => 0 });
     engine.answer('tie');
     const value = collection('first');
     value.session = engine.getState();
@@ -202,13 +203,26 @@ describe('постоянные коллекции и резервная копи
     const saved = JSON.parse(backup).collection;
     expect(saved.orderedIds).toBeUndefined();
     expect(saved.session.progress).toBeUndefined();
-    expect(saved.session.input).toEqual({ known: [], pending: ['1', '2', '3', '4'], queue: ['1', '3', '4', '2'] });
+    expect(saved.session.input).toEqual({
+      known: [], pending: ['1', '2', '3', '4'], queue: ['2', '3', '4', '1'],
+      hints: { '1': [8, 'initial-series'], '2': [8, null], '3': [8, null], '4': [8, null] },
+    });
     const restored = parseCollectionBackup(backup);
     expect(restored.animes[0]!.coverUrl).toBeNull();
     expect(restored.animes[0]!.releaseDate).toBe('2008-03');
     expect(restored.animes[0]!.franchise).toBe('example-series');
     expect(restored.session).toEqual(engine.getState());
     expect(restored.entries[0]!.originalScore).toBe(2);
+
+    const legacy = JSON.parse(backup);
+    legacy.collection.session.algorithmVersion = 2;
+    delete legacy.collection.session.input.hints;
+    const migrated = parseCollectionBackup(JSON.stringify(legacy));
+    expect(migrated.session).toMatchObject({
+      algorithmVersion: 3, replayAfter: 1, input: { queue: ['2', '3', '4', '1'], hints: { '1': [8, 'example-series'] } },
+      history: restored.session!.history,
+    });
+
     const resumed = PairwiseSorterEngine.restore(restored.session);
     finish(engine);
     finish(resumed);
@@ -260,7 +274,7 @@ describe('постоянные коллекции и резервная копи
 
   it('сохраняет границы без перерасчёта, пока их опоры заново размещаются в сессии', () => {
     const value = collection('first');
-    const engine = new PairwiseSorterEngine({ known: [], pending: items() });
+    const engine = new PairwiseSorterEngine({ known: [], pending: items() }, { random: () => .99 });
     value.session = engine.getState();
     value.orderedIds = value.session.progress.orderedIds;
     value.ratings = { topScore: 9, boundaries: [{ aboveId: '2', belowId: '4', scoreBelow: 8 }] };

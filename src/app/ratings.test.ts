@@ -408,14 +408,24 @@ describe('границы оценок результата', () => {
     expect(root.querySelector('.filter-panel [name="rating-method"]')).not.toBeNull();
   });
 
-  it('назначает больший соседний балл при пересмотре места и сохраняет оценки остальных', () => {
+  it('пересматривает место двоичным поиском и сохраняет оценки остальных', async () => {
     rateAll(7);
     changeScore(ids[0]!, 9);
     const original = store.get('ratings')!;
     const moved = ids[3]!;
     const expectedOrder = [ids[0]!, moved, ids[1]!, ids[2]!];
+    for (const work of original.animes) if (work.id === moved || work.id === ids[0]) work.franchise = 'same-series';
+    await persisted;
+    expect(await store.set(original)).toBe('saved');
+    await startApp();
+
     button(`[data-action="reposition"][data-review-id="${moved}"]`).click();
+    const session = () => store.get('ratings')!.session!;
     expect(store.get('ratings')!.ratingTransition!.scores[moved]).toBe(7);
+    expect(session().progress.current).toEqual({ leftId: moved, rightId: ids[0] });
+    button('[data-action="answer"][data-answer="right"]').click();
+    expect(session().progress.position.phase).toBe('binary');
+    expect(session().progress.current).toEqual({ leftId: moved, rightId: ids[2] });
     for (let index = 0; index < 30; index++) {
       const current = PairwiseSorterEngine.restore(store.get('ratings')!.session).getView().current;
       if (!current) break;

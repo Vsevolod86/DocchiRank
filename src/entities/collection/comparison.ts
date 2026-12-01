@@ -98,7 +98,7 @@ export function updateComparisonSelection(collection: Collection): Collection {
   if (pending.size === session.input.pending.length && session.input.pending.every(id => pending.has(id))) return updated;
 
   const item = comparisonItemLookup(collection);
-  const engine = PairwiseSorterEngine.restore(session).withPending([...pending].map(item));
+  const engine = PairwiseSorterEngine.restore(session).withPending([...pending].map(item), [...known].map(item));
   updated.session = engine.getState();
   if (updated.archivedSessions) updated.archivedSessions = trimComparisonArchive(updated.archivedSessions, updated.session.history.length);
   updated.orderedIds = updated.session.progress.orderedIds;
@@ -148,6 +148,6 @@ function comparisonItemLookup(collection: Collection): (id: string) => Item {
     const anime = items.get(id);
     const entry = entries.get(id);
     if (!anime || !entry) throw new Error('В коллекции отсутствуют данные произведения.');
-    return { id, title: anime.russian || anime.name, userScore: entry.originalScore, communityScore: anime.communityScore };
+    return { id, title: anime.russian || anime.name, userScore: entry.originalScore, communityScore: anime.communityScore, franchise: anime.franchise ?? null };
   };
 }

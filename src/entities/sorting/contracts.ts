@@ -1,14 +1,15 @@
-import { FORECAST_SETTINGS } from '../../config/sorting';
-import type { AlgorithmPosition, EngineInput, Item, SessionInput } from './session';
+import { FORECAST_SETTINGS, SORTING_SETTINGS } from '../../config/sorting';
+import type { AlgorithmPosition, EngineInput, Item, ItemHint, SessionInput } from './session';
 
 /** Фиксирует исходный порядок и очередь сравнений независимо от будущих оценок. */
-export function normalizeSessionInput(input: EngineInput | SessionInput): SessionInput {
+export function normalizeSessionInput(input: EngineInput | SessionInput, random?: () => number): SessionInput {
   if (!input || typeof input !== 'object' || !('queue' in input)) {
     validateInput(input);
     return {
       known: input.known.map(group => group.map(item => item.id)),
       pending: input.pending.map(item => item.id),
-      queue: priorOrder(input.pending).map(item => item.id),
+      queue: insertionQueue(input.pending, random),
+      hints: comparisonHints([...input.known.flat(), ...input.pending]),
     };
   }
 
@@ -22,8 +23,10 @@ export function normalizeSessionInput(input: EngineInput | SessionInput): Sessio
     throw new Error('Повторный ID или несогласованная очередь сравнения.');
   }
   validatePendingGroups(input.pendingGroups, pending);
+  validateHints(input.hints, new Set(ids));
   return structuredClone({
     known: input.known, pending: input.pending, queue: input.queue,
+    hints: input.hints ?? {},
     ...(input.pendingGroups?.length ? { pendingGroups: input.pendingGroups } : {}),
   });
 }
@@ -38,7 +41,7 @@ export function validateInput(value: unknown): asserts value is EngineInput {
     if (!item || typeof item.id !== 'string' || !item.id.trim() || ids.has(item.id)
       || typeof item.title !== 'string' || !item.title.trim()
       || !(item.userScore === null || Number.isInteger(item.userScore) && item.userScore >= 1 && item.userScore <= 10)
-      || !(item.communityScore === null || typeof item.communityScore === 'number' && Number.isFinite(item.communityScore) && item.communityScore >= 0 && item.communityScore <= 10)) {
+      || !validCommunityScore(item.communityScore) || item.franchise !== undefined && !validFranchise(item.franchise)) {
       throw new Error('Повторный или неверный ID, пустое название либо неверная оценка.');
     }
     ids.add(item.id);
@@ -48,6 +51,26 @@ export function validateInput(value: unknown): asserts value is EngineInput {
     group.forEach(check);
   }
   input.pending.forEach(check);
+}
+
+/** Проверяет подсказки из сохранения до воспроизведения ответов. */
+function validateHints(value: unknown, ids: ReadonlySet<string>): void {
+  if (value === undefined) return;
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || Object.entries(value).some(([id, hint]) => !ids.has(id) || !Array.isArray(hint)
+      || hint.length !== 2 || !validCommunityScore(hint[0]) || !validFranchise(hint[1]))) {
+    throw new Error('Неверные подсказки сравнения.');
+  }
+}
+
+/** Проверяет диапазон оценки сообщества. */
+function validCommunityScore(value: unknown): boolean {
+  return value === null || typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 10;
+}
+
+/** Принимает ключ франшизы или отсутствие франшизы. */
+function validFranchise(value: unknown): boolean {
+  return value === null || typeof value === 'string' && value.trim().length > 0;
 }
 
 /** Проверяет состав стартовых групп в сохранённой сессии. */
@@ -70,13 +93,37 @@ export function priorOrder(items: readonly Item[]): Item[] {
     || (b.communityScore ?? 0) - (a.communityScore ?? 0));
 }
 
-/** Даёт верхнюю оценку числа сравнений вставками без пропусков и пересмотров. */
-export function insertionUpperBound(knownGroups: number, pending: number): number {
+/** Выбирает опоры из списка по оценкам и равномерно перемешивает оставшуюся очередь. */
+export function insertionQueue(items: readonly Item[], random = Math.random): string[] {
+  const size = items.length;
+  const { queueAnchorThreshold, queueAnchorCount } = SORTING_SETTINGS;
+  const ranked = size >= queueAnchorThreshold ? priorOrder(items) : [];
+  const anchors = ranked.length === 0 ? [] : Array.from({ length: queueAnchorCount }, (_, i) =>
+    ranked[Math.ceil((i + 1) * size / (queueAnchorCount + 2)) - 1]!);
+  const anchored = new Set(anchors.map(item => item.id));
+  const tail = items.filter(item => !anchored.has(item.id));
+  for (let index = tail.length - 1; index > 0; index--) {
+    const draw = random();
+    if (!(draw >= 0 && draw < 1)) throw new Error('Случайное число должно быть в диапазоне от 0 до 1.');
+    const picked = Math.floor(draw * (index + 1));
+    [tail[index], tail[picked]] = [tail[picked]!, tail[index]!];
+  }
+  return [...anchors, ...tail].map(item => item.id);
+}
+
+/** Сохраняет только используемые при сравнении метаданные тайтлов. */
+export function comparisonHints(items: readonly Item[]): Record<string, ItemHint> {
+  const withHints = items.filter(item => item.communityScore !== null || item.franchise != null);
+  return Object.fromEntries(withHints.map(item => [item.id, [item.communityScore, item.franchise ?? null]]));
+}
+
+/** Даёт верхнюю оценку числа сравнений с учётом проб внутри франшизы. */
+export function insertionUpperBound(knownGroups: number, pending: number, preferFranchise = false): number {
   if (!Number.isSafeInteger(knownGroups) || knownGroups < 0 || !Number.isSafeInteger(pending) || pending < 0 || !Number.isSafeInteger(knownGroups + pending)) throw new Error('Размеры должны быть целыми неотрицательными.');
   let bound = 0;
   for (let index = 0; index < pending; index++) {
     const size = knownGroups + index;
-    if (size) bound += 2 * Math.ceil(Math.log2(size + 1)) + 2;
+    if (size) bound += Math.min(size, 1 + (preferFranchise ? 2 : 1) * Math.ceil(Math.log2(size)));
   }
   return bound;
 }

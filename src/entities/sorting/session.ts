@@ -4,6 +4,7 @@ export interface Item {
   title: string;
   userScore: number | null;
   communityScore: number | null;
+  franchise?: string | null;
 }
 
 export type Answer = 'left' | 'right' | 'tie' | 'skip';
@@ -11,11 +12,23 @@ export type Answer = 'left' | 'right' | 'tie' | 'skip';
 /** Готовые классы равных K и независимая неупорядоченная очередь N. */
 export interface EngineInput { known: Item[][]; pending: Item[] }
 
-/** Готовая база, очередь вставок и стартовые группы из сохранённых сессий. */
-export interface SessionInput { known: string[][]; pending: string[]; queue: string[]; pendingGroups?: string[][] }
+/** Подсказка к выбору пары, зафиксированная на начало сравнения. */
+export type ItemHint = [communityScore: number | null, franchise: string | null];
 
-/** Идентификатор для воспроизводимой нумерации действий. */
-export interface EngineOptions { sessionId?: string }
+/** Восстанавливает подсказку тайтла из метаданных сохранённой коллекции. */
+export type ItemHintLookup = (id: string) => ItemHint | undefined;
+
+/** Готовая база, сохранённая очередь, подсказки и стартовые группы из старых сессий. */
+export interface SessionInput {
+  known: string[][];
+  pending: string[];
+  queue: string[];
+  hints?: Record<string, ItemHint>;
+  pendingGroups?: string[][];
+}
+
+/** Позволяет воспроизвести создание очереди и нумерацию ответов в замерах. */
+export interface EngineOptions { sessionId?: string; random?: () => number }
 
 /** Запись недавнего действия с номером, общим для сессии. */
 export interface SortingEvent {
@@ -34,13 +47,12 @@ export interface CurrentPair { leftId: string; rightId: string }
 
 /** Параметры приостановленного поиска места вставки для проверки точного восстановления. */
 export interface AlgorithmPosition {
-  phase: 'hint' | 'gallop-left' | 'gallop-right' | 'binary' | 'done';
+  phase: 'hint' | 'binary' | 'done';
   orderedGroups: string[][];
   candidateId: string | null;
   lower: number;
   upper: number;
   probe: number;
-  step: number;
 }
 
 /** Сериализуемый снимок состояния без генераторов, DOM и изменяемых ссылок. */
@@ -64,10 +76,10 @@ export interface ComparisonCheckpoint {
 /** Вход, контрольное состояние и журнал для воспроизведения сессии. */
 export interface StoredSortingSession {
   schemaVersion: 2;
-  algorithmVersion: 2;
+  algorithmVersion: 3;
   sessionId: string;
   input: SessionInput;
-  replayAfter?: number; // Граница перенесённых ответов из старой сессии слияния.
+  replayAfter?: number; // Граница ответов, перенесённых из сессии с прежним поиском.
   history: SortingEvent[];
   checkpoint?: ComparisonCheckpoint;
 }

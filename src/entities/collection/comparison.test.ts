@@ -15,10 +15,12 @@ describe('сценарии коллекции', () => {
     original.orderedIds = ['1', '2', '3'];
     original.selectedIds = ['1', '4'];
     original.entries[0]!.originalScore = 1;
+    for (const work of original.animes) if (work.id === '3' || work.id === '4') work.franchise = 'shared-series';
     const before = structuredClone(original);
     const next = beginComparison(original, 'add');
     expect(original).toEqual(before);
-    expect(next.session!.input).toEqual({ known: [['1'], ['2'], ['3']], pending: ['4'], queue: ['4'] });
+    expect(next.session!.input).toMatchObject({ known: [['1'], ['2'], ['3']], pending: ['4'], queue: ['4'] });
+    expect(next.session!.progress.current).toEqual({ leftId: '4', rightId: '3' });
     expect(next.archivedSessions).toEqual([older, prior.getState()]);
     next.archivedSessions![0]!.input.known[0]![0] = 'changed';
     expect(original.archivedSessions[0]!.input.known[0]![0]).toBe('4');

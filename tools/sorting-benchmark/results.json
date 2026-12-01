@@ -11,21 +11,21 @@
       "knownSize": 0,
       "mode": "exact",
       "means": {
-        "insertion": 31,
-        "binary": 103
+        "insertion": 95.67,
+        "binary": 118.33
       },
       "samples": [
         {
-          "insertion": 31,
-          "binary": 103
+          "insertion": 104,
+          "binary": 119
         },
         {
-          "insertion": 31,
-          "binary": 103
+          "insertion": 85,
+          "binary": 119
         },
         {
-          "insertion": 31,
-          "binary": 103
+          "insertion": 98,
+          "binary": 117
         }
       ]
     },
@@ -34,21 +34,21 @@
       "knownSize": 0,
       "mode": "blocks",
       "means": {
-        "insertion": 53.67,
-        "binary": 112.33
+        "insertion": 111.67,
+        "binary": 118.33
       },
       "samples": [
         {
-          "insertion": 58,
-          "binary": 114
+          "insertion": 119,
+          "binary": 120
         },
         {
-          "insertion": 46,
-          "binary": 109
+          "insertion": 103,
+          "binary": 119
         },
         {
-          "insertion": 57,
-          "binary": 114
+          "insertion": 113,
+          "binary": 116
         }
       ]
     },
@@ -57,21 +57,21 @@
       "knownSize": 0,
       "mode": "random",
       "means": {
-        "insertion": 176.33,
-        "binary": 121
+        "insertion": 128.67,
+        "binary": 119
       },
       "samples": [
         {
-          "insertion": 169,
+          "insertion": 123,
+          "binary": 120
+        },
+        {
+          "insertion": 127,
+          "binary": 119
+        },
+        {
+          "insertion": 136,
           "binary": 118
-        },
-        {
-          "insertion": 171,
-          "binary": 123
-        },
-        {
-          "insertion": 189,
-          "binary": 122
         }
       ]
     },
@@ -80,21 +80,21 @@
       "knownSize": 0,
       "mode": "zigzag",
       "means": {
-        "insertion": 61,
-        "binary": 118
+        "insertion": 127.33,
+        "binary": 118.33
       },
       "samples": [
         {
-          "insertion": 61,
-          "binary": 118
+          "insertion": 132,
+          "binary": 119
         },
         {
-          "insertion": 61,
-          "binary": 118
+          "insertion": 122,
+          "binary": 120
         },
         {
-          "insertion": 61,
-          "binary": 118
+          "insertion": 128,
+          "binary": 116
         }
       ]
     },
@@ -103,21 +103,21 @@
       "knownSize": 16,
       "mode": "exact",
       "means": {
-        "insertion": 45,
-        "binary": 72.33
+        "insertion": 66.67,
+        "binary": 73.33
       },
       "samples": [
         {
-          "insertion": 45,
+          "insertion": 67,
+          "binary": 75
+        },
+        {
+          "insertion": 69,
+          "binary": 72
+        },
+        {
+          "insertion": 64,
           "binary": 73
-        },
-        {
-          "insertion": 46,
-          "binary": 72
-        },
-        {
-          "insertion": 44,
-          "binary": 72
         }
       ]
     },
@@ -126,21 +126,21 @@
       "knownSize": 16,
       "mode": "blocks",
       "means": {
-        "insertion": 61.67,
-        "binary": 72.67
+        "insertion": 69.67,
+        "binary": 73.33
       },
       "samples": [
         {
-          "insertion": 65,
-          "binary": 74
+          "insertion": 73,
+          "binary": 75
         },
         {
-          "insertion": 58,
+          "insertion": 69,
+          "binary": 72
+        },
+        {
+          "insertion": 67,
           "binary": 73
-        },
-        {
-          "insertion": 62,
-          "binary": 71
         }
       ]
     },
@@ -149,21 +149,21 @@
       "knownSize": 16,
       "mode": "random",
       "means": {
-        "insertion": 107,
-        "binary": 74
+        "insertion": 77.67,
+        "binary": 73.33
       },
       "samples": [
         {
-          "insertion": 102,
+          "insertion": 75,
           "binary": 75
         },
         {
-          "insertion": 115,
+          "insertion": 80,
           "binary": 72
         },
         {
-          "insertion": 104,
-          "binary": 75
+          "insertion": 78,
+          "binary": 73
         }
       ]
     },
@@ -172,21 +172,21 @@
       "knownSize": 16,
       "mode": "zigzag",
       "means": {
-        "insertion": 75.67,
-        "binary": 75
+        "insertion": 79.67,
+        "binary": 73.33
       },
       "samples": [
         {
-          "insertion": 79,
+          "insertion": 78,
           "binary": 75
         },
         {
           "insertion": 82,
-          "binary": 75
+          "binary": 72
         },
         {
-          "insertion": 66,
-          "binary": 75
+          "insertion": 79,
+          "binary": 73
         }
       ]
     },
@@ -195,20 +195,20 @@
       "knownSize": 28,
       "mode": "exact",
       "means": {
-        "insertion": 25.33,
+        "insertion": 19.33,
         "binary": 19.67
       },
       "samples": [
         {
-          "insertion": 25,
+          "insertion": 22,
           "binary": 20
         },
         {
-          "insertion": 24,
+          "insertion": 20,
           "binary": 19
         },
         {
-          "insertion": 27,
+          "insertion": 16,
           "binary": 20
         }
       ]
@@ -218,20 +218,20 @@
       "knownSize": 28,
       "mode": "blocks",
       "means": {
-        "insertion": 31.67,
+        "insertion": 19,
         "binary": 19.67
       },
       "samples": [
         {
-          "insertion": 34,
+          "insertion": 22,
           "binary": 20
         },
         {
-          "insertion": 30,
+          "insertion": 21,
           "binary": 19
         },
         {
-          "insertion": 31,
+          "insertion": 14,
           "binary": 20
         }
       ]
@@ -241,20 +241,20 @@
       "knownSize": 28,
       "mode": "random",
       "means": {
-        "insertion": 34,
+        "insertion": 20.67,
         "binary": 19.67
       },
       "samples": [
         {
-          "insertion": 33,
+          "insertion": 18,
           "binary": 20
         },
         {
-          "insertion": 32,
+          "insertion": 23,
           "binary": 19
         },
         {
-          "insertion": 37,
+          "insertion": 21,
           "binary": 20
         }
       ]
@@ -264,20 +264,20 @@
       "knownSize": 28,
       "mode": "zigzag",
       "means": {
-        "insertion": 29,
-        "binary": 20
+        "insertion": 21.33,
+        "binary": 19.67
       },
       "samples": [
         {
-          "insertion": 30,
+          "insertion": 22,
           "binary": 20
         },
         {
-          "insertion": 25,
-          "binary": 20
+          "insertion": 20,
+          "binary": 19
         },
         {
-          "insertion": 32,
+          "insertion": 22,
           "binary": 20
         }
       ]
@@ -287,21 +287,21 @@
       "knownSize": 0,
       "mode": "exact",
       "means": {
-        "insertion": 127,
-        "binary": 649
+        "insertion": 673,
+        "binary": 717.33
       },
       "samples": [
         {
-          "insertion": 127,
-          "binary": 649
+          "insertion": 664,
+          "binary": 719
         },
         {
-          "insertion": 127,
-          "binary": 649
+          "insertion": 673,
+          "binary": 717
         },
         {
-          "insertion": 127,
-          "binary": 649
+          "insertion": 682,
+          "binary": 716
         }
       ]
     },
@@ -310,21 +310,21 @@
       "knownSize": 0,
       "mode": "blocks",
       "means": {
-        "insertion": 304,
-        "binary": 711.33
+        "insertion": 696.33,
+        "binary": 723
       },
       "samples": [
         {
-          "insertion": 283,
-          "binary": 702
+          "insertion": 681,
+          "binary": 728
         },
         {
-          "insertion": 328,
-          "binary": 716
+          "insertion": 702,
+          "binary": 719
         },
         {
-          "insertion": 301,
-          "binary": 716
+          "insertion": 706,
+          "binary": 722
         }
       ]
     },
@@ -333,21 +333,21 @@
       "knownSize": 0,
       "mode": "random",
       "means": {
-        "insertion": 1099.33,
-        "binary": 716.33
+        "insertion": 756,
+        "binary": 723.33
       },
       "samples": [
         {
-          "insertion": 1120,
+          "insertion": 752,
+          "binary": 724
+        },
+        {
+          "insertion": 762,
           "binary": 720
         },
         {
-          "insertion": 1106,
-          "binary": 718
-        },
-        {
-          "insertion": 1072,
-          "binary": 711
+          "insertion": 754,
+          "binary": 726
         }
       ]
     },
@@ -356,21 +356,21 @@
       "knownSize": 0,
       "mode": "zigzag",
       "means": {
-        "insertion": 253,
-        "binary": 712
+        "insertion": 764.67,
+        "binary": 719
       },
       "samples": [
         {
-          "insertion": 253,
-          "binary": 712
+          "insertion": 762,
+          "binary": 726
         },
         {
-          "insertion": 253,
-          "binary": 712
+          "insertion": 769,
+          "binary": 714
         },
         {
-          "insertion": 253,
-          "binary": 712
+          "insertion": 763,
+          "binary": 717
         }
       ]
     },
@@ -379,90 +379,90 @@
       "knownSize": 64,
       "mode": "exact",
       "means": {
-        "insertion": 197.33,
+        "insertion": 416.67,
+        "binary": 422.67
+      },
+      "samples": [
+        {
+          "insertion": 424,
+          "binary": 421
+        },
+        {
+          "insertion": 411,
+          "binary": 426
+        },
+        {
+          "insertion": 415,
+          "binary": 421
+        }
+      ]
+    },
+    {
+      "size": 128,
+      "knownSize": 64,
+      "mode": "blocks",
+      "means": {
+        "insertion": 409.67,
+        "binary": 423
+      },
+      "samples": [
+        {
+          "insertion": 406,
+          "binary": 423
+        },
+        {
+          "insertion": 417,
+          "binary": 420
+        },
+        {
+          "insertion": 406,
+          "binary": 426
+        }
+      ]
+    },
+    {
+      "size": 128,
+      "knownSize": 64,
+      "mode": "random",
+      "means": {
+        "insertion": 443.33,
+        "binary": 422.33
+      },
+      "samples": [
+        {
+          "insertion": 436,
+          "binary": 422
+        },
+        {
+          "insertion": 441,
+          "binary": 423
+        },
+        {
+          "insertion": 453,
+          "binary": 422
+        }
+      ]
+    },
+    {
+      "size": 128,
+      "knownSize": 64,
+      "mode": "zigzag",
+      "means": {
+        "insertion": 454.67,
         "binary": 425.67
       },
       "samples": [
         {
-          "insertion": 201,
-          "binary": 425
-        },
-        {
-          "insertion": 200,
-          "binary": 425
-        },
-        {
-          "insertion": 191,
-          "binary": 427
-        }
-      ]
-    },
-    {
-      "size": 128,
-      "knownSize": 64,
-      "mode": "blocks",
-      "means": {
-        "insertion": 303.33,
-        "binary": 425.33
-      },
-      "samples": [
-        {
-          "insertion": 307,
-          "binary": 425
-        },
-        {
-          "insertion": 311,
-          "binary": 428
-        },
-        {
-          "insertion": 292,
-          "binary": 423
-        }
-      ]
-    },
-    {
-      "size": 128,
-      "knownSize": 64,
-      "mode": "random",
-      "means": {
-        "insertion": 661.67,
-        "binary": 422
-      },
-      "samples": [
-        {
-          "insertion": 672,
-          "binary": 424
-        },
-        {
-          "insertion": 652,
-          "binary": 419
-        },
-        {
-          "insertion": 661,
-          "binary": 423
-        }
-      ]
-    },
-    {
-      "size": 128,
-      "knownSize": 64,
-      "mode": "zigzag",
-      "means": {
-        "insertion": 527.33,
-        "binary": 423.67
-      },
-      "samples": [
-        {
-          "insertion": 567,
+          "insertion": 456,
           "binary": 426
         },
         {
-          "insertion": 488,
-          "binary": 422
+          "insertion": 455,
+          "binary": 423
         },
         {
-          "insertion": 527,
-          "binary": 423
+          "insertion": 453,
+          "binary": 428
         }
       ]
     },
@@ -471,20 +471,20 @@
       "knownSize": 115,
       "mode": "exact",
       "means": {
-        "insertion": 89,
-        "binary": 91
+        "insertion": 88.67,
+        "binary": 90
       },
       "samples": [
         {
-          "insertion": 93,
-          "binary": 91
+          "insertion": 91,
+          "binary": 89
         },
         {
-          "insertion": 89,
-          "binary": 91
+          "insertion": 92,
+          "binary": 90
         },
         {
-          "insertion": 85,
+          "insertion": 83,
           "binary": 91
         }
       ]
@@ -494,20 +494,20 @@
       "knownSize": 115,
       "mode": "blocks",
       "means": {
-        "insertion": 110.33,
-        "binary": 90.67
+        "insertion": 91.33,
+        "binary": 90
       },
       "samples": [
         {
-          "insertion": 107,
-          "binary": 91
+          "insertion": 97,
+          "binary": 89
         },
         {
-          "insertion": 115,
+          "insertion": 94,
           "binary": 90
         },
         {
-          "insertion": 109,
+          "insertion": 83,
           "binary": 91
         }
       ]
@@ -517,21 +517,21 @@
       "knownSize": 115,
       "mode": "random",
       "means": {
-        "insertion": 146.33,
+        "insertion": 97,
         "binary": 90
       },
       "samples": [
         {
-          "insertion": 139,
+          "insertion": 94,
           "binary": 89
         },
         {
-          "insertion": 154,
-          "binary": 91
+          "insertion": 99,
+          "binary": 90
         },
         {
-          "insertion": 146,
-          "binary": 90
+          "insertion": 98,
+          "binary": 91
         }
       ]
     },
@@ -540,21 +540,21 @@
       "knownSize": 115,
       "mode": "zigzag",
       "means": {
-        "insertion": 111.33,
-        "binary": 89.67
+        "insertion": 96.33,
+        "binary": 90
       },
       "samples": [
         {
-          "insertion": 129,
+          "insertion": 98,
           "binary": 89
         },
         {
-          "insertion": 100,
+          "insertion": 94,
           "binary": 90
         },
         {
-          "insertion": 105,
-          "binary": 90
+          "insertion": 97,
+          "binary": 91
         }
       ]
     }
@@ -563,28 +563,28 @@
     {
       "size": 500,
       "knownSize": 0,
-      "questions": 6100,
-      "sortMs": 4849.6,
-      "restoreMs": 1308.07,
-      "undoMs": 1264.53,
-      "copyMs": 20.29,
-      "storeSetMs": 47.32,
-      "storeSetMaxMs": 50.32,
-      "restoreAt30Ms": 19.39,
-      "bytes": 177755
+      "questions": 3883,
+      "sortMs": 3369.72,
+      "restoreMs": 859.23,
+      "undoMs": 837.76,
+      "copyMs": 15,
+      "storeSetMs": 34.73,
+      "storeSetMaxMs": 37.09,
+      "restoreAt30Ms": 22.27,
+      "bytes": 128721
     },
     {
       "size": 500,
       "knownSize": 490,
-      "questions": 147,
-      "sortMs": 278.98,
-      "restoreMs": 58.46,
-      "undoMs": 45.73,
-      "copyMs": 3.04,
-      "storeSetMs": 12.31,
-      "storeSetMaxMs": 13.35,
-      "restoreAt30Ms": 28.53,
-      "bytes": 21433
+      "questions": 95,
+      "sortMs": 259.32,
+      "restoreMs": 47.44,
+      "undoMs": 34.42,
+      "copyMs": 4.01,
+      "storeSetMs": 11.97,
+      "storeSetMaxMs": 12.67,
+      "restoreAt30Ms": 30.73,
+      "bytes": 28880
     }
   ]
 }

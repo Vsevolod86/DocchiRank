@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const runtime = await createServer({ root, configFile: false, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 try {
   const { PairwiseSorterEngine } = await runtime.ssrLoadModule('/src/entities/sorting/engine.ts');
-  const { priorOrder, insertionUpperBound } = await runtime.ssrLoadModule('/src/entities/sorting/contracts.ts');
+  const { insertionUpperBound } = await runtime.ssrLoadModule('/src/entities/sorting/contracts.ts');
   const { BrowserCollectionStore } = await runtime.ssrLoadModule('/src/storage/collection-store.ts');
   const { createCollection } = await runtime.ssrLoadModule('/src/entities/collection/collection.ts');
   const rows = [];
@@ -16,14 +16,14 @@ try {
     const samples = [];
     for (const seed of [3, 17, 81]) {
       const input = makeInput(size, knownSize, mode, seed);
-      const engine = new PairwiseSorterEngine(input);
+      const engine = new PairwiseSorterEngine(input, { random: randomSequence(seed + 211) });
       complete(engine);
       const state = engine.getState();
       verifyOrder(state.progress.orderedIds, size);
       const insertion = state.progress.comparisonCount;
       if (insertion > insertionUpperBound(knownSize, size - knownSize)) throw new Error(`Upper bound exceeded: ${JSON.stringify({ size, knownSize, mode, seed })}`);
       const known = input.known.flat().map(item => Number(item.id));
-      const pending = priorOrder(input.pending).map(item => Number(item.id));
+      const pending = state.input.queue.map(Number);
       samples.push({ insertion, binary: binaryInsertion(known, pending) });
     }
     rows.push({ size, knownSize, mode,
@@ -34,7 +34,7 @@ try {
   for (const [size, knownSize] of [[500, 0], [500, 490]]) {
     const input = makeInput(size, knownSize, 'random', 17);
     const start = performance.now();
-    const engine = new PairwiseSorterEngine(input);
+    const engine = new PairwiseSorterEngine(input, { random: randomSequence(228) });
     let checkpoint = null;
     let checkpointTiming = null;
     let view = engine.getView();
@@ -135,9 +135,21 @@ function binaryInsertion(known, pending) {
 /** Перемешивает копию массива воспроизводимым линейным конгруэнтным генератором. */
 function shuffle(input, seed) {
   const values = [...input];
-  for (let i = values.length - 1; i > 0; i--) { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; const j = seed % (i + 1); [values[i], values[j]] = [values[j], values[i]]; }
+  for (let i = values.length - 1; i > 0; i--) {
+    seed = nextRandom(seed);
+    const j = seed % (i + 1);
+    [values[i], values[j]] = [values[j], values[i]];
+  }
   return values;
 }
+
+/** Даёт воспроизводимые случайные числа для перемешивания очереди движком. */
+function randomSequence(seed) {
+  return () => (seed = nextRandom(seed)) / 0x100000000;
+}
+
+/** Выполняет один шаг линейного конгруэнтного генератора. */
+function nextRandom(seed) { return (Math.imul(seed, 1664525) + 1013904223) >>> 0; }
 
 /** Усредняет независимые фиксированные серии, сохраняя исходные числа в JSON. */
 function average(values) { return round(values.reduce((sum, value) => sum + value, 0) / values.length); }

@@ -16,7 +16,7 @@ try {
       for (let trial = 0; trial < 4; trial++) {
         const seed = 143799 + size * 15173 + Math.round(knownFraction * 1000) * 132233 + noiseIndex * 3571 + trial * 86629;
         const { input, ranks } = sample(size, knownFraction, noise, seed);
-        const engine = new PairwiseSorterEngine(input);
+        const engine = new PairwiseSorterEngine(input, { random: randomSequence(seed + 1) });
         let view = engine.getView();
         const forecast = view.remainingEstimate;
         let overrun = false;
@@ -49,11 +49,13 @@ function sample(size, knownFraction, noise, seed) {
   const ranks = new Map(order.map(({ id }, position) => [id, Math.floor(position / tieSize)]));
   const knownIds = new Set(ids.slice(0, Math.floor(size * knownFraction)));
   const groups = Map.groupBy(order.filter(({ id }) => knownIds.has(id)).map(({ id }) => id), id => ranks.get(id));
-  const pending = ids.filter(id => !knownIds.has(id));
-  const queue = pending.map(id => ({
-    id, key: noise === Infinity ? random() : ranks.get(id) * tieSize / size + noise * (random() - .5),
-  })).sort((a, b) => a.key - b.key).map(({ id }) => id);
-  return { input: { known: [...groups.values()], pending, queue }, ranks };
+  const noisyRanks = new Map(ids.map(id => [
+    id, noise === Infinity ? random() : ranks.get(id) * tieSize / size + noise * (random() - .5),
+  ]));
+  const minimum = Math.min(...noisyRanks.values());
+  const span = Math.max(...noisyRanks.values()) - minimum || 1;
+  const item = id => ({ id, title: id, userScore: null, communityScore: 10 * (1 - (noisyRanks.get(id) - minimum) / span) });
+  return { input: { known: [...groups.values()].map(group => group.map(item)), pending: ids.filter(id => !knownIds.has(id)).map(item) }, ranks };
 }
 
 /** Повторяет выборку независимо от текущего состояния Math.random. */

@@ -1,57 +1,89 @@
-import type { AlgorithmPosition } from './session';
+import type { AlgorithmPosition, ItemHint } from './session';
 import type { Relation } from './relations';
 
 /** Точка приостановки алгоритма до получения или вывода отношения. */
 export interface ComparisonRequest { leftId: string; rightId: string; position: AlgorithmPosition }
 export type SortProgram = Generator<ComparisonRequest, string[][], Relation>;
 type StableGroup = (ids: string[]) => string[];
+type IsUnknownPair = (leftId: string, rightId: string) => boolean;
+interface Probe { index: number; id: string }
 
-/** Вставляет классы N, используя предыдущую позицию как подсказку, а не как свидетельство. */
-export function* insertion(known: string[][], pending: string[][], stable: StableGroup): SortProgram {
+/** Вставляет тайтлы в готовый порядок, используя франшизу и оценку для выбора пар. */
+export function* insertion(known: string[][], pending: string[][], stable: StableGroup,
+  hints: ReadonlyMap<string, ItemHint>, isUnknown: IsUnknownPair): SortProgram {
   const ordered = known.map(group => [...group]);
-  let hint = 0;
   for (const candidate of pending) {
     if (!ordered.length) { ordered.push(candidate); continue; }
-    const result = yield* insertionPosition(ordered, candidate, hint);
+    const id = candidate[0]!;
+    const start = initialProbe(ordered, id, hints);
+    const result = yield* insertionPosition(ordered, id, start, hints, isUnknown);
     if (result.tie) ordered[result.index] = stable([...ordered[result.index]!, ...candidate]);
     else ordered.splice(result.index, 0, candidate);
-    hint = result.index;
   }
   return ordered;
 }
 
-/** Локализует позицию экспоненциальными пробами и завершает двоичным поиском. */
-function* insertionPosition(ordered: string[][], candidate: string[], hint: number): Generator<ComparisonRequest, { index: number; tie: boolean }, Relation> {
+/** После первой пробы сужает интервал двоичным поиском с приоритетом франшизы. */
+function* insertionPosition(ordered: string[][], candidateId: string, start: Probe, hints: ReadonlyMap<string, ItemHint>,
+  isUnknown: IsUnknownPair): Generator<ComparisonRequest, { index: number; tie: boolean }, Relation> {
   const size = ordered.length;
-  const origin = Math.min(hint, size - 1);
-  let lower = 0, upper = size, step = 1;
-  let result = yield request(candidate, ordered[origin]!, position('hint', ordered, candidate[0]!, lower, upper, origin, step));
-  if (result === 'tie') return { index: origin, tie: true };
-  const leftward = result === 'left';
-  if (leftward) upper = origin; else lower = origin + 1;
+  const origin = start.index;
+  const initial = yield request(candidateId, start.id, position('hint', ordered, candidateId, 0, size, origin));
+  if (initial === 'tie') return { index: origin, tie: true };
+
+  let lower = initial === 'left' ? 0 : origin + 1;
+  let upper = initial === 'left' ? origin : size;
   while (lower < upper) {
-    const probe = leftward ? Math.max(0, origin - step) : Math.min(size - 1, origin + step);
-    result = yield request(candidate, ordered[probe]!, position(leftward ? 'gallop-left' : 'gallop-right', ordered, candidate[0]!, lower, upper, probe, step));
-    if (result === 'tie') return { index: probe, tie: true };
-    if (result === 'left') upper = probe; else lower = probe + 1;
-    if ((leftward && result === 'right') || (!leftward && result === 'left')) break;
-    step *= 2;
-  }
-  while (lower < upper) {
-    const probe = Math.floor((lower + upper) / 2);
-    result = yield request(candidate, ordered[probe]!, position('binary', ordered, candidate[0]!, lower, upper, probe, step));
+    const preferred = franchiseProbe(ordered, candidateId, lower, upper, hints, isUnknown);
+    const probe = preferred ? preferred.index : Math.floor((lower + upper) / 2);
+    const opponentId = preferred ? preferred.id : ordered[probe]![0]!;
+    const result = yield request(candidateId, opponentId, position('binary', ordered, candidateId, lower, upper, probe));
     if (result === 'tie') return { index: probe, tie: true };
     if (result === 'left') upper = probe; else lower = probe + 1;
   }
   return { index: lower, tie: false };
 }
 
-/** Выбирает представителей сравниваемых классов. */
-function request(left: string[], right: string[], state: AlgorithmPosition): ComparisonRequest {
-  return { leftId: left[0]!, rightId: right[0]!, position: state };
+/** Находит ближайшую оценку сообщества, отдавая приоритет совпадающей франшизе. */
+function initialProbe(ordered: string[][], candidateId: string, hints: ReadonlyMap<string, ItemHint>): Probe {
+  const [score, franchise] = hints.get(candidateId) ?? [null, null];
+  let best: Probe = { index: 0, id: ordered[0]![0]! };
+  let bestDistance = Infinity;
+  let bestInFranchise = false;
+  for (const [index, group] of ordered.entries()) {
+    for (const id of group) {
+      const [otherScore, otherFranchise] = hints.get(id) ?? [null, null];
+      const inFranchise = franchise !== null && franchise === otherFranchise;
+      const distance = score === null || otherScore === null ? Infinity : Math.abs(score - otherScore);
+      if ((inFranchise && !bestInFranchise) || (inFranchise === bestInFranchise && distance < bestDistance)) {
+        best = { index, id };
+        bestDistance = distance;
+        bestInFranchise = inFranchise;
+      }
+    }
+  }
+  return best;
+}
+
+/** Делит пополам ещё не сравнённые позиции той же франшизы внутри интервала. */
+function franchiseProbe(ordered: string[][], candidateId: string, lower: number, upper: number,
+  hints: ReadonlyMap<string, ItemHint>, isUnknown: IsUnknownPair): Probe | undefined {
+  const franchise = hints.get(candidateId)?.[1];
+  if (!franchise) return undefined;
+  const matches: Probe[] = [];
+  for (let index = lower; index < upper; index++) {
+    const id = ordered[index]!.find(id => hints.get(id)?.[1] === franchise && isUnknown(candidateId, id));
+    if (id !== undefined) matches.push({ index, id });
+  }
+  return matches[Math.floor(matches.length / 2)];
+}
+
+/** Формирует пару и её позицию для движка. */
+function request(leftId: string, rightId: string, state: AlgorithmPosition): ComparisonRequest {
+  return { leftId, rightId, position: state };
 }
 
 /** Создаёт сериализуемые параметры текущей точки приостановки. */
-function position(phase: AlgorithmPosition['phase'], orderedGroups: string[][], candidateId: string | null, lower: number, upper: number, probe: number, step: number): AlgorithmPosition {
-  return { phase, orderedGroups, candidateId, lower, upper, probe, step };
+function position(phase: AlgorithmPosition['phase'], orderedGroups: string[][], candidateId: string | null, lower: number, upper: number, probe: number): AlgorithmPosition {
+  return { phase, orderedGroups, candidateId, lower, upper, probe };
 }

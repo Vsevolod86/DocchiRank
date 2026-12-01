@@ -5,7 +5,7 @@ import type { Collection, RatingScale, RatingTransition, Score } from '../entiti
 import { scaleToCutoffs } from '../entities/collection/ratings';
 import { PairwiseSorterEngine } from '../entities/sorting/engine';
 import { storedSortingSession } from '../entities/sorting/session';
-import type { SortingSession } from '../entities/sorting/session';
+import type { ItemHint, ItemHintLookup, SortingSession } from '../entities/sorting/session';
 import { cacheSnapshot, validSnapshot } from './snapshot';
 import { BACKUP_SCHEMA_VERSION } from './backup';
 import type { BackupFile } from './backup';
@@ -70,7 +70,13 @@ function validateCollection(value: unknown, stored = false): Collection {
   const source = cacheSnapshot(data);
   const collection = createCollection(source, data.selectedIds, data.id);
   const listed = new Set(source.entries.map(entry => entry.animeId));
-  const session = data.session === null ? null : readSession(data.session, listed, stored);
+  let hints: ReadonlyMap<string, ItemHint> | undefined;
+  const legacyHint: ItemHintLookup = id => {
+    hints ??= new Map(source.animes.filter(work => work.communityScore !== null || work.franchise != null)
+      .map(work => [work.id, [work.communityScore, work.franchise ?? null]]));
+    return hints.get(id);
+  };
+  const session = data.session === null ? null : readSession(data.session, listed, stored, legacyHint);
   const sessionOrder = session?.progress.orderedIds;
   if (stored && session && 'orderedIds' in data) throw new Error('В резервной копии с сессией порядок восстанавливается из журнала.');
   const orderedIds = stored && sessionOrder ? sessionOrder : data.orderedIds;
@@ -79,7 +85,7 @@ function validateCollection(value: unknown, stored = false): Collection {
     throw new Error('Порядок коллекции не совпадает с состоянием сравнения.');
   }
   if (data.archivedSessions !== undefined && !Array.isArray(data.archivedSessions)) throw new Error('Неверный архив сессий.');
-  const archivedSessions = data.archivedSessions?.map(value => readSession(value, listed, stored));
+  const archivedSessions = data.archivedSessions?.map(value => readSession(value, listed, stored, legacyHint));
   const sessionIds = [...(session ? [session] : []), ...(archivedSessions ?? [])].map(value => value.sessionId);
   if (new Set(sessionIds).size !== sessionIds.length) throw new Error('Сессии коллекции содержат повторные идентификаторы.');
   const comparisonSelection = data.comparisonSelection === undefined ? undefined : readComparisonSelection(data.comparisonSelection, listed);
@@ -97,11 +103,11 @@ function validateCollection(value: unknown, stored = false): Collection {
 }
 
 /** Восстанавливает сессию через движок и проверяет наличие всех исходных произведений. */
-function readSession(value: unknown, listed: Set<string>, stored: boolean): SortingSession {
+function readSession(value: unknown, listed: Set<string>, stored: boolean, legacyHint: ItemHintLookup): SortingSession {
   if (stored && value && typeof value === 'object' && 'progress' in value) {
     throw new Error('Развёрнутый снимок сравнения в резервной копии не поддерживается.');
   }
-  const session = PairwiseSorterEngine.copyValidatedState(value);
+  const session = PairwiseSorterEngine.copyValidatedState(value, legacyHint);
   const ids = [...session.input.known.flat(), ...session.input.pending];
   if (ids.some(id => !listed.has(id))) throw new Error('Сессия ссылается на отсутствующее произведение.');
   return session;

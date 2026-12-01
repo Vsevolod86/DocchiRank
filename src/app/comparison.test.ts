@@ -31,6 +31,7 @@ beforeEach(async () => {
   snapshot.profile = { id: '42', nickname: 'public-user', source: 'shikimori', url: 'https://shikimori.io/public-user' };
   source = {
     load: vi.fn(async () => structuredClone(snapshot)), lookupProfile: vi.fn(async () => snapshot.profile),
+    loadExport: vi.fn(),
     enrich: vi.fn(async data => ({ snapshot: data, matched: data.animes.length, error: null })),
   };
   await startApp();

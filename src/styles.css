@@ -554,6 +554,15 @@ svg {
     margin: var(--space-md) 0 0;
 }
 
+.shikimori-export-manual > summary {
+    color: var(--accent);
+    cursor: pointer;
+}
+
+.shikimori-export-manual > .shikimori-export-step-row {
+    margin-block: var(--space-sm);
+}
+
 .shikimori-export-warning {
     padding: var(--space-sm) var(--space-md);
     border: 1px solid var(--export-outline);

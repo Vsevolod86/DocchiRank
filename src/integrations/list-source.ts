@@ -34,10 +34,13 @@ export interface MetadataResult {
   error: Error | null;
 }
 
-/** Источник списка с отдельным чтением профиля и публичных сведений о произведениях. */
+/** Источник списка с чтением профиля, исходной выгрузки и метаданных. */
 export interface ListMetadataSource extends ListSource {
   /** Проверяет существование профиля без чтения его списка. */
   lookupProfile(profileInput: string, options?: ImportOptions): Promise<Profile>;
+
+  /** Загружает штатный файл выбранной категории целиком. */
+  loadExport(nickname: string, media: ListMedia, options?: ImportOptions): Promise<string>;
 
   /** Дополняет метаданные, не запрашивая профиль и не меняя исходные пользовательские записи. */
   enrich(source: SourceSnapshot, options?: ImportOptions): Promise<MetadataResult>;

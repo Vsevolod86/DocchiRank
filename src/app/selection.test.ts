@@ -80,8 +80,9 @@ describe('выбор групп и карточек', () => {
     expect(root.querySelector<HTMLInputElement>('#score-merged')!.disabled).toBe(false);
     expect(root.querySelector<HTMLInputElement>('#score-merged')!.value).toBe('8');
     expect(cardIds()).toHaveLength(2);
-    button('[data-close-settings]').click();
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
     expect(dialog.open).toBe(false);
+    expect(panel.closest('dialog')).toBeNull();
     expect(cardIds()).toHaveLength(2);
   });
 

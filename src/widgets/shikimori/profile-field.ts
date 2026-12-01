@@ -8,12 +8,13 @@ interface ShikimoriProfileField {
     value: string;
     describedBy: string;
     disabled?: boolean;
+    hideLabel?: boolean;
 }
 
 /** Показывает одинаковое поле для ника и ссылки на профиль Shikimori. */
-export function renderShikimoriProfileField({ id, value, describedBy, disabled = false }: ShikimoriProfileField): string {
+export function renderShikimoriProfileField({ id, value, describedBy, disabled = false, hideLabel = false }: ShikimoriProfileField): string {
     return `<div>
-      <label for="${escapeHtml(id)}">Ник или ссылка на профиль</label>
+      <label for="${escapeHtml(id)}"${hideLabel ? ' class="visually-hidden"' : ''}>Ник или ссылка на профиль</label>
       ${renderInput({
         type: 'text', name: 'profile', value, appearance: 'outlined',
         placeholder: 'shikimori.io/username', required: true, disabled, autocomplete: 'off', spellcheck: false,

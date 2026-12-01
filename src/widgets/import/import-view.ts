@@ -6,6 +6,7 @@ import type { SelectionPersistence } from '../../features/selection/selection-pe
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { renderCard } from '../../shared/ui/card';
+import { bindDialogClose } from '../../shared/ui/dialog';
 import { renderInput } from '../../shared/ui/input';
 import { renderSelect } from '../../shared/ui/select';
 import { renderShikimoriProfileField } from '../shikimori/profile-field';
@@ -120,7 +121,7 @@ export function showMissingProfileDialog(field: HTMLInputElement, message: strin
       <h2 id="profile-not-found-title">Не удалось загрузить список</h2>
       <p id="profile-not-found-message">${escapeHtml(message).replaceAll('\n', '<br>')}</p>
       <footer>${renderButton({ label: 'Закрыть', variant: 'secondary' })}</footer>`;
-    dialog.querySelector('button')!.addEventListener('click', () => dialog.close());
+    bindDialogClose(dialog, dialog.querySelector('button')!);
     dialog.addEventListener('close', () => {
         dialog.remove();
         field.focus({ preventScroll: true });

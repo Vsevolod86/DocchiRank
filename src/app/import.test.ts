@@ -22,6 +22,7 @@ beforeEach(() => {
     source = {
         load: vi.fn(async () => profileSnapshot()),
         lookupProfile: vi.fn(async () => profileSnapshot().profile),
+        loadExport: vi.fn(),
         enrich: vi.fn(async snapshot => ({ snapshot, matched: snapshot.entries.length, error: null })),
     };
     startApp();

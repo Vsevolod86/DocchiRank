@@ -74,6 +74,17 @@ describe('импорт Shikimori', () => {
     expect(String(fetcher.mock.calls[0]![0])).toBe('https://shikimori.io/api/users/morr?is_nickname=1');
   });
 
+  it.each(['anime', 'manga'] as const)('скачивает свежую штатную выгрузку %s одним запросом без авторизации', async media => {
+    const contents = '[{"status":"completed","rewatches":2}]';
+    const fetcher = sequence(new Response(contents));
+    const signal = new AbortController().signal;
+    expect(await finish(new ShikimoriSource(fetcher).loadExport('Example.User', media, { signal }))).toBe(contents);
+    expect(fetcher).toHaveBeenCalledOnce();
+    const [url, init] = fetcher.mock.calls[0]!;
+    expect(String(url)).toBe(`https://shikimori.io/Example.User/list_export/${media}s.json`);
+    expect(init).toMatchObject({ credentials: 'omit', cache: 'no-store', signal: expect.any(AbortSignal) });
+  });
+
   it.each([401, 403])('не обращается к GraphQL после отказа REST %s', async status => {
     const fetcher = sequence(profile, new Response('Forbidden', { status }));
     await failure(new ShikimoriSource(fetcher).load('morr'), 'forbidden');

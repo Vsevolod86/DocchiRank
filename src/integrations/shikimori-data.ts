@@ -39,6 +39,11 @@ export function parseProfileInput(input: string): string {
   return nickname;
 }
 
+/** Строит путь к штатной выгрузке одного профиля и категории. */
+export function shikimoriExportPath(nickname: string, media: ListMedia): string {
+  return `/${encodeURIComponent(parseProfileInput(nickname))}/list_export/${media}s.json`;
+}
+
 /** Проверяет обязательные поля профиля на публичной границе API. */
 export function parseProfile(value: unknown): Profile {
   const profile = record(value);

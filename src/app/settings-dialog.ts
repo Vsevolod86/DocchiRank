@@ -1,3 +1,5 @@
+import { bindDialogClose } from '../shared/ui/dialog';
+
 /** Управляет мобильным диалогом и при необходимости переносит в него боковую панель. */
 export class SettingsDialog {
     private readonly heading: HTMLElement;
@@ -16,9 +18,9 @@ export class SettingsDialog {
             if (entry?.contentRect.width === 0) this.close();
         });
 
+        bindDialogClose(dialog, dialog.querySelector<HTMLButtonElement>('[data-close-settings]')!, () => this.close());
         dialog.addEventListener('click', event => {
-            if (event.target === dialog
-                || event.target instanceof Element && event.target.closest('[data-close-settings]')) this.close();
+            if (event.target === dialog) this.close();
         });
         dialog.addEventListener('close', () => this.restorePanel());
     }

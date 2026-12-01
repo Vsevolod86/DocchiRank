@@ -25,6 +25,7 @@ let ids: string[];
 let groups: string[][];
 
 const lookupProfile = vi.fn<ListMetadataSource['lookupProfile']>();
+const loadExport = vi.fn<ListMetadataSource['loadExport']>();
 
 beforeEach(async () => {
   const values = new Map<string, string>();
@@ -35,6 +36,7 @@ beforeEach(async () => {
   const snapshot = structuredClone(LIST_FIXTURE);
   snapshot.profile = { id: '42', nickname: 'ratings-user', source: 'shikimori', url: 'https://shikimori.io/ratings-user' };
   lookupProfile.mockReset().mockResolvedValue({ ...snapshot.profile, nickname: 'Ratings.User' });
+  loadExport.mockReset().mockResolvedValue('[]');
   snapshot.animes = snapshot.animes.map(anime => ({ ...anime, coverUrl: null, kind: 'tv' }));
   ids = snapshot.entries.slice(0, 4).map(entry => entry.animeId);
   groups = [[ids[0]!], [ids[1]!, ids[2]!], [ids[3]!]];
@@ -53,12 +55,13 @@ afterEach(() => {
 });
 
 describe('границы оценок результата', () => {
-  it('показывает добавляемые тайтлы, уведомляет перед скачиванием и открывает ссылку на импорт', async () => {
+  it('сам загружает свежий список, сохраняет его поля и открывает импорт после скачивания', async () => {
     localStorage.removeItem('docchirank.shikimori-download-notice-seen');
     const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:shikimori-export');
     const row = { target_id: Number(ids[0]), target_type: 'Anime', target_title: 'Аниме', score: 0,
       status: 'completed', rewatches: 2, episodes: 12, text: 'Заметка' };
+    loadExport.mockResolvedValueOnce(JSON.stringify([row]));
     const buttons = root.querySelectorAll<HTMLButtonElement>('[data-action="export-shikimori-json"]');
     expect([...buttons].map(button => [button.classList.contains('primary'), button.disabled])).toEqual([[true, false], [true, false]]);
     expect(root.querySelector('.result-actions [data-action="undo-comparison"]')).toBeNull();
@@ -77,31 +80,16 @@ describe('границы оценок результата', () => {
     expect(exportLink.getAttribute('aria-disabled')).toBe('true');
     expect(exportLink.hasAttribute('href')).toBe(false);
     expect(importLink.hasAttribute('href')).toBe(false);
-    await vi.waitFor(() => expect(exportLink.hasAttribute('aria-disabled')).toBe(false));
-    expect(exportLink.href).toBe('https://shikimori.io/Ratings.User/list_export');
-    expect(lookupProfile).toHaveBeenCalledWith('ratings-user', { signal: expect.any(AbortSignal) });
-    expect(importLink.getAttribute('aria-disabled')).toBe('true');
-    expect(dialog.querySelector('[aria-current="step"]')).toBe(steps[1]);
-    expect(Array.from(dialog.querySelectorAll('[data-complete]'))).toEqual([steps[0]]);
-    expect(steps[1]!.contains(exportLink)).toBe(true);
-    expect(steps[1]!.contains(form)).toBe(true);
-    expect(steps[2]!.contains(downloadButton)).toBe(true);
-    expect(steps[3]!.contains(importLink)).toBe(true);
-    expect([exportLink, importLink].every(link => link.matches('.button.primary'))).toBe(true);
     expect(downloadButton.disabled).toBe(true);
-
-    exportLink.addEventListener('click', event => event.preventDefault(), { once: true });
-    exportLink.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-    expect(dialog.querySelector('[aria-current="step"]')).toBe(steps[1]);
-    expect(steps[1]!.hasAttribute('data-complete')).toBe(false);
-
-    const files = new DataTransfer();
-    files.items.add(new File([JSON.stringify([row])], 'ratings-user_animes.json'));
-    const input = form.querySelector('input')!;
-    input.files = files.files;
-    input.dispatchEvent(new Event('change', { bubbles: true }));
     const warning = form.querySelector<HTMLElement>('.shikimori-export-warning')!;
-    await vi.waitFor(() => expect(warning.hidden).toBe(false));
+    await vi.waitFor(() => expect(downloadButton.disabled).toBe(false));
+    expect(lookupProfile).toHaveBeenCalledWith('ratings-user', { signal: expect.any(AbortSignal) });
+    expect(loadExport).toHaveBeenCalledExactlyOnceWith('Ratings.User', 'anime', { signal: expect.any(AbortSignal) });
+    expect(exportLink.href).toBe('https://shikimori.io/Ratings.User/list_export/animes.json');
+    expect(form.querySelector('details')?.open).toBe(false);
+    expect(dialog.querySelector('#shikimori-export-file-status')?.textContent).toBe('Список был загружен автоматически из Shikimori');
+    expect(form.querySelector('input')?.files?.length).toBe(0);
+    expect(warning.hidden).toBe(false);
     expect(dialog.querySelector('[aria-current="step"]')).toBe(steps[2]);
     expect(Array.from(dialog.querySelectorAll('[data-complete]'))).toEqual([steps[0], steps[1]]);
     expect(Array.from(warning.querySelectorAll('li'), item => item.textContent)).toEqual(['Ковбой Бибоп', 'Унесённые призраками', 'Врата Штейна']);
@@ -123,7 +111,7 @@ describe('границы оценок результата', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(download).toHaveBeenCalledOnce();
     expect(notice.hidden).toBe(true);
-    expect((download.mock.contexts[0] as HTMLAnchorElement).download).toBe('ratings-user_animes-docchirank.json');
+    expect((download.mock.contexts[0] as HTMLAnchorElement).download).toBe('Ratings.User_animes-docchirank.json');
     const [blob] = createUrl.mock.calls[0]!;
     expect(blob).toBeInstanceOf(Blob);
     const [existing, ...added] = JSON.parse(await (blob as Blob).text());
@@ -141,28 +129,44 @@ describe('границы оценок результата', () => {
     expect(notice.hidden).toBe(true);
     expect(download).toHaveBeenCalledTimes(2);
 
-    const nickname = dialog.querySelector<HTMLInputElement>('#shikimori-export-nickname')!;
-    nickname.value = '';
-    nickname.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(dialog.querySelector('[aria-current="step"]')).toBe(steps[0]);
-    expect(Array.from(dialog.querySelectorAll('[data-complete]'))).toEqual([steps[1], steps[2]]);
-    expect(importLink.hasAttribute('href')).toBe(false);
-    expect(importLink.getAttribute('aria-disabled')).toBe('true');
-
     random.mockReturnValue(0.199);
     downloadButton.click();
     expect(notice.hidden).toBe(false);
-    dialog.querySelector<HTMLButtonElement>('[data-close-export]')!.click();
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(dialog.open).toBe(false);
     await vi.runOnlyPendingTimersAsync();
     expect(download).toHaveBeenCalledTimes(2);
   });
 
-  it('отключает видимую ссылку при смене ника и при отсутствии профиля', async () => {
+  it('при сетевом отказе открывает ручной выбор и готовит выбранный JSON', async () => {
+    loadExport.mockRejectedValueOnce(new ImportError('network', 'Сетевая ошибка.'));
+    button('[data-action="export-shikimori-json"]').click();
+    const dialog = document.querySelector<HTMLDialogElement>('.shikimori-export-dialog')!;
+    const manual = dialog.querySelector('details')!;
+    const input = manual.querySelector<HTMLInputElement>('[type="file"]')!;
+    const downloadButton = dialog.querySelector<HTMLButtonElement>('button[form="shikimori-export-file-form"]')!;
+    await vi.waitFor(() => expect(manual.open).toBe(true));
+    expect(downloadButton.disabled).toBe(true);
+
+    const files = new DataTransfer();
+    files.items.add(new File(['[]'], 'backup_animes.json'));
+    input.files = files.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.waitFor(() => expect(downloadButton.disabled).toBe(false));
+    expect(dialog.querySelector('[aria-current="step"]')?.textContent).toContain('Скачать обновлённые оценки');
+    expect(dialog.querySelector('#shikimori-export-file-status')?.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('при смене ника отменяет загрузку и не готовит поздний ответ прежнего профиля', async () => {
+    let finishExport!: (contents: string) => void;
+    loadExport.mockImplementationOnce(() => new Promise(resolve => { finishExport = resolve; }));
     button('[data-action="export-shikimori-json"]').click();
     const form = document.querySelector<HTMLFormElement>('#shikimori-export-profile-form')!;
     const link = document.querySelector<HTMLAnchorElement>('#shikimori-export-source')!;
     const input = form.querySelector('input')!;
-    await vi.waitFor(() => expect(link.hasAttribute('href')).toBe(true));
+    await vi.waitFor(() => expect(loadExport).toHaveBeenCalledOnce());
+    expect(link.hasAttribute('href')).toBe(true);
+    const signal = loadExport.mock.calls[0]![2]!.signal!;
     const steps = form.closest('ol')!;
     expect(steps.querySelector('[aria-current="step"]')).toBe(steps.children[1]);
 
@@ -171,6 +175,8 @@ describe('границы оценок результата', () => {
     clipboard.setData('text/plain', 'https://shikimori.io/missing/');
     input.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: clipboard }));
     expect(input.value).toBe('missing');
+    expect(signal.aborted).toBe(true);
+    finishExport('[]');
     expect(link.hidden).toBe(false);
     expect(link.getAttribute('aria-disabled')).toBe('true');
     expect(steps.querySelector('[aria-current="step"]')).toBe(steps.children[0]);
@@ -179,6 +185,7 @@ describe('границы оценок результата', () => {
     expect(lookupProfile).toHaveBeenLastCalledWith('missing', { signal: expect.any(AbortSignal) });
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(link.hasAttribute('href')).toBe(false);
+    expect(document.querySelector<HTMLButtonElement>('button[form="shikimori-export-file-form"]')!.disabled).toBe(true);
   });
 
   it('начинает с колокола вокруг 6 и сохраняет ручные оценки при повторном открытии', async () => {
@@ -488,7 +495,7 @@ describe('границы оценок результата', () => {
     expect(await store.set(collection)).toBe('saved');
     document.body.innerHTML = '<div id="app"></div>';
     root = document.querySelector<HTMLElement>('#app')!;
-    mountApp(root, { demo: demoSource, shikimori: { load: vi.fn(), enrich: vi.fn(), lookupProfile } }, store);
+    mountApp(root, { demo: demoSource, shikimori: { load: vi.fn(), enrich: vi.fn(), lookupProfile, loadExport } }, store);
     button('[data-action="resume-selection"]').click();
     button('[data-screen="result"]').click();
     expect(root.querySelector('h1')!.textContent).toBe('Промежуточный рейтинг');
@@ -573,7 +580,7 @@ async function startApp(): Promise<void> {
   store = await BrowserCollectionStore.open(database);
   const save = store.set.bind(store);
   vi.spyOn(store, 'set').mockImplementation(collection => persisted = save(collection));
-  mountApp(root, { demo: demoSource, shikimori: { load: vi.fn(), enrich: vi.fn(), lookupProfile } }, store, new BrowserSelectionStore(storage));
+  mountApp(root, { demo: demoSource, shikimori: { load: vi.fn(), enrich: vi.fn(), lookupProfile, loadExport } }, store, new BrowserSelectionStore(storage));
   root.querySelector<HTMLButtonElement>('[data-action="resume-selection"]')?.click();
   await vi.waitFor(() => { expect(root.querySelector('.result-table')).not.toBeNull(); });
 }

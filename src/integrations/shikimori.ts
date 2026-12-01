@@ -1,10 +1,10 @@
 import { SHIKIMORI_REQUESTS } from '../config/shikimori';
-import type { Profile, SourceSnapshot } from '../entities/collection/model';
+import type { ListMedia, Profile, SourceSnapshot } from '../entities/collection/model';
 import { listMedia } from '../entities/collection/model';
 import { mergeAnimeMetadata } from '../entities/collection/anime-metadata';
 import { validateSourceSnapshot } from '../entities/collection/collection';
 import type { ListMetadataSource, ImportOptions, ImportProgress, ListLoadOptions, MetadataResult } from './list-source';
-import { cancelledImport, collectShikimoriList, ImportError, invalidResponse, parseProfile, parseProfileInput, parseWorkPage, SHIKIMORI_ORIGIN, SHIKIMORI_TARGET_TYPE } from './shikimori-data';
+import { cancelledImport, collectShikimoriList, ImportError, invalidResponse, parseProfile, parseProfileInput, parseWorkPage, SHIKIMORI_ORIGIN, SHIKIMORI_TARGET_TYPE, shikimoriExportPath } from './shikimori-data';
 
 const workFields = 'id name russian url score kind poster { mainUrl } franchise airedOn { year month day }';
 
@@ -42,6 +42,12 @@ export class ShikimoriSource implements ListMetadataSource {
     return parseProfile(rawProfile);
   }
 
+  /** Читает штатную выгрузку как текст для локального обновления оценок. */
+  loadExport(nickname: string, media: ListMedia, options: ImportOptions = {}): Promise<string> {
+    return this.request(shikimoriExportPath(nickname, media), { cache: 'no-store' }, options,
+      { stage: 'entries', loaded: 0 }, response => response.text());
+  }
+
   /** Читает публичные метаданные пакетами, сохраняя завершённые пакеты при отказе. */
   async enrich(source: SourceSnapshot, options: ImportOptions = {}): Promise<MetadataResult> {
     validateSourceSnapshot(source);
@@ -77,14 +83,16 @@ export class ShikimoriSource implements ListMetadataSource {
   }
 
   /** Сериализует обращения одного адаптера, включая повторные импорты и неудачные запросы. */
-  private request(path: string, init: RequestInit, options: ImportOptions, progress: ImportProgress): Promise<unknown> {
-    const response = this.tail.then(() => this.fetchJson(path, init, options, progress));
+  private request<T = unknown>(path: string, init: RequestInit, options: ImportOptions, progress: ImportProgress,
+    read: (response: Response) => Promise<T> = response => response.json()): Promise<T> {
+    const response = this.tail.then(() => this.fetchContent(path, init, options, progress, read));
     this.tail = response.catch(() => {});
     return response;
   }
 
   /** Выполняет запрос без cookies и токена с тайм-аутом и обработкой охлаждения после 429. */
-  private async fetchJson(path: string, init: RequestInit, options: ImportOptions, progress: ImportProgress): Promise<unknown> {
+  private async fetchContent<T>(path: string, init: RequestInit, options: ImportOptions, progress: ImportProgress,
+    read: (response: Response) => Promise<T>): Promise<T> {
     const delay = this.notBefore - Date.now();
     if (delay > SHIKIMORI_REQUESTS.reportWaitAfterMs) options.onProgress?.({ stage: 'waiting', loaded: progress.loaded, waitSeconds: Math.ceil(delay / 1000) });
     await wait(delay, options.signal);
@@ -114,7 +122,7 @@ export class ShikimoriSource implements ListMetadataSource {
       }
       if (!response.ok) throw new ImportError('server', `Shikimori временно недоступен (HTTP ${response.status}). Повтори загрузку позже.`);
       try {
-        return await response.json();
+        return await read(response);
       } catch (error) {
         if (signal.aborted || !(error instanceof SyntaxError)) throw error;
         throw invalidResponse();

@@ -11,7 +11,7 @@ export class SettingsDialog {
         private readonly toggle: HTMLButtonElement,
         private readonly panel?: HTMLElement,
         private readonly desktopHost?: HTMLElement,
-        private readonly onToggleFocused?: () => void,
+        private readonly onClose?: () => void,
     ) {
         this.heading = dialog.querySelector('h2')!;
         this.toggleVisibility = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(([entry]) => {
@@ -52,6 +52,6 @@ export class SettingsDialog {
         this.toggleVisibility?.disconnect();
         this.toggle.setAttribute('aria-expanded', 'false');
         if (this.panel?.parentElement === this.dialog) this.desktopHost?.append(this.panel);
-        if (this.dialog.ownerDocument.activeElement === this.toggle) this.onToggleFocused?.();
+        this.onClose?.();
     }
 }

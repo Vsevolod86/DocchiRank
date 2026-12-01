@@ -1177,8 +1177,9 @@ svg {
     border-radius: 10px;
 }
 
-.comparison-choice-button:focus-visible {
-    outline-offset: -5px;
+[data-comparison-control]:focus-visible {
+    outline: none;
+    box-shadow: none;
 }
 
 .comparison-choice-button:disabled {

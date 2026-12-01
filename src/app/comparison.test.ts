@@ -139,9 +139,9 @@ describe('сравнение реальной коллекции', () => {
 
     const groupList = root.querySelector<HTMLElement>('.comparison-group-scroll')!;
     expect(groupList.querySelectorAll('li > span.visually-hidden')).toHaveLength(4);
+    expect(groupList.tabIndex).toBe(-1);
     groupList.focus();
-    expect(pressKey('ArrowDown')).toBe(false);
-    expect(root.querySelector('.comparison-progress-label strong')?.textContent).toBe('3');
+    expect(document.activeElement).not.toBe(groupList);
     const shortcut = groupList.closest('.comparison-group')!.querySelector('[aria-keyshortcuts]')!.getAttribute('aria-keyshortcuts')!;
     expect(pressKey(shortcut)).toBe(true);
     expect(root.querySelector('.comparison-progress-label strong')?.textContent).toBe('4');
@@ -243,19 +243,38 @@ describe('сравнение реальной коллекции', () => {
     }
   });
 
-  it('принимает стрелку сравнения с фокусом на флажке настройки', async () => {
+  it('сохраняет горячие клавиши после отмены и переключения настроек', async () => {
     await importAndStart();
+    const history = () => store.get('shikimori:42')!.session!.history;
+    expect(pressKey('ArrowLeft')).toBe(true);
+    const undo = button('[data-action="undo-comparison"]');
+    expect(undo.tabIndex).toBe(-1);
+    const mousedown = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
+    undo.dispatchEvent(mousedown);
+    expect(mousedown.defaultPrevented).toBe(true);
+    undo.focus();
+    expect(document.activeElement).not.toBe(undo);
+    undo.click();
+    expect(history().at(-1)?.type).toBe('undo');
+
     button('[data-panel-group="settings"]').click();
     const checkbox = root.querySelector<HTMLInputElement>('[name="display-field"][value="status"]')!;
-    checkbox.focus();
-
-    expect(pressKey('ArrowLeft')).toBe(true);
-    expect(store.get('shikimori:42')!.session!.history.at(-1)?.answer).toBe('left');
+    expect(checkbox.tabIndex).toBe(-1);
+    checkbox.click();
     expect(root.querySelector('.filter-panel')!.contains(document.activeElement)).toBe(false);
+
+    const display = root.querySelector<HTMLSelectElement>('[name="comparison-group-display"]')!;
+    expect(display.tabIndex).toBe(-1);
+    display.focus();
+    expect(pressKey('ArrowRight')).toBe(true);
+    expect(history().at(-1)?.answer).toBe('right');
+    expect(document.activeElement).not.toBe(display);
   });
 
-  it('сохраняет навигацию Tab и игнорирует повтор и клавиши вне сравнения', async () => {
+  it('возвращает обычный фокус вне сравнения и игнорирует посторонние клавиши', async () => {
     await importAndStart();
+    const navigationButton = () => button('nav [data-screen="selection"]');
+    expect(navigationButton().tabIndex).toBe(-1);
     const initial = store.get('shikimori:42')!.session;
     expect(pressKey('Tab')).toBe(false);
     expect(pressKey('Tab', { shiftKey: true })).toBe(false);
@@ -264,6 +283,7 @@ describe('сравнение реальной коллекции', () => {
 
     finishComparison();
     const completed = store.get('shikimori:42')!.session;
+    expect(navigationButton().tabIndex).toBe(0);
     expect(root.querySelector('[data-action="undo-comparison"]')).toBeNull();
     expect(pressKey('z', { ctrlKey: true })).toBe(false);
     expect(store.get('shikimori:42')!.session).toEqual(completed);

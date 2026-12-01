@@ -108,7 +108,9 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
         if (!groups[group] && child && Object.hasOwn(groups, child)) groups[child] = false;
       }
       render();
-      root.querySelector<HTMLButtonElement>(`[data-action="toggle-panel-group"][data-panel-group="${group}"]`)?.focus({ preventScroll: true });
+      if (navigation.screen !== 'comparison' || target.closest('dialog')) {
+        root.querySelector<HTMLButtonElement>(`[data-action="toggle-panel-group"][data-panel-group="${group}"]`)?.focus({ preventScroll: true });
+      }
       return;
     }
     if (imports.status.loading) return;
@@ -281,10 +283,10 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
 
     const target = event.target;
     if (!(target instanceof Element) || (!root.contains(target) && target !== root.ownerDocument.body)) return;
-    if (root.querySelector('.settings-dialog[open]') || target.closest('input:not([type="checkbox"]), select, textarea')
+    if (root.querySelector('.settings-dialog[open]') || target.closest('input:not([type="checkbox"]), textarea')
       || (target instanceof HTMLElement && target.isContentEditable)) return;
-    if ((event.key === ' ' || event.key === 'ArrowDown') && target.closest('.comparison-group-scroll')) return;
-    if (event.key === ' ' && target.closest('.sidebar-actions, .sidebar-handle, .filter-panel, input[type="checkbox"], .comparison-group button')) return;
+    const select = target.closest('select');
+    if (select && globalThis.CSS?.supports('selector(select:open)') && select.matches(':open')) return;
 
     let shortcut = event.key === ' ' ? 'Space' : event.key;
     if (event.ctrlKey) {
@@ -292,22 +294,19 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       shortcut = event.code === undo.code ? undo.key : `Control+${event.key.toUpperCase()}`;
       if (shortcut !== undo.key) return;
     }
-    const enter = shortcut === 'Enter';
-    const button = enter && target instanceof HTMLButtonElement && target.matches('[data-action="answer"]:enabled')
-      ? target
-      : Array.from(root.querySelectorAll<HTMLButtonElement>('button[aria-keyshortcuts]:not(:disabled)'))
-        .find(button => button.getAttribute('aria-keyshortcuts') === shortcut && !button.closest('[hidden]'));
+    const button = Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-action][aria-keyshortcuts]:not(:disabled)'))
+      .find(button => button.getAttribute('aria-keyshortcuts') === shortcut && !button.closest('[hidden]'));
     if (!button) return;
 
-    const answerScope = enter ? button : button.closest('.comparison-section');
+    const answerScope = button.closest('.comparison-section');
     if (released && answerScope !== pressed) return;
     event.preventDefault();
     if (event.repeat) return;
+    select?.blur();
     if (!released && button.dataset.action === 'answer' && answerScope) {
       pressedAnswers.set(key, answerScope);
       return;
     }
-    if (target.closest('.filter-panel')) root.querySelector<HTMLElement>('.comparison-section h1')?.focus({ preventScroll: true });
     button.click();
   }
 
@@ -473,6 +472,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
         return;
       }
       if (select.name === 'comparison-group-display' && navigation.screen === 'comparison') {
+        if (!select.closest('dialog')) select.blur();
         const option = GROUP_DISPLAYS.find(item => item.key === select.value);
         if (option && option.key !== state.groupDisplay) {
           state.groupDisplay = option.key;
@@ -513,7 +513,9 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       state.displayFields[field] = input.checked;
       render();
       if (enableResultLinks) highlightResultLinks(root);
-      root.querySelector<HTMLInputElement>(`[name="display-field"][value="${field}"]`)?.focus({ preventScroll: true });
+      if (navigation.screen !== 'comparison' || input.closest('dialog')) {
+        root.querySelector<HTMLInputElement>(`[name="display-field"][value="${field}"]`)?.focus({ preventScroll: true });
+      }
       return;
     }
     if (input.name === 'comparison-scenario') {

@@ -5,6 +5,7 @@ import { bindAnimeCardCoverHover, observeAnimeCardTitles } from '../widgets/anim
 import { startComparisonCarousels } from '../widgets/comparison/comparison-carousels';
 import { ResultWidgets } from '../widgets/result/result-widgets';
 import type { AppView } from './app-view';
+import { ComparisonFocus } from './comparison-focus';
 import { SettingsDialog } from './settings-dialog';
 import { bindThemeToggle } from './theme';
 
@@ -13,6 +14,7 @@ export class AppRenderer {
     private readonly shell: HTMLElement;
     private readonly navigation: HTMLElement;
     private readonly content: HTMLElement;
+    private readonly comparisonFocus: ComparisonFocus;
     private readonly panel: HTMLElement;
     private readonly panelHandleZone: HTMLElement;
     private readonly settingsDialog: SettingsDialog;
@@ -122,6 +124,7 @@ export class AppRenderer {
         this.shell.addEventListener('focusin', handleCenterInteraction);
         this.navigation = root.querySelector('nav')!;
         this.content = root.querySelector('.screen-content')!;
+        this.comparisonFocus = new ComparisonFocus(this.shell, this.content);
         bindAnimeCardCoverHover(this.content);
         this.footer = root.querySelector('.page-footer')!;
         this.saveError = root.querySelector('#selection-save-error')!;
@@ -134,6 +137,7 @@ export class AppRenderer {
             this.panel, this.shell,
             () => {
                 if (this.previous?.screen === 'comparison') {
+                    this.comparisonFocus.update(true);
                     this.content.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
                 }
             },
@@ -158,6 +162,7 @@ export class AppRenderer {
     /** Помещает текущую боковую панель в модальное окно, сохраняя её элементы. */
     showSettings(): void {
         this.settingsDialog.show();
+        if (this.previous?.screen === 'comparison') this.comparisonFocus.update(true);
     }
 
     /** Открывает отдельную статистику в мобильной шапке. */
@@ -214,6 +219,7 @@ export class AppRenderer {
         }
         if (previous?.footer !== view.footer) this.footer.innerHTML = view.footer ?? '';
         this.updatePanel(view.panel);
+        this.comparisonFocus.update(view.screen === 'comparison');
         if (this.distributionElement.open && view.mobileDistribution !== previous?.mobileDistribution) {
             this.distributionContent.innerHTML = view.mobileDistribution ?? '';
         }
@@ -225,7 +231,7 @@ export class AppRenderer {
         this.showSaveError(view.saveError);
 
         if (focusHeading) this.content.querySelector<HTMLElement>('h1')?.focus();
-        else if (focused && !this.root.contains(focused)) this.restoreFocus(focused);
+        else if (view.screen !== 'comparison' && focused && !this.root.contains(focused)) this.restoreFocus(focused);
     }
 
     /** Синхронизирует элементы управления в открытом окне или в боковой панели. */

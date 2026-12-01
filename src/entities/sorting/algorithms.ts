@@ -11,12 +11,17 @@ interface Probe { index: number; id: string }
 
 /** Вставляет тайтлы в готовый порядок, используя франшизу и оценку для выбора пар. */
 export function* insertion(known: string[][], pending: string[][], stable: StableGroup,
-  hints: ReadonlyMap<string, ItemHint>, isUnknown: IsUnknownPair, version: SortingAlgorithmVersion): SortProgram {
+  hints: ReadonlyMap<string, ItemHint>, isUnknown: IsUnknownPair, version: SortingAlgorithmVersion,
+  initialOpponents?: Readonly<Record<string, string>>): SortProgram {
   const ordered = known.map(group => [...group]);
+  const opponents = new Map(Object.entries(initialOpponents ?? {}));
   for (const candidate of pending) {
     if (!ordered.length) { ordered.push(candidate); continue; }
     const id = candidate[0]!;
-    const start = initialProbe(ordered, id, hints, version);
+    const opponent = opponents.get(id);
+    const index = opponent === undefined ? -1 : ordered.findIndex(group => group.includes(opponent));
+    const start = opponent !== undefined && index >= 0
+      ? { id: opponent, index } : initialProbe(ordered, id, hints, version);
     const result = yield* insertionPosition(ordered, id, start, hints, isUnknown, version);
     if (result.tie) ordered[result.index] = stable([...ordered[result.index]!, ...candidate]);
     else ordered.splice(result.index, 0, candidate);

@@ -2,7 +2,7 @@ import type { AnimeDisplayFields } from '../entities/anime/anime-card';
 import type { Collection } from '../entities/collection/model';
 import type { CollectionView } from '../features/collection/collection-commands';
 import { canExportShikimori, type ResultViewData } from '../features/collection/result-view-data';
-import { ratingConflict, ratingEditor } from '../widgets/result/rating-editor';
+import { ratingEditor, ratingEditorContent, ratingReevaluationDialog, replaceRatingReevaluationDialog } from '../widgets/result/rating-editor';
 import { ratingChangeChart, ratingStatistics } from '../widgets/result/rating-statistics';
 import { replaceResultTables, resultTables } from '../widgets/result/result-table';
 import { resultView, shikimoriExportButton } from '../widgets/result/result-view';
@@ -23,28 +23,36 @@ interface ResultPageOptions {
 
 /** Раскладывает результат, таблицу и секции боковой панели по независимым участкам. */
 export function resultPage(collection: Collection, { data, displayFields, feedback, editor, distributionCollapsed, statisticsCollapsed, panel }: ResultPageOptions): PageView {
-  const conflict = data.transition?.conflict;
+  const transition = data.transition;
+  const conflict = transition?.conflict;
+  const distribution = data.complete && !conflict ? ratingEditorContent(data.grades, editor) : undefined;
   const statistics = data.complete ? ratingChangeChart(data.changes) : undefined;
   const table = data.groups.length > 0 ? resultTables(collection, displayFields, data) : '<p class="empty-state">Размещённых произведений пока нет.</p>';
+  const exportControl = collection.profile.source === 'demo'
+    ? null : shikimoriExportButton(!feedback.comparisonConflict && canExportShikimori(collection, data));
   return {
     content: resultView(collection, feedback, data.complete),
+    ...(distribution ? { mobileDistribution: distribution } : {}),
     ...(statistics ? { mobileStatistics: statistics } : {}),
     details: [
       {
         id: 'result-table-section',
-        markup: conflict ? ratingConflict(conflict, Boolean(Object.keys(collection.ratingTransition?.choices ?? {}).length)) + table : table,
+        markup: table,
         replace: replaceResultTables,
       },
-      ...(collection.profile.source !== 'demo' ? [{
-        id: 'result-shikimori-export',
-        markup: shikimoriExportButton(!feedback.comparisonConflict && canExportShikimori(collection, data)),
-      }] : []),
+      {
+        id: 'result-rating-conflict',
+        markup: conflict ? ratingReevaluationDialog(collection, conflict, transition.affectedIds) : '',
+        replace: replaceRatingReevaluationDialog,
+      },
+      ...(exportControl === null ? [] : ['result-shikimori-export', 'result-shikimori-export-bottom']
+        .map(id => ({ id, markup: exportControl }))),
     ],
     panel: {
       className: 'filter-panel result-panel',
       label: 'Настройки результата',
       sections: {
-        ...(data.complete && !conflict ? { distribution: ratingEditor(data.grades, editor, distributionCollapsed) } : {}),
+        ...(distribution ? { distribution: ratingEditor(distribution, distributionCollapsed) } : {}),
         ...(statistics ? { statistics: ratingStatistics(statistics, statisticsCollapsed) } : {}),
         ...comparisonSections(collection, panel),
       },

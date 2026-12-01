@@ -6,9 +6,12 @@ export function normalizeSessionInput(input: EngineInput | SessionInput, random?
   version: SortingAlgorithmVersion = SORTING_SETTINGS.algorithmVersion): SessionInput {
   if (!input || typeof input !== 'object' || !('queue' in input)) {
     validateInput(input);
+    const known = input.known.map(group => group.map(item => item.id));
+    const pending = input.pending.map(item => item.id);
+    validateInitialOpponents(input.initialOpponents, new Set(known.flat()), new Set(pending));
     return {
-      known: input.known.map(group => group.map(item => item.id)),
-      pending: input.pending.map(item => item.id),
+      known, pending,
+      ...(input.initialOpponents ? { initialOpponents: { ...input.initialOpponents } } : {}),
       queue: insertionQueue(input.pending, random, version),
       hints: comparisonHints([...input.known.flat(), ...input.pending], version),
     };
@@ -24,10 +27,12 @@ export function normalizeSessionInput(input: EngineInput | SessionInput, random?
     throw new Error('Повторный ID или несогласованная очередь сравнения.');
   }
   validatePendingGroups(input.pendingGroups, pending);
+  validateInitialOpponents(input.initialOpponents, new Set(input.known.flat()), pending);
   validateHints(input.hints, new Set(ids));
   return structuredClone({
     known: input.known, pending: input.pending, queue: input.queue,
     hints: input.hints ?? {},
+    ...(input.initialOpponents ? { initialOpponents: input.initialOpponents } : {}),
     ...(input.pendingGroups?.length ? { pendingGroups: input.pendingGroups } : {}),
   });
 }
@@ -52,6 +57,15 @@ export function validateInput(value: unknown): asserts value is EngineInput {
     group.forEach(check);
   }
   input.pending.forEach(check);
+}
+
+/** Проверяет, что стартовая пара связывает кандидата из очереди с тайтлом из готовой базы. */
+function validateInitialOpponents(value: unknown, known: ReadonlySet<string>, pending: ReadonlySet<string>): void {
+  if (value === undefined) return;
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || Object.entries(value).some(([candidate, opponent]) => !pending.has(candidate) || !known.has(opponent))) {
+    throw new Error('Неверные стартовые пары сравнения.');
+  }
 }
 
 /** Проверяет подсказки из сохранения до воспроизведения ответов. */

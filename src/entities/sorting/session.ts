@@ -10,7 +10,11 @@ export interface Item {
 export type Answer = 'left' | 'right' | 'tie' | 'skip';
 
 /** Готовые классы равных K и независимая неупорядоченная очередь N. */
-export interface EngineInput { known: Item[][]; pending: Item[] }
+export interface EngineInput {
+  known: Item[][];
+  pending: Item[];
+  initialOpponents?: Record<string, string>;
+}
 
 /** Подсказка, замороженная на начало сессии: оценка для поиска и ключ франшизы. */
 export type ItemHint = [score: number | null, franchise: string | null];
@@ -24,6 +28,7 @@ export interface SessionInput {
   pending: string[];
   queue: string[];
   hints?: Record<string, ItemHint>;
+  initialOpponents?: Record<string, string>;
   pendingGroups?: string[][];
 }
 

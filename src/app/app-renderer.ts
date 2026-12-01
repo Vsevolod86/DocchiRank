@@ -18,6 +18,9 @@ export class AppRenderer {
     private readonly settingsDialog: SettingsDialog;
     private readonly statisticsDialog: SettingsDialog;
     private readonly statisticsContent: HTMLElement;
+    private readonly distributionDialog: SettingsDialog;
+    private readonly distributionElement: HTMLDialogElement;
+    private readonly distributionContent: HTMLElement;
     private readonly footer: HTMLElement;
     private readonly saveError: HTMLElement;
     private readonly exportButton: HTMLButtonElement;
@@ -28,6 +31,9 @@ export class AppRenderer {
     private animeCardTitles: ResizeObserver | null = null;
     private stopComparisonCarousels: (() => void) | null = null;
     private readonly resultWidgets = new ResultWidgets();
+
+    /** Снимает подсветку распределения после первого нажатия. */
+    readonly markDistributionOpened: () => void;
 
     /** Создаёт оболочку один раз, оставляя навигацию и рабочую область на прежних местах. */
     constructor(private readonly root: HTMLElement) {
@@ -44,16 +50,22 @@ export class AppRenderer {
             iconPaths: '<path class="theme-moon" d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>',
         })}
           ${renderButton({
-            label: 'Настройки', variant: 'icon', className: 'mobile-settings-toggle', hidden: true,
-            attributes: { title: 'Настройки', 'data-action': 'open-settings',
-                'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'mobile-settings-dialog' },
-            iconPaths: '<path d="M10 3h4l.6 2.5 1 .6 2.5-.7 2 3.5-1.8 1.8v1.2l1.8 1.8-2 3.5-2.5-.7-1 .6L14 20h-4l-.6-2.9-1-.6-2.5.7-2-3.5 1.8-1.8v-1.2L3.9 8.9l2-3.5 2.5.7 1-.6z"/><circle cx="12" cy="11.3" r="2.8"/>',
-          })}
-          ${renderButton({
             label: 'Статистика', variant: 'icon', className: 'mobile-statistics-toggle', hidden: true,
             attributes: { title: 'Статистика', 'data-action': 'open-statistics',
                 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'mobile-statistics-dialog' },
             iconPaths: '<path d="M4 4v16h16M8 16v-4m5 4V8m5 8V5"/>',
+          })}
+          ${renderButton({
+            label: 'Распределение оценок', variant: 'icon', className: 'mobile-distribution-toggle primary', hidden: true,
+            attributes: { id: 'mobile-distribution-toggle', title: 'Распределение оценок', 'data-action': 'open-rating-distribution',
+                'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'mobile-distribution-dialog' },
+            iconPaths: '<path d="M3 19h18M4 16c3 0 4-9 8-9s5 9 8 9"/>',
+          })}
+          ${renderButton({
+            label: 'Настройки', variant: 'icon', className: 'mobile-settings-toggle', hidden: true,
+            attributes: { title: 'Настройки', 'data-action': 'open-settings',
+                'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'mobile-settings-dialog' },
+            iconPaths: '<path d="M10 3h4l.6 2.5 1 .6 2.5-.7 2 3.5-1.8 1.8v1.2l1.8 1.8-2 3.5-2.5-.7-1 .6L14 20h-4l-.6-2.9-1-.6-2.5.7-2-3.5 1.8-1.8v-1.2L3.9 8.9l2-3.5 2.5.7 1-.6z"/><circle cx="12" cy="11.3" r="2.8"/>',
           })}
           </div>
         </div>
@@ -89,8 +101,25 @@ export class AppRenderer {
         </header>
         <div class="statistics-dialog-body"></div>
       </dialog>
+      <dialog class="settings-dialog" id="mobile-distribution-dialog" aria-labelledby="mobile-distribution-heading">
+        <header class="settings-dialog-heading">
+          <h2 id="mobile-distribution-heading">Распределение оценок</h2>
+          ${renderButton({
+            label: 'Закрыть распределение оценок', variant: 'icon', attributes: { 'data-close-settings': 'true' },
+            iconPaths: '<path d="m6 6 12 12M18 6 6 18"/>',
+          })}
+        </header>
+        <div class="rating-editor distribution-dialog-body"></div>
+      </dialog>
     </div>`;
         this.shell = root.querySelector('.app-shell')!;
+        this.markDistributionOpened = trackFirstInteraction(this.shell, 'distribution-unseen', 'docchirank.rating-distribution-opened');
+        const markCenterUsed = trackFirstInteraction(this.shell, 'rating-center-unseen', 'docchirank.rating-center-used');
+        const handleCenterInteraction = (event: Event): void => {
+            if (event.target instanceof Element && event.target.closest('.rating-center')) markCenterUsed();
+        };
+        this.shell.addEventListener('click', handleCenterInteraction);
+        this.shell.addEventListener('focusin', handleCenterInteraction);
         this.navigation = root.querySelector('nav')!;
         this.content = root.querySelector('.screen-content')!;
         bindAnimeCardCoverHover(this.content);
@@ -113,6 +142,14 @@ export class AppRenderer {
             root.querySelector('#mobile-statistics-dialog')!, root.querySelector('.mobile-statistics-toggle')!,
         );
         this.statisticsContent = root.querySelector('.statistics-dialog-body')!;
+        this.distributionElement = root.querySelector('#mobile-distribution-dialog')!;
+        this.distributionContent = this.distributionElement.querySelector('.distribution-dialog-body')!;
+        this.distributionDialog = new SettingsDialog(this.distributionElement, root.querySelector('#mobile-distribution-toggle')!);
+        this.distributionElement.addEventListener('close', () => {
+            if (this.distributionElement.open) return;
+            this.distributionContent.replaceChildren();
+            this.updateResultWidgets(this.previous);
+        });
         bindThemeToggle(root.querySelector('.theme-toggle')!);
         this.bindSidebarHandle(root.querySelector('.sidebar-handle--navigation')!, root.querySelector('.sidebar')!, 'navigation', 'меню');
         this.bindSidebarHandle(root.querySelector('.sidebar-handle--settings')!, this.panel, 'settings', 'боковую панель');
@@ -129,6 +166,16 @@ export class AppRenderer {
         this.statisticsDialog.show();
     }
 
+    /** Открывает мобильный редактор отдельно от общих настроек. */
+    showDistribution(): void {
+        const markup = this.previous?.mobileDistribution;
+        if (!markup || this.distributionElement.open) return;
+        this.markDistributionOpened();
+        this.distributionContent.innerHTML = markup;
+        this.distributionDialog.show();
+        this.updateResultWidgets(this.previous);
+    }
+
     /** Сверяет подготовленные участки, сохраняя фокус и положение прокрутки. */
     render(view: AppView, focusHeading: boolean): void {
         const previous = this.previous;
@@ -138,6 +185,8 @@ export class AppRenderer {
         if (this.statisticsContent.closest('dialog')?.open && view.mobileStatistics !== previous?.mobileStatistics) {
             this.statisticsContent.innerHTML = view.mobileStatistics ?? '';
         }
+        if (!view.mobileDistribution || previous?.screen !== view.screen || focusHeading) this.distributionDialog.close();
+        this.distributionDialog.setTitle(view.mobileDistribution ? 'Распределение оценок' : null);
         const active = this.root.ownerDocument.activeElement;
         const focused = active instanceof HTMLElement && this.root.contains(active) ? active : null;
         const panelScroll = this.panel.scrollTop;
@@ -165,7 +214,10 @@ export class AppRenderer {
         }
         if (previous?.footer !== view.footer) this.footer.innerHTML = view.footer ?? '';
         this.updatePanel(view.panel);
-        this.resultWidgets.update(this.content, this.panel, view.ratingEditor);
+        if (this.distributionElement.open && view.mobileDistribution !== previous?.mobileDistribution) {
+            this.distributionContent.innerHTML = view.mobileDistribution ?? '';
+        }
+        this.updateResultWidgets(view);
         this.panel.scrollTop = previous?.screen === view.screen ? panelScroll : 0;
         this.previous = view;
         this.contentChangedInPlace = false;
@@ -174,6 +226,12 @@ export class AppRenderer {
 
         if (focusHeading) this.content.querySelector<HTMLElement>('h1')?.focus();
         else if (focused && !this.root.contains(focused)) this.restoreFocus(focused);
+    }
+
+    /** Синхронизирует элементы управления в открытом окне или в боковой панели. */
+    private updateResultWidgets(view: AppView | null): void {
+        const editorContainer = this.distributionElement.open ? this.distributionElement : this.panel;
+        this.resultWidgets.update(this.content, editorContainer, view?.ratingEditor ?? null);
     }
 
     /** Отмечает прямое обновление статуса или выборки перед следующим рендером. */
@@ -275,6 +333,22 @@ export class AppRenderer {
             !element.matches(':disabled') && identity.every(({ name, value }) => element.getAttribute(name) === value));
         replacement?.focus({ preventScroll: true });
     }
+}
+
+/** Показывает подсветку до первого взаимодействия и запоминает его в браузере. */
+function trackFirstInteraction(shell: HTMLElement, unseenClass: string, storageKey: string): () => void {
+    let seen = false;
+    try { seen = shell.ownerDocument.defaultView?.localStorage.getItem(storageKey) === '1'; }
+    catch { /* Подсветка будет действовать до взаимодействия в текущей вкладке. */ }
+    shell.classList.toggle(unseenClass, !seen);
+
+    return () => {
+        if (seen) return;
+        seen = true;
+        shell.classList.remove(unseenClass);
+        try { shell.ownerDocument.defaultView?.localStorage.setItem(storageKey, '1'); }
+        catch { /* В текущей вкладке подсветка уже снята. */ }
+    };
 }
 
 /** Создаёт ручку сворачивания с отдельным указанием управляемой панели. */

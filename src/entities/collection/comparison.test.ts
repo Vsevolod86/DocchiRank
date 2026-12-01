@@ -33,6 +33,7 @@ describe('сценарии коллекции', () => {
     const next = beginComparison(original, 'review', ['2']);
     expect(next.session!.input.known).toEqual([['1'], ['3'], ['4']]);
     expect(next.session!.input.pending).toEqual(['2']);
+    expect(next.session!.progress.current).toEqual({ leftId: '2', rightId: '3' });
     expect(next.ratings).toEqual(original.ratings);
     expect(original.orderedIds).toEqual(['1', '2', '3', '4']);
   });

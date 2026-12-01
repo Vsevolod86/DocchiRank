@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
+import { RATING_DEFAULTS } from '../config/ratings';
+import { RESULT_RATING_DRAG } from '../config/interface';
 import { LIST_FIXTURE } from './list-fixture';
 import { createCollection } from '../entities/collection/collection';
 import type { Collection } from '../entities/collection/model';
-import { ratingAssignments } from '../entities/collection/ratings';
+import { presetRatingCutoffs, ratingAssignments, scaleFromCutoffs } from '../entities/collection/ratings';
 import type { ListMetadataSource } from '../integrations/list-source';
 import { demoSource } from '../integrations/demo';
 import { ImportError } from '../integrations/shikimori-data';
@@ -44,6 +46,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.useRealTimers();
+  localStorage.removeItem('docchirank.rating-distribution-opened');
+  localStorage.removeItem('docchirank.rating-center-used');
   document.body.innerHTML = '';
   vi.restoreAllMocks();
 });
@@ -55,7 +59,11 @@ describe('границы оценок результата', () => {
     const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:shikimori-export');
     const row = { target_id: Number(ids[0]), target_type: 'Anime', target_title: 'Аниме', score: 0,
       status: 'completed', rewatches: 2, episodes: 12, text: 'Заметка' };
-    button('[data-action="export-shikimori-json"]').click();
+    const buttons = root.querySelectorAll<HTMLButtonElement>('[data-action="export-shikimori-json"]');
+    expect([...buttons].map(button => [button.classList.contains('primary'), button.disabled])).toEqual([[true, false], [true, false]]);
+    expect(root.querySelector('.result-actions [data-action="undo-comparison"]')).toBeNull();
+    expect(root.querySelector('.result-actions [data-action="export-shikimori-json"]')).toBe(buttons[1]);
+    buttons[1]!.click();
     const dialog = document.querySelector<HTMLDialogElement>('.shikimori-export-dialog')!;
     const form = dialog.querySelector<HTMLFormElement>('#shikimori-export-file-form')!;
     const downloadButton = dialog.querySelector<HTMLButtonElement>('button[form="shikimori-export-file-form"]')!;
@@ -176,7 +184,7 @@ describe('границы оценок результата', () => {
   it('начинает с колокола вокруг 6 и сохраняет ручные оценки при повторном открытии', async () => {
     const original = store.get('ratings')!;
     expect(Object.keys(grades())).toHaveLength(4);
-    expect(root.querySelector('main .rating-editor')).toBeNull();
+    expect(root.querySelector('#mobile-distribution-dialog [name="rating-method"]')).toBeNull();
     expect(root.querySelector('.filter-panel .rating-editor')).not.toBeNull();
     expect(root.querySelector('[name="rating-position-range"], .rating-gap')).toBeNull();
     const method = root.querySelector<HTMLSelectElement>('[name="rating-method"]')!;
@@ -193,23 +201,25 @@ describe('границы оценок результата', () => {
     expect(root.querySelector<HTMLElement>('#panel-display-options')!.hidden).toBe(true);
     expect(root.querySelector<HTMLElement>('#panel-history-options')!.hidden).toBe(true);
     expect(root.querySelector('.result-table thead')!.querySelectorAll('th')).toHaveLength(7);
-    expect(root.querySelectorAll('[name="rating-score"]:disabled')).toHaveLength(0);
+    expect(root.querySelector('.result-table select')).toBeNull();
+    expect(root.querySelectorAll('.result-score-badge')).toHaveLength(4);
+    expect(root.querySelectorAll('.result-review-button.primary')).toHaveLength(4);
 
     change('rating-method', 'bell');
     change('rating-center', '10');
-    changeScore(ids[1]!, 8);
+    moveBoundary(8, 1);
     expect(root.querySelector<HTMLSelectElement>('[name="rating-method"]')!.value).toBe('manual');
-    changeScore(ids[3]!, 7);
-    changeScore(ids[0]!, 9);
+    moveBoundary(7, 3);
+    moveBoundary(9, 0);
     expect(grades()).toEqual({ [ids[0]!]: 9, [ids[1]!]: 8, [ids[2]!]: 8, [ids[3]!]: 7 });
-    expect(Array.from(root.querySelectorAll('[data-result-score]'), item => item.getAttribute('data-result-score'))).toEqual(['9', '8', '7']);
-    expect(root.querySelectorAll('[data-result-score="8"] tbody tr')).toHaveLength(2);
-    const scoreGroup = (score: number) => root.querySelector<HTMLDetailsElement>(`details[data-result-score="${score}"]`)!;
-    expect(scoreGroup(8).querySelector('summary')?.textContent).toContain('Отлично');
-    scoreGroup(8).open = false;
-    changeScore(ids[3]!, 6);
-    expect(scoreGroup(8).open).toBe(false);
-    changeScore(ids[3]!, 7);
+    expect(Array.from(root.querySelectorAll('[data-result-score]'), item => item.getAttribute('data-result-score'))).toEqual(['10', '9', '8', '7', '6', '5', '4', '3', '2', '1']);
+    expect(root.querySelectorAll('[data-result-body="8"] tr')).toHaveLength(2);
+    expect(button('[data-result-fold="8"]').textContent).toContain('Отлично');
+    button('[data-result-fold="8"]').click();
+    moveBoundary(6, 3);
+    expect(button('[data-result-fold="8"]').getAttribute('aria-expanded')).toBe('false');
+    expect(root.querySelectorAll('[data-result-body="8"][hidden]')).toHaveLength(2);
+    moveBoundary(6, 4);
     expect(Array.from(root.querySelectorAll('[data-ordered-id]'), row => row.getAttribute('data-ordered-id'))).toEqual(ids);
     expect(store.get('ratings')!.session).toEqual(original.session);
     expect(store.get('ratings')!.entries).toEqual(original.entries);
@@ -217,7 +227,7 @@ describe('границы оценок результата', () => {
     expect(backup.ratings).toEqual(store.get('ratings')!.ratings);
     await startApp();
     expect(vi.mocked(store.set)).not.toHaveBeenCalled();
-    expect(root.querySelectorAll('.result-table tbody tr')).toHaveLength(4);
+    expect(root.querySelectorAll('.result-rank-group tr')).toHaveLength(4);
     expect(grades()[ids[3]!]).toBe(7);
   });
 
@@ -230,15 +240,15 @@ describe('границы оценок результата', () => {
 
     change('rating-method', 'bell');
     change('rating-center', '10');
-    changeScore(ids[1]!, 8);
-    changeScore(ids[3]!, 7);
-    changeScore(ids[0]!, 9);
-    const color = (id: string) => root.querySelector<HTMLElement>(`[data-rating-id="${id}"]`)?.dataset.ratingChange;
+    moveBoundary(8, 1);
+    moveBoundary(7, 3);
+    moveBoundary(9, 0);
+    const color = (id: string) => root.querySelector<HTMLElement>(`[data-ordered-id="${id}"] .result-score-badge`)?.dataset.ratingChange;
     const count = (change: string) => Number(root.querySelector(`.rating-change-column[data-rating-change="${change}"] .rating-change-count`)?.textContent ?? 0);
     expect(ids.map(color)).toEqual(['new', '2', '0', '-2']);
     expect(['new', '2', '0', '-2'].map(count)).toEqual([1, 1, 1, 1]);
 
-    changeScore(ids[3]!, 8);
+    moveBoundary(7, 4);
     expect(color(ids[3]!)).toBe('-1');
     expect([count('-2'), count('-1'), count('new')]).toEqual([0, 1, 1]);
     button('[data-action="open-statistics"]').click();
@@ -266,51 +276,144 @@ describe('границы оценок результата', () => {
     expect(root.querySelector<HTMLSelectElement>('[name="rating-method"]')!.value).toBe('uniform');
   });
 
-  it('показывает отсутствие опор над таблицей и после сброса принимает оценку из строки', async () => {
+  it('без прежних опор назначает колокол с центром 6 без предупреждения', async () => {
+    rateAll(3);
     await persisted;
     const collection = store.get('ratings')!;
     collection.ratingTransition = { scores: grades(), changedIds: [...ids] };
     expect(await store.set(collection)).toBe('saved');
     await startApp();
+    await persisted;
 
-    const reset = button('#result-table-section [data-action="reset-ratings"]');
-    const warning = reset.closest('.rating-conflict');
-    expect(warning?.querySelector('[role="alert"]')?.textContent).toBe('Список изменился, и оценки нужно выставить заново.');
-    expect(warning?.nextElementSibling?.classList.contains('ordered-result')).toBe(true);
-    expect(reset.disabled).toBe(false);
-    expect(root.querySelector('.filter-panel [data-action="reset-ratings"]')).toBeNull();
-    reset.click();
-    expect(Array.from(root.querySelectorAll<HTMLSelectElement>('[name="rating-score"]'), field => field.disabled)).toEqual([false, false, false, false]);
-    expect(document.activeElement?.getAttribute('name')).toBe('rating-score');
-    expect(root.querySelector('[name="rating-single"]')).toBeNull();
-
-    await startApp();
-    expect(root.querySelector<HTMLSelectElement>('[name="rating-method"]')!.value).toBe('manual');
-    expect(grades()).toEqual({});
-    changeScore(ids[1]!, 8);
-    changeScore(ids[3]!, 6);
-    expect(grades()).toEqual({ [ids[0]!]: 8, [ids[1]!]: 8, [ids[2]!]: 8, [ids[3]!]: 6 });
+    const singletonGroups = ids.map(id => [id]);
+    const expected = scaleFromCutoffs(singletonGroups, presetRatingCutoffs(singletonGroups, 'bell', 6));
+    expect(store.get('ratings')!.ratings).toEqual(expected);
     expect(store.get('ratings')!.orderedIds).toEqual(ids);
     expect(store.get('ratings')!.ratingTransition).toBeUndefined();
+    expect(root.querySelector('.rating-reevaluation-dialog')).toBeNull();
+    expect(root.querySelector<HTMLSelectElement>('[name="rating-method"]')!.value).toBe('bell');
+    expect(root.querySelector<HTMLSelectElement>('[name="rating-center"]')!.value).toBe('6');
+    expect(button('[data-action="export-shikimori-json"]').disabled).toBe(false);
   });
 
-  it('меняет оценки бывших членов группы по отдельности и объединяет одинаковые баллы в таблицу', () => {
+  it('открывает одно действие для пересчёта только конфликтующих оценок', async () => {
+    prepareRatingDrag();
+    await persisted;
+    const collection = store.get('ratings')!;
+    const originalGrades = grades();
+    const [first, second, third, last] = ids as [string, string, string, string];
+    const newOrder = [first, third, second, last];
+    setOrder(collection, newOrder.map(id => [id]));
+    collection.ratingTransition = { scores: originalGrades, changedIds: [] };
+    expect(await store.set(collection)).toBe('saved');
+    await startApp();
+
+    const dialog = root.querySelector<HTMLDialogElement>('.rating-reevaluation-dialog')!;
+    expect(dialog.open).toBe(true);
+    const titles = [third, second].map(id => collection.animes.find(work => work.id === id)!.russian);
+    expect([...dialog.querySelectorAll('li')].map(item => item.textContent)).toEqual(titles);
+    expect(dialog.querySelectorAll('button')).toHaveLength(1);
+    expect(button('[data-action="export-shikimori-json"]').disabled).toBe(true);
+    button('[data-action="reevaluate-ratings"]').click();
+    await persisted;
+
+    expect(root.querySelector('.rating-reevaluation-dialog')).toBeNull();
+    expect(store.get('ratings')!.orderedIds).toEqual(newOrder);
+    expect(store.get('ratings')!.ratingTransition).toBeUndefined();
+    expect(grades()).toEqual({ [first]: originalGrades[first], [third]: 10, [second]: 10, [last]: originalGrades[last] });
+    expect(button('[data-action="export-shikimori-json"]').disabled).toBe(false);
+  });
+
+  it('отдельно открывает мобильное распределение, применяет центр и запоминает открытие', async () => {
+    const shell = root.querySelector('.app-shell')!;
+    const toggle = button('#mobile-distribution-toggle');
+    const dialog = root.querySelector<HTMLDialogElement>('#mobile-distribution-dialog')!;
+    expect(shell.classList.contains('distribution-unseen')).toBe(true);
+    expect(toggle.matches('.sidebar-actions > .icon-button.primary:not([hidden])')).toBe(true);
+    expect(toggle.getAttribute('aria-label')).toBe('Распределение оценок');
+    toggle.click();
+
+    expect(dialog.open).toBe(true);
+    expect(shell.classList.contains('distribution-unseen')).toBe(false);
+    const method = dialog.querySelector<HTMLSelectElement>('[name="rating-method"]')!;
+    expect(method.value).toBe('bell');
+    const center = dialog.querySelector<HTMLSelectElement>('[name="rating-center"]')!;
+    expect(center.value).toBe(String(RATING_DEFAULTS.center));
+    expect(shell.classList.contains('rating-center-unseen')).toBe(true);
+    center.focus();
+    expect(shell.classList.contains('rating-center-unseen')).toBe(false);
+    center.value = '10';
+    center.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector<HTMLSelectElement>('[name="rating-center"]')!.value).toBe('10');
+    expect(Object.values(grades())).toEqual([10, 10, 10, 10]);
+    dialog.querySelector('button')!.click();
+    expect(dialog.open).toBe(false);
+
+    await startApp();
+    expect(root.querySelector('.app-shell')!.classList.contains('distribution-unseen')).toBe(false);
+    expect(root.querySelector('.app-shell')!.classList.contains('rating-center-unseen')).toBe(false);
+  });
+
+  it('перемещает границы между бывшими членами группы и объединяет одинаковые баллы в таблицу', () => {
     rateAll(7);
-    changeScore(ids[1]!, 9);
+    moveBoundary(8, 2);
     expect(grades()).toEqual({ [ids[0]!]: 9, [ids[1]!]: 9, [ids[2]!]: 7, [ids[3]!]: 7 });
-    expect(root.querySelectorAll('[data-result-score="9"] tbody tr')).toHaveLength(2);
-    changeScore(ids[2]!, 2);
+    expect(root.querySelectorAll('[data-result-body="9"] tr')).toHaveLength(2);
+    moveBoundary(2, 2);
     expect(grades()).toEqual({ [ids[0]!]: 9, [ids[1]!]: 9, [ids[2]!]: 2, [ids[3]!]: 2 });
-    changeScore(ids[0]!, 1);
+    moveBoundary(1, 0);
     expect(Object.values(grades())).toEqual([1, 1, 1, 1]);
     expect(root.querySelectorAll('.result-table')).toHaveLength(1);
-    expect(root.querySelectorAll('.result-table tbody tr')).toHaveLength(4);
+    expect(root.querySelectorAll('.result-rank-group tr')).toHaveLength(4);
     expect(Array.from(root.querySelectorAll<HTMLTableCellElement>('.result-rank'), cell => [cell.textContent, cell.rowSpan]))
       .toEqual([['1', 1], ['2', 1], ['3', 1], ['4', 1]]);
-    expect(Array.from(root.querySelectorAll<HTMLSelectElement>('[name="rating-score"]')[0]!.options, option => option.value))
-      .toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+    expect([...root.querySelectorAll('.result-score-badge')].map(badge => badge.textContent)).toEqual(['1', '1', '1', '1']);
     expect(root.querySelector('[data-distribution-score="1"]')!.getAttribute('title')).toBe('1 / 10: 4 тайтлов');
     expect(root.querySelector('[data-distribution-score="1"] .rating-bar')!.getAttribute('style')).toBe('height:100%');
+  });
+
+  it('переносит границу через несколько оценок и сохраняет места тайтлов', async () => {
+    prepareRatingDrag();
+    button('[data-result-fold="9"]').click();
+    const before = store.get('ratings')!;
+    const grip = button('[data-rating-divider="7"]');
+
+    ratingPointer(grip, 'pointerdown', 320);
+    ratingPointer(grip, 'pointermove', 170);
+    expect(root.querySelector('.result-rating-drop-line')).not.toBeNull();
+    expect(grades()).toEqual({ [ids[0]!]: 10, [ids[1]!]: 9, [ids[2]!]: 8, [ids[3]!]: 7 });
+    ratingPointer(grip, 'pointerup', 170);
+    await persisted;
+
+    expect(grades()).toEqual({ [ids[0]!]: 10, [ids[1]!]: 7, [ids[2]!]: 7, [ids[3]!]: 7 });
+    expect(store.get('ratings')!.orderedIds).toEqual(ids);
+    expect(store.get('ratings')!.session).toEqual(before.session);
+    expect(root.querySelectorAll('.result-table')).toHaveLength(1);
+    expect(root.querySelectorAll('[data-result-score]')).toHaveLength(10);
+    expect(root.querySelector('.result-rating-drop-line')).toBeNull();
+  });
+
+  it('на сенсорном экране начинает перенос только после удержания ручки', async () => {
+    prepareRatingDrag();
+    const grip = button('[data-rating-divider="7"]');
+    vi.useFakeTimers();
+
+    ratingPointer(grip, 'pointerdown', 320, 'touch');
+    ratingPointer(grip, 'pointermove', 170, 'touch');
+    ratingPointer(grip, 'pointerup', 170, 'touch');
+    expect(root.querySelector('.result-rating-drop-line')).toBeNull();
+    expect(grades()[ids[1]!]).toBe(9);
+
+    ratingPointer(grip, 'pointerdown', 320, 'touch');
+    vi.advanceTimersByTime(RESULT_RATING_DRAG.holdMs);
+    ratingPointer(grip, 'pointermove', 170, 'touch');
+    expect(root.querySelector('.result-rating-drop-line')).not.toBeNull();
+    ratingPointer(grip, 'pointerup', 170, 'touch');
+
+    vi.useRealTimers();
+    await persisted;
+    expect(grades()[ids[1]!]).toBe(7);
   });
 
   it('применяет настройки колонок, сохраняя прокрутку таблицы и диаграмму', () => {
@@ -389,7 +492,10 @@ describe('границы оценок результата', () => {
     button('[data-action="resume-selection"]').click();
     button('[data-screen="result"]').click();
     expect(root.querySelector('h1')!.textContent).toBe('Промежуточный рейтинг');
-    expect(root.querySelector('.rating-editor')).toBeNull();
+    const exports = root.querySelectorAll<HTMLButtonElement>('[data-action="export-shikimori-json"]');
+    expect([...exports].map(button => button.disabled)).toEqual([true, true]);
+    expect(root.querySelector('[name="rating-method"], [data-rating-divider]')).toBeNull();
+    expect(button('#mobile-distribution-toggle').hidden).toBe(true);
     expect(root.querySelector('.rating-gap')).toBeNull();
     expect(store.get('ratings')!.ratings.topScore).toBeNull();
   });
@@ -410,7 +516,7 @@ describe('границы оценок результата', () => {
 
   it('пересматривает место двоичным поиском и сохраняет оценки остальных', async () => {
     rateAll(7);
-    changeScore(ids[0]!, 9);
+    moveBoundary(8, 1);
     const original = store.get('ratings')!;
     const moved = ids[3]!;
     const expectedOrder = [ids[0]!, moved, ids[1]!, ids[2]!];
@@ -422,10 +528,12 @@ describe('границы оценок результата', () => {
     button(`[data-action="reposition"][data-review-id="${moved}"]`).click();
     const session = () => store.get('ratings')!.session!;
     expect(store.get('ratings')!.ratingTransition!.scores[moved]).toBe(7);
-    expect(session().progress.current).toEqual({ leftId: moved, rightId: ids[0] });
-    button('[data-action="answer"][data-answer="right"]').click();
+    expect(session().input.initialOpponents).toEqual({ [moved]: ids[2] });
+    const backup = parseCollectionBackup(serializeCollectionBackup(store.get('ratings')!));
+    expect(backup.session!.progress.current).toEqual({ leftId: moved, rightId: ids[2] });
+    button('[data-action="answer"][data-answer="left"]').click();
     expect(session().progress.position.phase).toBe('binary');
-    expect(session().progress.current).toEqual({ leftId: moved, rightId: ids[2] });
+    expect(session().progress.current).toEqual({ leftId: moved, rightId: ids[0] });
     for (let index = 0; index < 30; index++) {
       const current = PairwiseSorterEngine.restore(store.get('ratings')!.session).getView().current;
       if (!current) break;
@@ -437,7 +545,7 @@ describe('границы оценок результата', () => {
     expect(store.get('ratings')!.orderedIds).toEqual(expectedOrder);
     expect(grades()).toEqual({ [ids[0]!]: 9, [moved]: 9, [ids[1]!]: 7, [ids[2]!]: 7 });
     expect(store.get('ratings')!.entries).toEqual(original.entries);
-    changeScore(moved, 7);
+    moveBoundary(7, 1);
     expect(grades()[moved]).toBe(7);
   });
 
@@ -490,18 +598,50 @@ function change(name: string, value: string): void {
   control.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-/** Меняет новый балл в строке конкретного тайтла. */
-function changeScore(id: string, value: number): void {
-  const control = root.querySelector<HTMLSelectElement>('[name="rating-score"][data-rating-id="' + id + '"]')!;
-  control.value = String(value);
-  control.dispatchEvent(new Event('change', { bubbles: true }));
+/** Перемещает границу через клавиатуру с проверкой допустимой позиции. */
+function moveBoundary(score: number, position: number): void {
+  for (let step = 0; step <= ids.length; step++) {
+    const grip = button(`[data-rating-divider="${score}"]`);
+    const current = Number(grip.dataset.ratingPosition);
+    if (current === position) return;
+    grip.dispatchEvent(new KeyboardEvent('keydown', {
+      key: current > position ? 'ArrowUp' : 'ArrowDown', bubbles: true, cancelable: true,
+    }));
+  }
+  throw new Error(`Не удалось переместить границу ${score} к позиции ${position}.`);
 }
 
-/** Готовит одну общую оценку через колокол у края и ручную правку первой строки. */
+/** Выставляет одну оценку с помощью пресета и перемещения границы. */
 function rateAll(score: number): void {
   change('rating-method', 'bell');
   change('rating-center', '10');
-  changeScore(ids[0]!, score);
+  if (score !== 10) moveBoundary(score, 0);
+}
+
+/** Выставляет четыре разных балла и фиксирует геометрию строк для проверки жеста. */
+function prepareRatingDrag(): void {
+  rateAll(10);
+  moveBoundary(9, 1);
+  moveBoundary(8, 2);
+  moveBoundary(7, 3);
+  mockRatingDragGeometry();
+}
+
+/** Фиксирует координаты допустимых промежутков для синтетического перемещения. */
+function mockRatingDragGeometry(): void {
+  for (const selector of ['.result-table', '.result-table-wrap']) {
+    vi.spyOn(root.querySelector(selector)!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 600, 500));
+  }
+  root.querySelectorAll('[data-ordered-id]').forEach((row, index) => {
+    vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100 + index * 70, 600, 70));
+  });
+}
+
+/** Имитирует основной указатель мыши или касания на ручке оценки. */
+function ratingPointer(grip: HTMLElement, type: string, y: number, pointerType = 'mouse'): void {
+  grip.dispatchEvent(new PointerEvent(type, {
+    bubbles: true, isPrimary: true, pointerId: 1, pointerType, button: 0, clientX: 24, clientY: y,
+  }));
 }
 
 /** Находит кнопку после обновления интерфейса. */

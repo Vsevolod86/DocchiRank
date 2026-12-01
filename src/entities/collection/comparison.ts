@@ -47,6 +47,8 @@ export function beginComparison(collection: Collection, scenario: ComparisonMode
   const engine = new PairwiseSorterEngine({
     known: knownIds.map(group => group.map(item)),
     pending: pendingIds.map(item),
+    ...(scenario === 'review' && knownIds.length > 0
+      ? { initialOpponents: reviewOpponents(previousGroups.flat(), pendingSet) } : {}),
   });
   const ratingTransition = collection.ratingTransition
     ? { ...structuredClone(collection.ratingTransition), changedIds: [...new Set([...collection.ratingTransition.changedIds, ...pendingIds])] }
@@ -122,6 +124,23 @@ export function trimComparisonArchive(archive: readonly SortingSession[], curren
     budget -= Math.max(1, session.history.length);
   }
   return recent.reverse();
+}
+
+/** Выбирает ближайшего оставшегося соседа ниже старого места или выше у конца рейтинга. */
+function reviewOpponents(previousOrder: readonly string[], pending: ReadonlySet<string>): Record<string, string> {
+  const opponents = new Map<string, string>();
+  let neighbor: string | undefined;
+  for (const id of previousOrder) {
+    if (!pending.has(id)) neighbor = id;
+    else if (neighbor !== undefined) opponents.set(id, neighbor);
+  }
+  neighbor = undefined;
+  for (let index = previousOrder.length - 1; index >= 0; index--) {
+    const id = previousOrder[index]!;
+    if (!pending.has(id)) neighbor = id;
+    else if (neighbor !== undefined) opponents.set(id, neighbor);
+  }
+  return Object.fromEntries(opponents);
 }
 
 /** Определяет очередь текущей сессии с учётом ещё не применённых отметок. */

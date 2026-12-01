@@ -118,10 +118,12 @@ export class PairwiseSorterEngine {
     const knownHints = knownItems ? comparisonHints(knownItems, this.algorithmVersion)
       : Object.fromEntries([...this.hints].filter(([id]) => knownIds.has(id)));
     const pendingGroups = this.input.pendingGroups?.map(group => group.filter(id => selected.has(id))).filter(group => group.length > 1);
+    const initialOpponents = Object.entries(this.input.initialOpponents ?? {}).filter(([id]) => selected.has(id));
     const engine = new PairwiseSorterEngine({
       known: this.input.known,
       pending: pendingIds,
       ...(pendingGroups?.length ? { pendingGroups } : {}),
+      ...(initialOpponents.length ? { initialOpponents: Object.fromEntries(initialOpponents) } : {}),
       queue: insertionQueue(pending, this.random, this.algorithmVersion),
       hints: { ...knownHints, ...comparisonHints(pending, this.algorithmVersion) },
     }, { random: this.random, algorithmVersion: this.algorithmVersion });
@@ -310,7 +312,7 @@ export class PairwiseSorterEngine {
     const pending = this.input.queue.map(take).filter(group => group.length > 0);
     const stable = (ids: string[]): string[] => this.relations.stableGroup(ids);
     this.program = insertion(known, pending, stable, this.hints,
-      (left, right) => this.relations.compare(left, right) === null, this.algorithmVersion);
+      (left, right) => this.relations.compare(left, right) === null, this.algorithmVersion, this.input.initialOpponents);
     this.advance();
     this.refreshForecast();
   }

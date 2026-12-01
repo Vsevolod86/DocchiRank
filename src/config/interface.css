@@ -16,6 +16,7 @@
     --large-card-min-height: 22rem;
     --comparison-card-size-divisor: 1.5; /* Коэффициент уменьшения ширины карточек на ПК и их минимальной высоты при сравнении. */
     --comparison-controls-width: 5.5rem; /* Ширина столбца с кнопками между карточками на ПК. */
+    --rating-distribution-pulse-interval: 2s; /* Интервал подсветки кнопки распределения и поля центра до первого взаимодействия. */
     --comparison-max-width: 900px; /* Максимальная ширина секции сравнения. */
     --comparison-mobile-pair-max-width: 28rem; /* Максимальная ширина пары карточек и кнопок на телефоне. */
 }

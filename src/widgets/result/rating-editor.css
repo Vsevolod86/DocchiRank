@@ -36,10 +36,27 @@
     justify-content: space-between;
     align-items: center;
     gap: .5rem;
-    margin: .4rem .2rem .15rem;
+    margin: .4rem 0 .15rem;
+    padding: .2rem .25rem .2rem var(--space-sm);
+    border: 1px solid var(--accent-line);
+    border-radius: 8px;
+    background: var(--accent-surface);
+    color: var(--text);
+    font-weight: 600;
 }
 
-.rating-center select { width: 4.5rem; }
+.rating-editor .rating-center select {
+    width: 4.5rem;
+    border-color: var(--accent-fill);
+    background-color: var(--accent-fill);
+    color: var(--on-accent);
+    font-weight: 600;
+}
+
+.rating-center option {
+    background-color: var(--surface);
+    color: var(--text);
+}
 
 .rating-distribution {
     display: grid;
@@ -95,22 +112,45 @@
 .rating-distribution-item.is-empty .rating-bar { min-height: 0; }
 .rating-bar-label { font-weight: 600; color: var(--text-secondary); }
 
-.rating-conflict {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-md);
+.rating-reevaluation-dialog ul {
+    max-height: min(15rem, 42vh);
+    overflow: auto;
+    margin-block: var(--space-md);
+    padding-inline-start: 1.5rem;
+    overflow-wrap: anywhere;
 }
 
-.rating-conflict > p {
-    flex: 1 1 14rem;
-    margin: 0;
+.distribution-unseen [data-panel-group="distribution"] {
+    padding-inline: var(--space-sm);
+    border-radius: 6px;
+    background: var(--accent-surface);
 }
 
-.rating-placement-actions {
-    display: flex;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: var(--space-sm);
-    margin-inline-start: auto;
+.distribution-unseen :is(#mobile-distribution-toggle, [data-panel-group="distribution"]),
+.rating-center-unseen .rating-center {
+    box-shadow: 0 0 0 2px var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .distribution-unseen :is(#mobile-distribution-toggle, [data-panel-group="distribution"]),
+    .rating-center-unseen .rating-center {
+        animation: rating-distribution-pulse var(--rating-distribution-pulse-interval) ease-out infinite;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .distribution-unseen :is(#mobile-distribution-toggle, [data-panel-group="distribution"]),
+    .rating-center-unseen .rating-center {
+        animation: rating-distribution-color-pulse var(--rating-distribution-pulse-interval) ease-in-out infinite;
+    }
+}
+
+@keyframes rating-distribution-color-pulse {
+    0%, 32%, 100% { box-shadow: 0 0 0 2px var(--accent-line); }
+    16% { box-shadow: 0 0 0 2px var(--accent); }
+}
+
+@keyframes rating-distribution-pulse {
+    0% { box-shadow: 0 0 0 0 var(--accent); }
+    28%, 100% { box-shadow: 0 0 0 6px transparent; }
 }

@@ -1,8 +1,8 @@
 import { RATING_DEFAULTS } from '../../config/ratings';
 import { beginComparison, comparisonSelection, comparisonView, trimComparisonArchive, updateComparisonSelection } from '../../entities/collection/comparison';
 import type { Collection, ComparisonMode, Score } from '../../entities/collection/model';
-import { presetRatingCutoffs, ratingAssignments, reconcileRatings, scaleFromCutoffs, scaleToCutoffs, setGroupRating } from '../../entities/collection/ratings';
-import type { RatingCutoffs } from '../../entities/collection/ratings';
+import { moveRatingCutoff, presetRatingCutoffs, ratingAssignments, reconcileRatings, scaleFromCutoffs, scaleToCutoffs } from '../../entities/collection/ratings';
+import type { RatingCutoffs, RatingThreshold } from '../../entities/collection/ratings';
 import { PairwiseSorterEngine } from '../../entities/sorting/engine';
 import { isRelation } from '../../entities/sorting/journal';
 import type { Relation } from '../../entities/sorting/relations';
@@ -157,8 +157,8 @@ export class CollectionCommands {
   /** Отменяет последнее действие текущего цикла. */
   undo(): boolean { return this.changeComparison(engine => engine.undo()); }
 
-  /** Изменяет способ распределения, центр колокола или оценку целого класса. */
-  changeRating(field: string, input: string, id?: string): boolean {
+  /** Изменяет способ распределения оценок или центр колокола. */
+  changeRating(field: string, input: string): boolean {
     const collection = this.active;
     const view = this.state.sorting;
     if (!collection || view?.status !== 'complete') return false;
@@ -177,15 +177,6 @@ export class CollectionCommands {
         if (!Number.isFinite(center) || center < 1 || center > 10) throw new Error('Центр распределения должен быть от 1 до 10.');
         editor.center = center;
         if (editor.method === 'bell') return this.applyRatings(presetRatingCutoffs(groups, 'bell', center), 'bell');
-      } else {
-        const score = Number(input);
-        if (!validRating(score)) return false;
-        if (field === 'rating-score' && id && !collection.ratingTransition) {
-          // Первая оценка задаёт начальный интервал, пока пользователь не расставил границы.
-          const scale = collection.ratings.topScore === null ? { topScore: score, boundaries: [] } : collection.ratings;
-          const cutoffs = scaleToCutoffs(groups, scale)!;
-          return this.applyRatings(setGroupRating(groups, cutoffs, id, score), 'manual');
-        }
       }
     } catch (error) {
       editor.error = error instanceof Error ? error.message : 'Не удалось изменить оценку.';
@@ -193,26 +184,36 @@ export class CollectionCommands {
     return false;
   }
 
-  /** Сбрасывает выбор интервалов на стыках или шкалу оценок целиком. */
-  resetRatings(choicesOnly: boolean): boolean {
+  /** Переносит начало оценки к границе между группами, включая пустые диапазоны. */
+  moveRatingBoundary(score: number, position: number): boolean {
     const collection = this.active;
-    if (!collection || this.state.sorting?.status !== 'complete') return false;
+    const view = this.state.sorting;
+    if (!collection || view?.status !== 'complete' || collection.ratingTransition || !validRating(score) || score === 10) return false;
+
+    const groups = view.orderedGroups;
+    const threshold = (score + 1) as RatingThreshold;
     this.state.ratingEditor.error = null;
     try {
-      if (choicesOnly) {
-        if (!collection.ratingTransition) return false;
-        delete collection.ratingTransition.choices;
-        this.settleRatings();
-      } else {
-        collection.ratings = { topScore: null, boundaries: [], manualStart: true };
-        delete collection.ratingTransition;
-        this.state.ratingEditor.method = 'manual';
-      }
-      return true;
+      const existing = scaleToCutoffs(groups, collection.ratings);
+      if (existing?.[threshold] === position) return false;
+      const cutoffs = existing ?? scaleToCutoffs(groups, { topScore: score, boundaries: [] })!;
+      return this.applyRatings(moveRatingCutoff(groups, cutoffs, threshold, position), 'manual');
     } catch (error) {
-      this.state.ratingEditor.error = error instanceof Error ? error.message : 'Не удалось изменить распределение.';
+      this.state.ratingEditor.error = error instanceof Error ? error.message : 'Не удалось переместить границу оценки.';
       return false;
     }
+  }
+
+  /** Переназначает оценки тайтлов из предупреждения, сохраняя остальные баллы. */
+  reevaluateRatings(): boolean {
+    const collection = this.active;
+    const view = this.state.sorting;
+    const transition = collection?.ratingTransition;
+    if (!collection || !transition || view?.status !== 'complete') return false;
+
+    const { conflict, affectedIds } = reconcileRatings(view.orderedGroups, collection.ratings, transition);
+    if (!conflict) return false;
+    return this.settleRatings({ scores: transition.scores, changedIds: affectedIds });
   }
 
   /** Открывает изменённое сравнение и согласовывает оценки с новым порядком. */
@@ -266,14 +267,17 @@ export class CollectionCommands {
   }
 
   /** Завершает перенос оценок после сортировки, после назначения новых оценок. */
-  private settleRatings(): boolean {
-    const transition = this.active?.ratingTransition;
+  private settleRatings(transition = this.active?.ratingTransition): boolean {
     const view = this.state.sorting;
     if (!this.active || !transition || view?.status !== 'complete') return false;
-    const resolved = reconcileRatings(view.orderedGroups, this.active.ratings, transition, transition.choices);
+    const resolved = reconcileRatings(view.orderedGroups, this.active.ratings, transition);
     if (resolved.conflict) return false;
     this.active.ratings = resolved.scale;
     delete this.active.ratingTransition;
+    if (resolved.usedDefaultPreset) {
+      this.state.ratingEditor.method = RATING_DEFAULTS.preset;
+      this.state.ratingEditor.center = RATING_DEFAULTS.center;
+    }
     return true;
   }
 

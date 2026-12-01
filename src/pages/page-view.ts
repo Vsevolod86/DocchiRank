@@ -17,6 +17,7 @@ export interface PageView {
   content: string;
   footer?: string;
   mobileStatistics?: string;
+  mobileDistribution?: string;
   details: PageDetail[];
   panel: SidePanelView | null;
 }

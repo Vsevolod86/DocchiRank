@@ -15,6 +15,7 @@ import { downloadJson } from '../shared/lib/download-json';
 import { preventLabelActivationOnCardTitle } from '../shared/ui/card';
 import { showDeleteCollectionDialog } from '../widgets/import/delete-collection-dialog';
 import { showMissingProfileDialog } from '../widgets/import/import-view';
+import { bindResultRatingControls } from '../widgets/result/rating-divider-drag';
 import { highlightResultLinks } from '../widgets/result/result-table';
 import { openShikimoriExportDialog } from '../widgets/result/shikimori-export-dialog';
 import { showFirstSelectionNotice } from '../widgets/selection/first-selection-notice';
@@ -74,6 +75,10 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       renderer.showStatistics();
       return;
     }
+    if (target.dataset.action === 'open-rating-distribution') {
+      renderer.showDistribution();
+      return;
+    }
     if (target.dataset.action === 'open-settings') {
       const groups = state.collapsedGroups;
       if (navigation.screen === 'selection') {
@@ -97,6 +102,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       if (group === 'settings' && navigation.screen === 'selection') {
         state.selectionSettingsCollapsed = !state.selectionSettingsCollapsed;
       } else {
+        if (group === 'distribution') renderer.markDistributionOpened();
         groups[group] = !groups[group];
         const child = target.dataset.expandGroup as keyof typeof groups | undefined;
         if (!groups[group] && child && Object.hasOwn(groups, child)) groups[child] = false;
@@ -317,27 +323,24 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if (commands.view.comparisonConflict) root.querySelector<HTMLElement>('#conflict-heading')?.focus();
   }
 
-  /** После сброса переводит фокус к первому доступному полю оценки. */
+  /** Подтверждает пересчёт и возвращает фокус к заголовку результата. */
   function handleRatingAction(target: HTMLElement): boolean {
-    const action = target.dataset.action;
-    if (action !== 'rating-placement-clear' && action !== 'reset-ratings') return false;
-    const choicesOnly = action === 'rating-placement-clear';
-    if (commands.resetRatings(choicesOnly)) {
-      if (choicesOnly) state.collapsedGroups.distribution = false;
+    if (target.dataset.action !== 'reevaluate-ratings') return false;
+    if (commands.reevaluateRatings()) {
       void saveSelection();
+      render(true);
     }
-    render();
-    root.querySelector<HTMLElement>('[name="rating-score"]:not([disabled])')?.focus();
     return true;
   }
 
   /** Передаёт значение поля редактору оценок и восстанавливает фокус. */
   function handleRatingChange(input: HTMLInputElement | HTMLSelectElement): boolean {
     if (!input.name.startsWith('rating-')) return false;
-    if (commands.changeRating(input.name, input.value, input.dataset.ratingId)) void saveSelection();
-    const selector = '[name="' + input.name + '"]' + (input.dataset.ratingId ? '[data-rating-id="' + input.dataset.ratingId + '"]' : '');
+    if (commands.changeRating(input.name, input.value)) void saveSelection();
+    const selector = '[name="' + input.name + '"]';
+    const container = input.closest('dialog[open]') ?? root;
     render();
-    root.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    container.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
     return true;
   }
 
@@ -653,6 +656,14 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     }
   }
 
+  bindResultRatingControls(root, (score, position) => {
+    if (navigation.screen !== 'result' || !commands.moveRatingBoundary(score, position)) return;
+    void saveSelection();
+    render();
+    const grip = root.querySelector<HTMLElement>(`[data-rating-divider="${score}"]`);
+    grip?.focus({ preventScroll: true });
+    grip?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  });
   root.addEventListener('click', preventLabelActivationOnCardTitle);
   root.addEventListener('click', event => { void handleClick(event); });
   keyboardScope.addEventListener('keydown', handleComparisonShortcut);

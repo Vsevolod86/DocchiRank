@@ -5,11 +5,13 @@ export type RatingThreshold = Exclude<Score, 1>;
 export type RatingCutoffs = Record<RatingThreshold, number>;
 export const RATING_THRESHOLDS: readonly RatingThreshold[] = [10, 9, 8, 7, 6, 5, 4, 3, 2];
 
-/** Результат согласования старых оценок с новым порядком без переоценки неподвижной базы. */
+/** Результат переноса оценок и набор тайтлов, для которых его нужно подтвердить при конфликте. */
 export interface ReconciledRatings {
   scale: RatingScale;
   assignments: Record<string, Score>;
   conflict: string | null;
+  affectedIds: string[];
+  usedDefaultPreset?: true;
 }
 
 /** Возвращает разрешённые позиции разделителей, считая класс равных неделимым. */
@@ -83,20 +85,6 @@ export function moveRatingCutoff(groups: readonly (readonly string[])[], cutoffs
   ])) as RatingCutoffs;
 }
 
-/** Меняет оценку целого класса, сдвигая только необходимые пороги и сохраняя порядок тайтлов. */
-export function setGroupRating(groups: readonly (readonly string[])[], cutoffs: RatingCutoffs, id: string, score: Score): RatingCutoffs {
-  validateCutoffs(groups, cutoffs);
-  validateScore(score);
-  const groupIndex = groups.findIndex(group => group.includes(id));
-  if (groupIndex < 0) throw new Error('Тайтл отсутствует в установленном порядке.');
-  const positions = ratingPositions(groups);
-  const above = positions[groupIndex]!;
-  const below = positions[groupIndex + 1]!;
-  return Object.fromEntries(RATING_THRESHOLDS.map(threshold => [threshold,
-    threshold > score ? Math.min(cutoffs[threshold], above) : Math.max(cutoffs[threshold], below),
-  ])) as RatingCutoffs;
-}
-
 /** Создаёт равные доли либо ограниченный колокол со средним center, округляя по целым классам. */
 export function presetRatingCutoffs(groups: readonly (readonly string[])[], preset: 'uniform' | 'bell', center: number = RATING_DEFAULTS.formulaCenter): RatingCutoffs {
   if (preset !== 'uniform' && preset !== 'bell') throw new Error('Неизвестный пресет оценок.');
@@ -128,15 +116,31 @@ export function reconcileRatings(groups: readonly (readonly string[])[], scale: 
   if (new Set(transition.changedIds).size !== transition.changedIds.length) throw new Error('Повторные ID при переносе оценок.');
   for (const score of [...Object.values(transition.scores), ...Object.values(choices)]) validateScore(score);
   const assignments: Record<string, Score> = {};
-  if (groups.length === 0) return { scale: scaleFromCutoffs([], emptyCutoffs()), assignments, conflict: null };
-  const unchanged = new Set(groups.flat().filter(id => !transition.changedIds.includes(id)));
-  const grades = groups.map(group => {
-    const known = [...new Set(group.filter(id => unchanged.has(id)).map(id => transition.scores[id]).filter((score): score is Score => score !== undefined))];
-    return known;
-  });
-  const result = (conflict: string | null): ReconciledRatings => ({ scale: structuredClone(scale), assignments, conflict });
-  if (grades.some(values => values.length > 1)) return result('Новый класс равных объединяет разные прежние оценки. Настрой границы вручную.');
-  if (!grades.some(values => values.length > 0)) return result('Список изменился, и оценки нужно выставить заново.');
+  if (groups.length === 0) return { scale: scaleFromCutoffs([], emptyCutoffs()), assignments, conflict: null, affectedIds: [] };
+  const changed = new Set(transition.changedIds);
+  const grades = groups.map(group => [...new Set(group.filter(id => !changed.has(id))
+    .map(id => transition.scores[id]).filter((score): score is Score => score !== undefined))]);
+  if (!grades.some(values => values.length > 0)) {
+    const { preset, center } = RATING_DEFAULTS;
+    const defaultScale = scaleFromCutoffs(groups, presetRatingCutoffs(groups, preset, center));
+    return {
+      scale: defaultScale, assignments: ratingAssignments(groups, defaultScale),
+      conflict: null, affectedIds: [], usedDefaultPreset: true,
+    };
+  }
+
+  const conflicts = conflictingAnchorGroups(grades);
+  const fail = (conflict: string): ReconciledRatings => {
+    const affectedIds = groups.flatMap((group, index) => conflicts.has(index) || grades[index]!.length === 0
+      ? group : group.filter(id => changed.has(id) || transition.scores[id] === undefined));
+    const affected = new Set(affectedIds);
+    const retained = groups.flat().filter(id => !affected.has(id));
+    return {
+      scale: structuredClone(scale), conflict, affectedIds,
+      assignments: Object.fromEntries(retained.map(id => [id, transition.scores[id]!])),
+    };
+  };
+  if (conflicts.size > 0) return fail('Некоторые прежние оценки не подходят новому порядку.');
   let previousScore = 10;
   for (let index = 0; index < groups.length; index++) {
     const group = groups[index]!;
@@ -147,18 +151,41 @@ export function reconcileRatings(groups: readonly (readonly string[])[], scale: 
       if (above === undefined || below === undefined || above === below) score = above ?? below!;
       else {
         const selected = [...new Set(group.map(id => choices[id]).filter((value): value is Score => value !== undefined))];
-        if (selected.length > 1 || selected.some(value => value !== above && value !== below)) return result('Выбери одну из соседних оценок для всего класса равных.');
+        if (selected.length > 1 || selected.some(value => value !== above && value !== below)) return fail('Сохранённый выбор оценки не подходит для нового места.');
         // Ранее сохранённый выбор нижнего балла ограничивает следующие вставки в том же интервале.
         score = selected[0] ?? (previousScore === below ? below : above);
       }
     }
-    if (score > previousScore) return result('Выбранные интервалы нарушают порядок оценок. Проверь прежние оценки.');
+    if (score > previousScore) return fail('Сохранённые оценки не совпадают с новым порядком.');
     for (const id of group) assignments[id] = score;
     previousScore = score;
   }
   const cutoffs = emptyCutoffs();
   for (const threshold of RATING_THRESHOLDS) cutoffs[threshold] = groups.flat().filter(id => assignments[id]! >= threshold).length;
-  return { scale: scaleFromCutoffs(groups, cutoffs), assignments, conflict: null };
+  return { scale: scaleFromCutoffs(groups, cutoffs), assignments, conflict: null, affectedIds: [] };
+}
+
+/** Отмечает обе стороны каждого нарушения порядка и группы с несовместимыми баллами. */
+function conflictingAnchorGroups(grades: readonly Score[][]): Set<number> {
+  const conflicts = new Set<number>();
+  let lowestAbove = 10;
+  for (const [index, values] of grades.entries()) {
+    if (values.length > 1) conflicts.add(index);
+    if (values.length !== 1) continue;
+    const score = values[0]!;
+    if (score > lowestAbove) conflicts.add(index);
+    lowestAbove = Math.min(lowestAbove, score);
+  }
+
+  let highestBelow = 1;
+  for (let index = grades.length - 1; index >= 0; index--) {
+    const values = grades[index]!;
+    if (values.length !== 1) continue;
+    const score = values[0]!;
+    if (score < highestBelow) conflicts.add(index);
+    highestBelow = Math.max(highestBelow, score);
+  }
+  return conflicts;
 }
 
 /** Проверяет диапазоны и целостность неделимых классов на публичной границе. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RatingScale, RatingTransition } from './model';
 import {
   moveRatingCutoff, presetRatingCutoffs, ratingAssignments, ratingPositions, reconcileRatings,
-  scaleFromCutoffs, scaleToCutoffs, setGroupRating,
+  scaleFromCutoffs, scaleToCutoffs,
 } from './ratings';
 
 const groups = [['a'], ['b', 'c'], ['d'], ['e']];
@@ -58,17 +58,6 @@ describe('интервальные оценки', () => {
       if (center === 1 || center === 10) expect(new Set(grades)).toEqual(new Set([center]));
     }
     for (const center of [0, 11, NaN, Infinity]) expect(() => presetRatingCutoffs(groups, 'bell', center)).toThrow();
-  });
-
-  it('меняет оценку всего класса и только необходимые соседние интервалы без мутации порядка', () => {
-    const cutoffs = scaleToCutoffs(groups, scale)!;
-    const before = structuredClone({ groups, cutoffs });
-    const raised = setGroupRating(groups, cutoffs, 'b', 10);
-    expect(ratingAssignments(groups, scaleFromCutoffs(groups, raised))).toEqual({ a: 10, b: 10, c: 10, d: 7, e: 7 });
-    const lowered = setGroupRating(groups, cutoffs, 'c', 4);
-    expect(ratingAssignments(groups, scaleFromCutoffs(groups, lowered))).toEqual({ a: 9, b: 4, c: 4, d: 4, e: 4 });
-    expect({ groups, cutoffs }).toEqual(before);
-    expect(() => setGroupRating(groups, cutoffs, 'missing', 8)).toThrow();
   });
 
   it('сохраняет оценки базы при вставке внутри интервала, а на стыке по умолчанию назначает больший балл', () => {

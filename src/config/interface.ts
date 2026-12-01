@@ -46,6 +46,14 @@ export const COMPARISON_SWIPE = {
     minDistancePx: 32, // Минимальное горизонтальное смещение для смены обложки.
 } as const;
 
+/** Порог жеста и автопрокрутка при переносе оценки в таблице результата. */
+export const RESULT_RATING_DRAG = {
+    holdMs: 260, // Задержка до начала переноса при удержании на сенсорном экране.
+    moveSlopPx: 8, // Смещение до старта мышью или отмены ещё не начавшегося удержания.
+    scrollEdgePx: 52, // Ширина зоны автопрокрутки у вертикальных краёв.
+    maxScrollPxPerFrame: 18, // Скорость автопрокрутки у самого края.
+} as const;
+
 // key — сочетание клавиш. label — его подпись в подсказке.
 export const COMPARISON_KEYS = {
     left: { key: 'ArrowLeft', label: '←' },

@@ -10,7 +10,8 @@
     text-decoration: none;
 }
 
-.button.primary {
+.button.primary,
+.icon-button.primary {
     background: var(--accent-fill);
     color: var(--on-accent);
     border-color: var(--accent-fill);
@@ -22,7 +23,7 @@
     color: var(--text-secondary);
 }
 
-.button:hover:not(:disabled, [aria-disabled="true"]) {
+:is(.button, .icon-button.primary):hover:not(:disabled, [aria-disabled="true"]) {
     filter: brightness(.97);
 }
 

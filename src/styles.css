@@ -397,13 +397,8 @@ svg {
     margin-bottom: .8rem;
 }
 
-#result-shikimori-export {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: var(--space-md);
-}
-
 .shikimori-export-dialog,
+.rating-reevaluation-dialog,
 .profile-not-found-dialog,
 .delete-collection-dialog,
 .first-selection-notice,
@@ -418,6 +413,7 @@ svg {
 }
 
 .shikimori-export-dialog::backdrop,
+.rating-reevaluation-dialog::backdrop,
 .profile-not-found-dialog::backdrop,
 .delete-collection-dialog::backdrop,
 .first-selection-notice::backdrop,
@@ -443,12 +439,12 @@ svg {
     contain: inline-size;
 }
 
-:is(.profile-not-found-dialog, .delete-collection-dialog, .first-selection-notice, .backup-preview) h2 {
+:is(.profile-not-found-dialog, .delete-collection-dialog, .first-selection-notice, .backup-preview, .rating-reevaluation-dialog) h2 {
     margin-bottom: var(--space-sm);
     overflow-wrap: anywhere;
 }
 
-:is(.profile-not-found-dialog, .first-selection-notice) footer {
+:is(.profile-not-found-dialog, .first-selection-notice, .rating-reevaluation-dialog) footer {
     text-align: end;
 }
 

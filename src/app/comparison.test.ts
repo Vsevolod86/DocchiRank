@@ -80,7 +80,7 @@ describe('сравнение реальной коллекции', () => {
     const fresh = store.list().find(collection => collection.id !== saved.id)!;
     expect(fresh.session).toBeNull();
     expect(fresh.name).toBe(`${saved.name} (2)`);
-    expect(root.querySelector('[data-action="resume-comparison"]')).toBeNull();
+    expect(root.querySelector('[name="comparison-scenario"][value="resume"]')).toBeNull();
     expect(button('[data-screen="result"]').disabled).toBe(true);
     expect(store.get(saved.id)?.session).toEqual(saved.session);
 
@@ -390,17 +390,42 @@ describe('сравнение реальной коллекции', () => {
     button('[data-action="answer"][data-answer="skip"]').click();
     const skipped = store.get('shikimori:42')!.session!;
     expect(skipped.progress.current).not.toEqual(beforeSkip.progress.current);
+    const shownLeft = root.querySelector('[data-comparison-left]')?.getAttribute('data-comparison-left');
     await startApp();
     button('[data-action="resume-selection"]').click();
     expect(store.get('shikimori:42')!.session).toEqual(skipped);
-    expect(root.querySelector('[data-comparison-left]')?.getAttribute('data-comparison-left') ?? null).toBe(skipped.progress.current?.leftId ?? null);
+    expect(root.querySelector('[data-comparison-left]')?.getAttribute('data-comparison-left')).toBe(shownLeft);
     button('[data-action="undo-comparison"]').click();
     const undone = store.get('shikimori:42')!.session!;
     expect(undone.progress).toEqual(beforeSkip.progress);
     expect(undone.history.length).toBeGreaterThan(skipped.history.length);
   });
 
-  it('продолжает сравнение с оставшимися ответами после снятия отметки и восстановления', async () => {
+  it('после пропусков показывает неразмещённый тайтл слева и сохраняет выбор этой стороны', async () => {
+    const snapshot = await source.load('public-user');
+    const ids = snapshot.animes.map(work => work.id);
+    const collection = createCollection(snapshot, ids, 'shikimori:42');
+    const engine = new PairwiseSorterEngine({ known: [], pending: ids, queue: ids });
+    for (let attempt = 0; attempt < 3; attempt++) expect(engine.answer('skip').ok).toBe(true);
+    collection.session = engine.getState();
+    collection.orderedIds = collection.session.progress.orderedIds;
+    const placed = ids[0]!;
+    const pending = ids[2]!;
+    expect(collection.orderedIds).toEqual([placed]);
+    expect(collection.session.progress.current).toEqual({ leftId: placed, rightId: pending });
+    expect(await store.set(collection)).toBe('saved');
+
+    await startApp();
+    button('[data-action="resume-selection"]').click();
+    expect(root.querySelector('[data-comparison-left]')?.getAttribute('data-comparison-left')).toBe(pending);
+    expect(root.querySelector('[data-comparison-right]')?.getAttribute('data-comparison-right')).toBe(placed);
+    expect(pressKey('ArrowLeft')).toBe(true);
+    expect(store.get(collection.id)!.session!.history.at(-1)).toMatchObject({
+      leftId: placed, rightId: pending, answer: 'right',
+    });
+  });
+
+  it.each(['comparison', 'result'] as const)('со страницы %s открывает продолжение и сохраняет ответы после правки набора', async origin => {
     await importAndStart();
     button('[data-action="answer"][data-answer="left"]').click();
     button('[data-action="answer"][data-answer="left"]').click();
@@ -408,9 +433,12 @@ describe('сравнение реальной коллекции', () => {
     const [first, retained] = before.history;
     const removed = [first!.leftId, first!.rightId].find(id => id !== retained!.leftId && id !== retained!.rightId)!;
 
-    button('[data-screen="selection"]').click();
+    if (origin === 'result') button('.comparison-tools [data-screen="result"]').click();
+    button('[data-action="edit-selection"]').click();
+    expect(root.querySelector('input[name="comparison-scenario"]:checked')?.getAttribute('value')).toBe('resume');
+    expect(store.get('shikimori:42')!.session).toEqual(before);
     root.querySelector<HTMLInputElement>(`input[name="anime"][value="${removed}"]`)!.click();
-    button('[data-screen="comparison"]').click();
+    button('.scenario-card.active [data-action="start-comparison"]').click();
 
     const collection = store.get('shikimori:42')!;
     const updated = collection.session!;
@@ -567,6 +595,26 @@ describe('сравнение реальной коллекции', () => {
     expect(store.get(collection.id)!.session!.history.at(-1)).toMatchObject({ type: 'revise', targetEventId: first.id, answer: 'tie' });
   });
 
+  it('продолжает завершённый рейтинг после изменения набора на результате', async () => {
+    await importAndStart();
+    finishComparison();
+    const before = store.get('shikimori:42')!;
+    const retained = before.session!.history[0]!;
+    const removed = before.orderedIds.find(id => id !== retained.leftId && id !== retained.rightId)!;
+
+    button('[data-action="edit-selection"]').click();
+    expect(root.querySelector('input[name="comparison-scenario"]:checked')?.getAttribute('value')).toBe('resume');
+    root.querySelector<HTMLInputElement>(`input[name="anime"][value="${removed}"]`)!.click();
+    button('.scenario-card.active [data-action="start-comparison"]').click();
+
+    const after = store.get(before.id)!;
+    expect(after.ratingSetIds).toEqual(before.selectedIds.filter(id => id !== removed));
+    expect(after.session!.input.pending).not.toContain(removed);
+    expect(PairwiseSorterEngine.restore(after.session).getView().activeAnswers).toContainEqual(expect.objectContaining({
+      type: 'reuse', leftId: retained.leftId, rightId: retained.rightId, answer: retained.answer,
+    }));
+  });
+
   it('сразу открывает результат для единственного выбранного тайтла', async () => {
     await importAndStart();
     button('[data-screen="selection"]').click();
@@ -650,6 +698,7 @@ describe('сравнение реальной коллекции', () => {
     await vi.waitFor(() => { expect(root.querySelectorAll('.anime-choice')).toHaveLength(5); expect(root.querySelector('[data-action="cancel-import"]')).toBeNull(); });
     expect(store.get(original.id)!.session).toEqual(original.session);
     root.querySelector<HTMLElement>('[data-anime="33352"]')!.click();
+    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="new"]')!.click();
     button('[data-action="start-comparison"]').click();
     expect(store.get(original.id)!.session!.input.pending).toContain('33352');
     finishComparison();

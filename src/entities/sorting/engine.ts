@@ -110,17 +110,22 @@ export class PairwiseSorterEngine {
     return this.restore(value, legacyHint).getState();
   }
 
-  /** Пересчитывает очередь, сохраняя ответы и стартовые группы из прежней сессии. */
+  /** Пересчитывает очередь, сохраняя ответы и порядок оставшейся части стартовой базы. */
   withPending(pending: readonly Item[], knownItems?: readonly Item[]): PairwiseSorterEngine {
     const pendingIds = pending.map(item => item.id);
     const selected = new Set(pendingIds);
-    const knownIds = new Set(this.input.known.flat());
-    const knownHints = knownItems ? comparisonHints(knownItems, this.algorithmVersion)
+    const retained = knownItems ? new Set(knownItems.map(item => item.id)) : null;
+    const known = retained
+      ? this.input.known.map(group => group.filter(id => retained.has(id))).filter(group => group.length > 0)
+      : this.input.known;
+    const knownIds = new Set(known.flat());
+    const knownHints = knownItems ? comparisonHints(knownItems.filter(item => knownIds.has(item.id)), this.algorithmVersion)
       : Object.fromEntries([...this.hints].filter(([id]) => knownIds.has(id)));
     const pendingGroups = this.input.pendingGroups?.map(group => group.filter(id => selected.has(id))).filter(group => group.length > 1);
-    const initialOpponents = Object.entries(this.input.initialOpponents ?? {}).filter(([id]) => selected.has(id));
+    const initialOpponents = Object.entries(this.input.initialOpponents ?? {})
+      .filter(([id, opponent]) => selected.has(id) && knownIds.has(opponent));
     const engine = new PairwiseSorterEngine({
-      known: this.input.known,
+      known,
       pending: pendingIds,
       ...(pendingGroups?.length ? { pendingGroups } : {}),
       ...(initialOpponents.length ? { initialOpponents: Object.fromEntries(initialOpponents) } : {}),

@@ -1,12 +1,12 @@
 import { RATING_DEFAULTS } from '../../config/ratings';
-import { beginComparison, comparisonSelection, comparisonView, trimComparisonArchive, updateComparisonSelection } from '../../entities/collection/comparison';
+import { beginComparison, comparisonView, trimComparisonArchive, updateComparisonSelection } from '../../entities/collection/comparison';
 import type { Collection, Score } from '../../entities/collection/model';
 import { moveRatingCutoff, presetRatingCutoffs, ratingAssignments, reconcileRatings, scaleFromCutoffs, scaleToCutoffs } from '../../entities/collection/ratings';
 import type { RatingCutoffs, RatingThreshold } from '../../entities/collection/ratings';
 import { PairwiseSorterEngine } from '../../entities/sorting/engine';
 import { isRelation } from '../../entities/sorting/journal';
 import type { Relation } from '../../entities/sorting/relations';
-import type { Answer, EngineView, MutationResult } from '../../entities/sorting/session';
+import type { Answer, CurrentPair, EngineView, MutationResult } from '../../entities/sorting/session';
 
 /** Снимок текущего сравнения, пересмотра и команд оценивания. */
 export interface CollectionView {
@@ -81,19 +81,12 @@ export class CollectionCommands {
     return true;
   }
 
-  /** Возобновляет текущий набор или запускает выбранный сценарий сравнения. */
+  /** Запускает сравнение с нуля или пересмотр выбранного места. */
   startComparison(reviewId?: string): boolean {
     const collection = this.active;
     if (!collection) return false;
 
     try {
-      const updated = !reviewId && comparisonSelection(collection).scenario === 'new'
-        ? updateComparisonSelection(collection) : collection;
-      if (updated !== collection) {
-        this.applyComparison(updated);
-        return true;
-      }
-
       this.applyComparison(beginComparison(collection, reviewId ? 'review' : 'new', reviewId ? [reviewId] : undefined));
       return true;
     } catch (error) {
@@ -132,7 +125,9 @@ export class CollectionCommands {
   }
 
   /** Применяет ответ к текущему вопросу или предлагает согласовать пересмотр. */
-  answer(answer: Answer): boolean {
+  answer(side: Answer): boolean {
+    const { swapped } = displayedComparison(this.state);
+    const answer = swapped ? oppositeAnswer(side) : side;
     const revision = this.state.comparisonRevision;
     if (!revision) {
       return this.changeComparison(engine => engine.answer(answer));
@@ -286,6 +281,23 @@ export class CollectionCommands {
     this.state.comparisonConflict = null;
     this.state.comparisonError = null;
   }
+}
+
+/** Показывает единственный ещё не размещённый тайтл слева, сохраняя порядок пары в журнале. */
+export function displayedComparison({ sorting, comparisonRevision }: Pick<CollectionView, 'sorting' | 'comparisonRevision'>):
+  { pair: CurrentPair | null; swapped: boolean } {
+  const pair = comparisonRevision ?? sorting?.current ?? null;
+  if (pair && sorting?.pendingIds.includes(pair.rightId) && !sorting.pendingIds.includes(pair.leftId)) {
+    return { pair: { leftId: pair.rightId, rightId: pair.leftId }, swapped: true };
+  }
+  return { pair, swapped: false };
+}
+
+/** Меняет направление ответа при перестановке сторон, сохраняя равенство и пропуск. */
+export function oppositeAnswer(answer: Answer): Answer {
+  if (answer === 'left') return 'right';
+  if (answer === 'right') return 'left';
+  return answer;
 }
 
 /** Принимает только целые оценки шкалы 1–10. */

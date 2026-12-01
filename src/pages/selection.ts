@@ -1,5 +1,4 @@
 import type { Collection } from '../entities/collection/model';
-import { listMedia } from '../entities/collection/model';
 import { pendingSelectionView } from '../widgets/import/import-view';
 import { selectionView } from '../widgets/selection/selection-view';
 import type { SelectionViewOptions } from '../widgets/selection/selection-view';
@@ -18,7 +17,7 @@ export function selectionPage(collection: Collection | null, options: SelectionV
     details: [],
     panel: {
       className: 'filter-panel', label: 'Настройки набора',
-      sections: { settings: settingsPanel(settings, true, listMedia(collection)) },
+      sections: { settings: settingsPanel(settings, collection) },
     },
   };
 }

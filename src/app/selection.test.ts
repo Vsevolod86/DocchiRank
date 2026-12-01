@@ -43,16 +43,18 @@ describe('выбор групп и карточек', () => {
     expect(Array.from(root.querySelectorAll<HTMLInputElement>('[data-filter-group="status"]:checked'), input => input.dataset.filterValue))
       .toEqual(['rewatching', 'completed']);
     expect(Array.from(root.querySelectorAll<HTMLInputElement>('[data-filter-group="kind"]:checked'), input => input.dataset.filterValue))
-      .toEqual(['tv', 'movie', 'ona']);
+      .toEqual(['tv', 'movie', 'ona', 'ova', 'special', 'tv_special']);
+    expect(root.querySelectorAll('[data-filter-group="genre"]:checked')).toHaveLength(0);
     expect(root.querySelector('.filter-panel h2')!.textContent!.trim()).toBe('Настройки');
     expect(Array.from(root.querySelectorAll('#panel-settings-options h3'), heading => heading.textContent!.trim()))
       .toEqual(['Отображение', 'Сортировка', 'Фильтры']);
     expect(Array.from(root.querySelectorAll('#panel-filters-options h4'), heading => heading.textContent!.trim()))
-      .toEqual(['Статус', 'Тип произведения', 'Моя оценка']);
+      .toEqual(['Статус', 'Тип произведения', 'Жанры', 'Моя оценка']);
     expect(root.querySelector<HTMLElement>('#panel-settings-options')!.hidden).toBe(false);
     expect(root.querySelector<HTMLElement>('#panel-filters-options')!.hidden).toBe(false);
     expect(root.querySelector<HTMLElement>('#panel-display-options')!.hidden).toBe(true);
     expect(root.querySelector<HTMLElement>('#panel-kind-options')!.hidden).toBe(true);
+    expect(root.querySelector<HTMLElement>('#panel-genre-options')!.hidden).toBe(true);
     expect(root.querySelector<HTMLElement>('#panel-score-options')!.hidden).toBe(true);
     button('[data-panel-group="score"]').click();
     setScoreRange(8, 8);
@@ -157,6 +159,23 @@ describe('выбор групп и карточек', () => {
     expect(cardIds()).toEqual(['199']);
     button('[data-action="reset-filters"]').click();
     expect(cardIds()).toHaveLength(6);
+    expect(store.get('demo')!.selectedIds).toEqual(selected);
+  });
+
+  it('отбирает тайтлы по любому отмеченному жанру и сохраняет отметки при фильтрации', () => {
+    const selected = store.get('demo')!.selectedIds;
+    button('[data-panel-group="genre"]').click();
+    button('input[data-filter-group="genre"][data-filter-value="8"]').click();
+    expect(cardIds().sort()).toEqual(['32281', '5114', '9253']);
+    button('input[data-filter-group="genre"][data-filter-value="10"]').click();
+    expect(cardIds().sort()).toEqual(['1', '199', '32281', '5114', '9253']);
+    setScoreRange(8, 8);
+    expect(cardIds().sort()).toEqual(['1', '9253']);
+    button('[data-action="select-filter-group"][data-filter-group="genre"]').click();
+    expect(root.querySelectorAll('input[data-filter-group="genre"]:checked')).toHaveLength(4);
+    button('[data-action="select-filter-group"][data-filter-group="genre"]').click();
+    expect(root.querySelectorAll('input[data-filter-group="genre"]:checked')).toHaveLength(0);
+    expect(cardIds().sort()).toEqual(['1', '9253']);
     expect(store.get('demo')!.selectedIds).toEqual(selected);
   });
 

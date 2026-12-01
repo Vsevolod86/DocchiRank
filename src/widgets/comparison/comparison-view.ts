@@ -5,6 +5,7 @@ import { compareReleaseDates } from '../../entities/collection/anime-metadata';
 import type { Collection, ListEntry, Work } from '../../entities/collection/model';
 import { listMedia } from '../../entities/collection/model';
 import type { EngineView } from '../../entities/sorting/session';
+import { displayedComparison, oppositeAnswer } from '../../features/collection/collection-commands';
 import type { CollectionView } from '../../features/collection/collection-commands';
 import { comparisonFeedback, undoComparisonButton } from '../../features/collection/comparison-controls';
 import type { GroupDisplay } from '../../features/collection/group-display';
@@ -28,15 +29,18 @@ export function comparisonView(collection: Collection, state: ComparisonOptions)
       ${renderButton({ label: 'К набору', variant: 'primary', attributes: { 'data-screen': 'selection' } })}</section>`;
     const revision = state.comparisonRevision;
     const complete = !revision && view.status === 'complete';
-    const current = revision ?? (complete ? null : view.current);
+    const { pair: current, swapped } = displayedComparison(state);
     const left = current && collection.animes.find(anime => anime.id === current.leftId);
     const right = current && collection.animes.find(anime => anime.id === current.rightId);
     const groups = revision ? null : view.currentGroups;
-    const hasGroup = groups !== null && (groups.left.length > 1 || groups.right.length > 1);
+    const leftGroup = swapped ? groups?.right : groups?.left;
+    const rightGroup = swapped ? groups?.left : groups?.right;
+    const hasGroup = (leftGroup?.length ?? 0) > 1 || (rightGroup?.length ?? 0) > 1;
     const disabled = state.comparisonConflict !== null || state.loading;
     const heading = revision ? 'Пересмотр ответа' : complete ? 'Сравнение завершено' : 'Что тебе понравилось больше?';
-    const preferred = revision?.previousAnswer === 'left' ? left : right;
-    const previousAnswer = revision?.previousAnswer === 'tie' ? 'одинаково' : preferred ? title(preferred) : '—';
+    const previous = revision && (swapped ? oppositeAnswer(revision.previousAnswer) : revision.previousAnswer);
+    const preferred = previous === 'left' ? left : right;
+    const previousAnswer = previous === 'tie' ? 'одинаково' : preferred ? title(preferred) : '—';
     const lead = revision ? `Прежний ответ — ${escapeHtml(previousAnswer)}. Выбери другой ответ для этой пары.`
         : complete ? 'Все тайтлы из сравнения размещены.'
             : hasGroup ? 'Выбери сторону или поставь все эти тайтлы на одно место.'
@@ -53,10 +57,10 @@ export function comparisonView(collection: Collection, state: ComparisonOptions)
     ${revision ? '' : comparisonProgress(view)}
     ${comparisonFeedback(collection, state)}
     ${left && right ? `<div class="comparison-pair large">
-      ${comparisonSide(left, groups?.left, collection, state, 'left', disabled || revision?.previousAnswer === 'left')}
-      ${comparisonSide(right, groups?.right, collection, state, 'right', disabled || revision?.previousAnswer === 'right')}
+      ${comparisonSide(left, leftGroup, collection, state, 'left', disabled || previous === 'left')}
+      ${comparisonSide(right, rightGroup, collection, state, 'right', disabled || previous === 'right')}
       <div class="comparison-pair-actions">${renderButton({
-        label: 'Одинаково', variant: 'secondary', disabled: disabled || revision?.previousAnswer === 'tie',
+        label: 'Одинаково', variant: 'secondary', disabled: disabled || previous === 'tie',
         attributes: { 'data-action': 'answer', 'data-answer': 'tie', 'aria-keyshortcuts': COMPARISON_KEYS.tie.key },
     })}
       ${revision ? '' : renderButton({
@@ -70,7 +74,7 @@ export function comparisonView(collection: Collection, state: ComparisonOptions)
     ${revision ? (state.comparisonConflict ? '' : `<div class="comparison-actions comparison-bottom-actions">
         ${renderButton({ label: 'Отменить пересмотр', variant: 'secondary', attributes: { 'data-action': 'cancel-revision' } })}</div>`)
             : `<div class="comparison-actions comparison-bottom-actions">${undoComparisonButton(!view.canUndo || disabled, COMPARISON_KEYS.undo.key)}
-      ${renderButton({ label: 'Изменить набор', variant: 'text', attributes: { 'data-screen': 'selection' } })}</div>`}
+      ${renderButton({ label: 'Изменить набор', variant: 'text', attributes: { 'data-action': 'edit-selection' } })}</div>`}
   </section>`;
 }
 

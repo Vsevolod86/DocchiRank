@@ -14,7 +14,7 @@ export interface ComparisonPanelOptions {
 /** Собирает общую боковую панель сравнения и результата. */
 export function comparisonSections(collection: Collection, { settings, history }: ComparisonPanelOptions): SidePanelView['sections'] {
   return {
-    settings: settingsPanel(settings, false),
+    settings: settingsPanel(settings),
     history: historyPanel(collection, history),
   };
 }

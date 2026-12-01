@@ -66,6 +66,28 @@ describe('сценарии коллекции', () => {
     expect(() => beginComparison(reviewing, 'review', ['1', '3'])).toThrow('один тайтл');
   });
 
+  it('после пересмотра места исключает снятые отметки из стартовой базы и сохраняет ответы', () => {
+    const original = collection();
+    original.session = new PairwiseSorterEngine({ known: [[item('1')], [item('2')], [item('3')]], pending: [] }).getState();
+    original.orderedIds = ['1', '2', '3'];
+    original.selectedIds = ['1', '2', '3'];
+    const reviewing = beginComparison(original, 'review', ['2']);
+    const review = PairwiseSorterEngine.restore(reviewing.session);
+    expect(review.getView().current?.rightId).toBe('3');
+    expect(review.answer('left').ok).toBe(true);
+    reviewing.session = review.getState();
+    reviewing.orderedIds = reviewing.session.progress.orderedIds;
+    reviewing.selectedIds = ['2', '3', '4'];
+
+    const updated = updateComparisonSelection(reviewing);
+    expect(updated.session!.input.known).toEqual([['3']]);
+    expect(updated.session!.input.pending).toEqual(['2', '4']);
+    expect(updated.ratingSetIds).toEqual(['2', '3', '4']);
+    expect(PairwiseSorterEngine.restore(updated.session).getView().activeAnswers).toContainEqual(expect.objectContaining({
+      type: 'reuse', leftId: '2', rightId: '3', answer: 'left',
+    }));
+  });
+
   it('обновляет набор для экспорта только при применении новых отметок', () => {
     const original = collection();
     original.selectedIds = ['1', '2', '3'];

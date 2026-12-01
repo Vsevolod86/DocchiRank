@@ -1,13 +1,15 @@
 import { statusLabels } from '../../entities/anime/anime-card';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
-import { LIST_STATUSES } from '../../entities/collection/model';
-import type { ListMedia } from '../../entities/collection/model';
+import { genreOptions } from '../../entities/collection/genres';
+import { LIST_STATUSES, listMedia } from '../../entities/collection/model';
+import type { Collection } from '../../entities/collection/model';
 import { GROUP_DISPLAYS } from '../../features/collection/group-display';
 import type { GroupDisplay } from '../../features/collection/group-display';
 import { kindFilters } from '../../features/selection/filters';
 import type { BinaryFilterGroup, DisplayFilters, FilterMode, KindFilter } from '../../features/selection/filters';
 import { LIST_SORTS } from '../../features/selection/list-order';
 import type { ListSort } from '../../features/selection/list-order';
+import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { renderInput } from '../../shared/ui/input';
 import { renderSelect } from '../../shared/ui/select';
@@ -34,12 +36,12 @@ export interface SettingsOptions {
 }
 
 /** Объединяет подразделы настроек под одним сворачиваемым заголовком. */
-export function settingsPanel(state: SettingsOptions, selection: boolean, media: ListMedia = 'anime'): string {
+export function settingsPanel(state: SettingsOptions, selection?: Pick<Collection, 'media' | 'animes'>): string {
     return `<section class="panel-section panel-settings ${state.collapsedGroups.settings ? 'is-collapsed' : ''}" aria-labelledby="settings-heading">
     <div class="panel-section-heading"><h2 id="settings-heading">${panelGroupToggle('settings', 'Настройки', state.collapsedGroups.settings, selection ? undefined : 'display')}</h2></div>
     <div id="panel-settings-options" class="panel-section-content settings-subgroups" ${state.collapsedGroups.settings ? 'hidden' : ''}>
     ${displaySettings(state)}
-    ${selection ? `${listSortControls(state)}${filterControls(state, media)}` : ''}
+    ${selection ? `${listSortControls(state)}${filterControls(state, selection)}` : ''}
     </div></section>`;
 }
 
@@ -68,8 +70,10 @@ function groupDisplayOptions(selected: GroupDisplay, disabled: boolean): string 
 }
 
 /** Сохраняет группы условий внутри общего подраздела фильтров. */
-function filterControls(state: SettingsOptions, media: ListMedia): string {
+function filterControls(state: SettingsOptions, collection: Pick<Collection, 'media' | 'animes'>): string {
+    const media = listMedia(collection);
     const statuses = statusLabels(media);
+    const genres = genreOptions(collection.animes);
     return `<section class="settings-subgroup filter-section ${state.collapsedGroups.filters ? 'is-collapsed' : ''}" aria-labelledby="filter-panel-heading">
     <div class="panel-section-heading"><h3 id="filter-panel-heading">${panelGroupToggle('filters', 'Фильтры', state.collapsedGroups.filters)}</h3>
       ${renderButton({ label: 'Сбросить', variant: 'text', disabled: state.loading, attributes: { 'data-action': 'reset-filters' } })}</div>
@@ -77,6 +81,7 @@ function filterControls(state: SettingsOptions, media: ListMedia): string {
     <div class="selection-filter">${selectionFilterToggle(state.filters.selection, state.loading)}</div>
     ${filterGroup('status', 'Статус', LIST_STATUSES.map(value => [value, statuses[value]]), state)}
     ${filterGroup('kind', 'Тип произведения', kindFilters(media).map(value => [value, KIND_LABELS[value]]), state)}
+    ${filterGroup('genre', 'Жанры', genres.map(({ id, name }) => [id, name]), state)}
     ${scoreFilter(state.filters.score, state.collapsedGroups.score, state.loading)}
     </div></section>`;
 }
@@ -103,15 +108,17 @@ function filterGroup(group: BinaryFilterGroup, label: string, options: [string, 
     const actionLabel = allActive ? 'Убрать всё' : 'Выбрать всё';
     return `<section class="filter-group" aria-labelledby="filter-${group}-label">
     <div class="panel-section-heading"><h4 id="filter-${group}-label">${panelGroupToggle(group, label, state.collapsedGroups[group])}</h4>
-      ${renderButton({
+      ${options.length ? renderButton({
         label: actionLabel, variant: 'text', disabled: state.loading,
         attributes: {
             'data-action': 'select-filter-group', 'data-filter-group': group, 'aria-label': `${actionLabel}: ${label}`,
             title: allActive ? 'Выключить все флаги группы' : 'Включить все флаги группы',
         },
-    })}</div>
-    <div id="panel-${group}-options" class="filter-options" ${state.collapsedGroups[group] ? 'hidden' : ''}>${options.map(([value, caption]) =>
-        filterOption(group, value, caption, `${label}: ${caption}`, !active ? 'neutral' : conditions[value] ? 'include' : 'exclude', state.loading)).join('')}</div>
+    }) : ''}</div>
+    <div id="panel-${group}-options" class="filter-options" ${state.collapsedGroups[group] ? 'hidden' : ''}>${options.length
+        ? options.map(([value, caption]) => filterOption(group, value, caption, `${label}: ${caption}`,
+            !active ? 'neutral' : conditions[value] ? 'include' : 'exclude', state.loading)).join('')
+        : '<p class="muted small">Жанры пока недоступны.</p>'}</div>
   </section>`;
 }
 
@@ -120,9 +127,9 @@ function filterOption(group: BinaryFilterGroup, value: string, caption: string, 
     const current = mode === 'include' ? 'включено' : mode === 'exclude' ? 'не выбрано' : 'группа без ограничения';
     const next = mode === 'include' ? 'выключить' : 'включить';
     const description = `${label} — ${current}. Нажми, чтобы ${next}.`;
-    return `<label class="filter-option binary ${disabled ? 'disabled' : ''}" title="${description}">
+    return `<label class="filter-option binary ${disabled ? 'disabled' : ''}" title="${escapeHtml(description)}">
     ${renderInput({
         type: 'checkbox', checked: mode === 'include', disabled,
         attributes: { 'data-action': 'cycle-filter', 'data-filter-group': group, 'data-filter-value': value, 'aria-label': description },
-    })}<span>${caption}</span></label>`;
+    })}<span>${escapeHtml(caption)}</span></label>`;
 }

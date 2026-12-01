@@ -15,7 +15,7 @@ export function resultView(collection: Collection, state: Pick<CollectionView, '
     ${comparisonFeedback(collection, state)}
     <div id="result-rating-conflict"></div>
     <div id="result-table-section"></div>
-    <div class="comparison-actions result-actions">${renderButton({ label: 'Изменить набор', variant: 'secondary', attributes: { 'data-screen': 'selection' } })}
+    <div class="comparison-actions result-actions">${renderButton({ label: 'Изменить набор', variant: 'secondary', attributes: { 'data-action': 'edit-selection' } })}
       ${!complete ? renderButton({ label: 'Вернуться к сравнению', variant: 'secondary', attributes: { 'data-action': 'resume-comparison' } }) : ''}
       ${showShikimoriExport ? '<div id="result-shikimori-export-bottom"></div>' : ''}</div>
   </section>`;

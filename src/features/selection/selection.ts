@@ -9,7 +9,8 @@ import type { DisplayFilters } from './filters';
 export function selectionDetails(collection: Collection, filters: DisplayFilters, scenario: ComparisonScenario) {
   const visible = visibleEntries(collection, filters);
   const genre = collection.genreRanking?.genre;
-  const candidates = scenario === 'new' ? null : genre ? genreTitleIds(collection, genre.id) : new Set<string>();
+  const useGenre = scenario === 'genre' || scenario === 'resume' && genre !== undefined;
+  const candidates = useGenre ? genre ? genreTitleIds(collection, genre.id) : new Set<string>() : null;
   const entries = candidates ? visible.filter(entry => candidates.has(entry.animeId)) : visible;
   const eligibleCount = candidates?.size ?? collection.entries.length;
   const selected = new Set(collection.selectedIds);
@@ -46,9 +47,9 @@ export function toggleVisibleSelection(collection: Collection, filters: DisplayF
   return true;
 }
 
-/** Запоминает исходные отметки незавершённого сравнения, пока пользователь редактирует набор. */
+/** Запоминает исходные отметки сессии перед первой правкой набора. */
 function setSelection(collection: Collection, selected: Set<string>): void {
-  if (collection.session?.progress.current && !collection.comparisonSelection) {
+  if (collection.session && !collection.comparisonSelection) {
     const snapshot = comparisonSelection(collection);
     collection.comparisonSelection = { ...snapshot, ids: [...snapshot.ids] };
   }

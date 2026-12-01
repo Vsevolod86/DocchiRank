@@ -80,9 +80,10 @@ export function selectionCard(anime: Work, entry: ListEntry, { fields, media = '
 function scenarioCards(collection: Collection, state: SelectionViewOptions, canCompare: boolean): string {
     return `<section class="comparison-scenarios" aria-labelledby="scenario-heading">
     <h2 id="scenario-heading">Что хочешь сделать с рейтингом?</h2>
-    <div class="scenario-grid">${COMPARISON_SCENARIOS.map(scenario => {
+    <div class="scenario-grid">${COMPARISON_SCENARIOS.filter(scenario => scenario.key !== 'resume' || collection.session).map(scenario => {
         const active = state.scenario === scenario.key;
-        const selectionHint = scenario.key === 'genre'
+        const useGenre = scenario.key === 'genre' || scenario.key === 'resume' && collection.genreRanking;
+        const selectionHint = useGenre
             ? collection.genreRanking ? 'Отметь хотя бы два тайтла.' : 'Сначала выбери жанр.'
             : 'Выбери хотя бы один тайтл.';
         const genreOpen = scenario.key === 'genre' && state.genrePickerOpen;
@@ -94,17 +95,14 @@ function scenarioCards(collection: Collection, state: SelectionViewOptions, canC
         <div class="scenario-footer">
           ${scenario.key === 'genre' ? genrePicker(collection, state) : ''}
           ${active ? `<div class="scenario-action">${renderButton({
-              label: scenario.key === 'genre' && collection.session && !state.comparisonComplete ? 'Продолжить сравнение' : 'Перейти к сравнению',
+              label: scenario.key === 'resume' ? 'Продолжить'
+                  : scenario.key === 'genre' && collection.session && !state.comparisonComplete ? 'Продолжить сравнение' : 'Перейти к сравнению',
               variant: 'primary', disabled: !canCompare || state.import.loading, attributes: { 'data-action': 'start-comparison' },
           })}
             <p id="selection-hint" class="muted small" ${canCompare ? 'hidden' : ''}>${selectionHint}</p></div>` : ''}
         </div>
         ` });
     }).join('')}</div>
-    ${collection.session ? renderButton({
-        label: state.comparisonComplete ? 'Посмотреть текущий результат' : 'Продолжить текущее сравнение',
-        variant: 'text', attributes: { 'data-action': 'resume-comparison' },
-    }) : ''}
   </section>`;
 }
 

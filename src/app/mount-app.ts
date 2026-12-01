@@ -113,6 +113,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       if (navigation.screen !== 'comparison' || target.closest('dialog')) {
         root.querySelector<HTMLButtonElement>(`[data-action="toggle-panel-group"][data-panel-group="${group}"]`)?.focus({ preventScroll: true });
       }
+      if (group === 'genre' && !groups.genre && navigation.screen === 'selection') void imports.enrichCollection(true);
       return;
     }
     if (imports.status.loading) return;
@@ -132,13 +133,17 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if (target.dataset.action === 'cancel-backup') { cancelBackup(); return; }
 
     const collection = commands.collection;
-    const destination = screenFromAttribute(target.dataset.screen);
+    const destination = target.dataset.action === 'edit-selection' ? 'selection' : screenFromAttribute(target.dataset.screen);
     if (destination) {
       const { screens } = navigationAvailability(collection, state.scenario, imports.status.loading);
       if (!screens[destination]) return;
-      if (destination === 'comparison') {
-        if (!collection?.session) { startComparison(); return; }
-        if (navigation.screen === 'selection') { resumeComparison(); return; }
+      if (destination === 'comparison' && (!collection?.session || navigation.screen === 'selection')) {
+        startComparison();
+        return;
+      }
+      if (destination === 'selection' && navigation.screen !== 'selection' && collection?.session) {
+        state.scenario = 'resume';
+        state.genrePickerOpen = false;
       }
       navigate(destination);
       imports.resetFeedback();
@@ -199,13 +204,13 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       return;
     }
     if (target.dataset.action === 'cycle-filter') {
-      if (!cycleDisplayFilter(state.filters, target.dataset.filterGroup, target.dataset.filterValue)) return;
+      if (!cycleDisplayFilter(state.filters, target.dataset.filterGroup, target.dataset.filterValue, collection.animes)) return;
       render();
       root.querySelector<HTMLButtonElement>(`[data-filter-group="${target.dataset.filterGroup}"][data-filter-value="${target.dataset.filterValue}"]`)?.focus({ preventScroll: true });
       return;
     }
     if (target.dataset.action === 'select-filter-group') {
-      if (toggleFilterGroup(state.filters, target.dataset.filterGroup, collection ? listMedia(collection) : undefined)) render();
+      if (toggleFilterGroup(state.filters, target.dataset.filterGroup, listMedia(collection), collection.animes)) render();
       root.querySelector<HTMLButtonElement>(`[data-action="select-filter-group"][data-filter-group="${target.dataset.filterGroup}"]`)?.focus({ preventScroll: true });
       return;
     }
@@ -285,7 +290,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   function startComparison(reviewId?: string): void {
     const collection = commands.collection;
     if (!collection || !reviewId && !canStartComparison(collection, state.scenario)) return;
-    if (!reviewId && collection.genreRanking && collection.session?.progress.current) {
+    if (!reviewId && (state.scenario === 'resume' || state.scenario === 'genre' && collection.session?.progress.current)) {
       resumeComparison();
       return;
     }
@@ -304,7 +309,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if (updated === true) {
       changeScreen(navigation.comparisonProgressScreen);
       void saveSelection();
-    } else if (updated === null) navigate('comparison');
+    } else if (updated === null) navigate(navigation.screen === 'selection' ? navigation.comparisonProgressScreen : 'comparison');
     render(true);
   }
 
@@ -568,9 +573,14 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if (input.name === 'comparison-scenario') {
       const scenario = COMPARISON_SCENARIOS.find(item => item.key === input.value);
       if (!scenario) return;
-      if (scenario.key === 'new') {
+      if (scenario.key === 'resume') {
+        if (!collection.session) return;
+        state.scenario = 'resume';
+        state.genrePickerOpen = false;
+        render();
+      } else if (scenario.key === 'new') {
         switchRanking(openGeneralRanking(store, collection));
-      } else {
+      } else if (!collection.genreRanking) {
         const remembered = rememberedGenres.get(collection.id);
         const ranking = remembered && openGenreRanking(store, collection, remembered.genre.id, remembered.rankingId);
         if (ranking) switchRanking(ranking);
@@ -579,6 +589,9 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
           state.scenario = 'genre';
           showGenrePicker(true);
         }
+      } else {
+        state.scenario = 'genre';
+        showGenrePicker(false);
       }
       root.querySelector<HTMLInputElement>(`input[name="comparison-scenario"][value="${scenario.key}"]`)?.focus();
       return;

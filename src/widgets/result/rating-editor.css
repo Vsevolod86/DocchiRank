@@ -128,29 +128,24 @@
 
 .distribution-unseen :is(#mobile-distribution-toggle, [data-panel-group="distribution"]),
 .rating-center-unseen .rating-center {
-    box-shadow: 0 0 0 2px var(--accent);
+    --pulse-background: var(--accent-surface);
+    --pulse-highlight: color-mix(in srgb, var(--pulse-background), var(--accent) 32%);
+    animation: rating-distribution-pulse var(--rating-distribution-pulse-interval) ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .distribution-unseen :is(#mobile-distribution-toggle, [data-panel-group="distribution"]),
-    .rating-center-unseen .rating-center {
-        animation: rating-distribution-pulse var(--rating-distribution-pulse-interval) ease-out infinite;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .distribution-unseen :is(#mobile-distribution-toggle, [data-panel-group="distribution"]),
-    .rating-center-unseen .rating-center {
-        animation: rating-distribution-color-pulse var(--rating-distribution-pulse-interval) ease-in-out infinite;
-    }
-}
-
-@keyframes rating-distribution-color-pulse {
-    0%, 32%, 100% { box-shadow: 0 0 0 2px var(--accent-line); }
-    16% { box-shadow: 0 0 0 2px var(--accent); }
+.distribution-unseen #mobile-distribution-toggle {
+    --pulse-background: var(--accent-fill);
+    --pulse-highlight: color-mix(in srgb, var(--pulse-background), var(--on-accent) 24%);
 }
 
 @keyframes rating-distribution-pulse {
-    0% { box-shadow: 0 0 0 0 var(--accent); }
-    28%, 100% { box-shadow: 0 0 0 6px transparent; }
+    0%, 70%, 100% {
+        background-color: var(--pulse-background);
+        box-shadow: 0 0 0 2px var(--accent-line);
+    }
+
+    30% {
+        background-color: var(--pulse-highlight);
+        box-shadow: 0 0 0 2px var(--accent);
+    }
 }

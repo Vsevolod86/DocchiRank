@@ -1,6 +1,7 @@
 import { SELECTION_DEFAULTS } from '../../config/selection';
+import { genreOptions } from '../../entities/collection/genres';
 import { LIST_KINDS, LIST_STATUSES, listMedia } from '../../entities/collection/model';
-import type { Collection, ListEntry, ListMedia, ListStatus, Score, WorkKind } from '../../entities/collection/model';
+import type { Collection, ListEntry, ListMedia, ListStatus, Score, Work, WorkKind } from '../../entities/collection/model';
 
 export type FilterMode = 'neutral' | 'include' | 'exclude';
 /** Границы личной оценки и независимый режим просмотра тайтлов без оценок. */
@@ -17,15 +18,16 @@ export function kindFilters(media: ListMedia): KindFilter[] {
   return [...LIST_KINDS[media], unknownKind(media)];
 }
 
-/** Условия статуса, типа, оценки и отметки выбора. */
+/** Условия статуса, типа, жанра, оценки и отметки выбора. */
 export interface DisplayFilters {
   status: Record<ListStatus, boolean>;
   score: ScoreRange;
   kind: Record<KindFilter, boolean>;
+  genre: Record<string, boolean>;
   selection: FilterMode;
 }
 
-export type BinaryFilterGroup = 'status' | 'kind';
+export type BinaryFilterGroup = 'status' | 'kind' | 'genre';
 
 /** Оставляет все группы без ограничений с выключенными флагами. */
 export function createDisplayFilters(): DisplayFilters {
@@ -33,6 +35,7 @@ export function createDisplayFilters(): DisplayFilters {
     status: Object.fromEntries(LIST_STATUSES.map(status => [status, false])) as Record<ListStatus, boolean>,
     score: { min: 1, max: 10, unratedOnly: false },
     kind: Object.fromEntries(allKindFilters.map(kind => [kind, false])) as Record<KindFilter, boolean>,
+    genre: {},
     selection: 'neutral',
   };
 }
@@ -48,7 +51,8 @@ export function initialDisplayFilters(media: ListMedia): DisplayFilters {
 }
 
 /** Проверяет условие из DOM и переключает бинарное значение либо тройной флаг отметки. */
-export function cycleDisplayFilter(filters: DisplayFilters, group: string | undefined, value: string | undefined): boolean {
+export function cycleDisplayFilter(filters: DisplayFilters, group: string | undefined, value: string | undefined,
+  works: readonly Work[] = []): boolean {
   if (group === 'status' && LIST_STATUSES.some(status => status === value)) {
     const status = value as ListStatus;
     filters.status[status] = !filters.status[status];
@@ -63,14 +67,21 @@ export function cycleDisplayFilter(filters: DisplayFilters, group: string | unde
     filters.kind[kind] = !filters.kind[kind];
     return true;
   }
+  if (group === 'genre' && value !== undefined && works.some(work => work.genres?.some(genre => genre.id === value))) {
+    filters.genre[value] = !filters.genre[value];
+    return true;
+  }
   return false;
 }
 
 /** Включает всю группу, а при полностью включённой группе очищает её. */
-export function toggleFilterGroup(filters: DisplayFilters, group: string | undefined, media: ListMedia = 'anime'): boolean {
-  if (group !== 'status' && group !== 'kind') return false;
+export function toggleFilterGroup(filters: DisplayFilters, group: string | undefined, media: ListMedia = 'anime',
+  works: readonly Work[] = []): boolean {
+  if (group !== 'status' && group !== 'kind' && group !== 'genre') return false;
   const conditions: Record<string, boolean> = filters[group];
-  const values = group === 'kind' ? kindFilters(media) : Object.keys(conditions);
+  const values = group === 'kind' ? kindFilters(media)
+    : group === 'genre' ? genreOptions(works).map(genre => genre.id) : LIST_STATUSES;
+  if (values.length === 0) return false;
   const enabled = !values.every(value => conditions[value]);
   for (const value of values) conditions[value] = enabled;
   return true;
@@ -95,11 +106,14 @@ export function visibleEntries(collection: Pick<Collection, 'entries' | 'selecte
   const media = listMedia(collection);
   const kindsActive = kindFilters(media).some(kind => filters.kind[kind]);
   const unknown = unknownKind(media);
-  const kinds = new Map(collection.animes.map(work => [work.id, work.kind ?? unknown]));
+  const works = new Map(collection.animes.map(work => [work.id, work]));
+  const matchesGenre = (work: Work | undefined): boolean => work?.genres?.some(genre => filters.genre[genre.id]) ?? false;
+  const genresActive = Object.values(filters.genre).some(Boolean) && collection.animes.some(matchesGenre);
   return collection.entries.filter(entry => (!statusesActive || entry.status !== null && filters.status[entry.status])
     && (entry.originalScore === null ? unratedOnly || min === 1 && max === 10
       : !unratedOnly && entry.originalScore >= min && entry.originalScore <= max)
-    && (!kindsActive || filters.kind[kinds.get(entry.animeId) ?? unknown])
+    && (!kindsActive || filters.kind[works.get(entry.animeId)?.kind ?? unknown])
+    && (!genresActive || matchesGenre(works.get(entry.animeId)))
     && (filters.selection === 'neutral' || selected.has(entry.animeId) === (filters.selection === 'include')));
 }
 

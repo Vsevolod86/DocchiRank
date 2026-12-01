@@ -17,6 +17,7 @@ export const SCREEN_DEFAULTS = {
     collapsedGroups: { // true — подраздел свёрнут при открытии.
         status: false,
         kind: true, // Тип произведения.
+        genre: true, // Фильтр жанров.
         score: true, // Фильтр личной оценки.
         sort: false,
         settings: true, // Общая панель настроек на сравнении и в результате.

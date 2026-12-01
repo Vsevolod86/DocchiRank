@@ -1,15 +1,16 @@
-import { FORECAST_SETTINGS, SORTING_SETTINGS } from '../../config/sorting';
-import type { AlgorithmPosition, EngineInput, Item, ItemHint, SessionInput } from './session';
+import { FORECAST_SETTINGS, INSERTION_SETTINGS, SORTING_SETTINGS } from '../../config/sorting';
+import type { AlgorithmPosition, EngineInput, Item, ItemHint, SessionInput, SortingAlgorithmVersion } from './session';
 
 /** Фиксирует исходный порядок и очередь сравнений независимо от будущих оценок. */
-export function normalizeSessionInput(input: EngineInput | SessionInput, random?: () => number): SessionInput {
+export function normalizeSessionInput(input: EngineInput | SessionInput, random?: () => number,
+  version: SortingAlgorithmVersion = SORTING_SETTINGS.algorithmVersion): SessionInput {
   if (!input || typeof input !== 'object' || !('queue' in input)) {
     validateInput(input);
     return {
       known: input.known.map(group => group.map(item => item.id)),
       pending: input.pending.map(item => item.id),
-      queue: insertionQueue(input.pending, random),
-      hints: comparisonHints([...input.known.flat(), ...input.pending]),
+      queue: insertionQueue(input.pending, random, version),
+      hints: comparisonHints([...input.known.flat(), ...input.pending], version),
     };
   }
 
@@ -88,16 +89,21 @@ function validatePendingGroups(groups: unknown, pending: ReadonlySet<string>): v
 }
 
 /** Возвращает стабильный предварительный порядок без назначения отношений предпочтения. */
-export function priorOrder(items: readonly Item[]): Item[] {
-  return [...items].sort((a, b) => (b.userScore ?? b.communityScore ?? 0) - (a.userScore ?? a.communityScore ?? 0)
-    || (b.communityScore ?? 0) - (a.communityScore ?? 0));
+export function priorOrder(items: readonly Item[],
+  version: SortingAlgorithmVersion = SORTING_SETTINGS.algorithmVersion): Item[] {
+  return items.map(item => ({
+    item,
+    score: (version === 3 ? item.userScore ?? item.communityScore : weightedHintScore(item)) ?? 0,
+  })).sort((a, b) => b.score - a.score || (b.item.communityScore ?? 0) - (a.item.communityScore ?? 0))
+    .map(({ item }) => item);
 }
 
 /** Выбирает опоры из списка по оценкам и равномерно перемешивает оставшуюся очередь. */
-export function insertionQueue(items: readonly Item[], random = Math.random): string[] {
+export function insertionQueue(items: readonly Item[], random = Math.random,
+  version: SortingAlgorithmVersion = SORTING_SETTINGS.algorithmVersion): string[] {
   const size = items.length;
   const { queueAnchorThreshold, queueAnchorCount } = SORTING_SETTINGS;
-  const ranked = size >= queueAnchorThreshold ? priorOrder(items) : [];
+  const ranked = size >= queueAnchorThreshold ? priorOrder(items, version) : [];
   const anchors = ranked.length === 0 ? [] : Array.from({ length: queueAnchorCount }, (_, i) =>
     ranked[Math.ceil((i + 1) * size / (queueAnchorCount + 2)) - 1]!);
   const anchored = new Set(anchors.map(item => item.id));
@@ -111,26 +117,45 @@ export function insertionQueue(items: readonly Item[], random = Math.random): st
   return [...anchors, ...tail].map(item => item.id);
 }
 
-/** Сохраняет только используемые при сравнении метаданные тайтлов. */
-export function comparisonHints(items: readonly Item[]): Record<string, ItemHint> {
-  const withHints = items.filter(item => item.communityScore !== null || item.franchise != null);
-  return Object.fromEntries(withHints.map(item => [item.id, [item.communityScore, item.franchise ?? null]]));
+/** Замораживает вычисленную оценку для поиска и ключ франшизы на момент старта. */
+export function comparisonHints(items: readonly Item[],
+  version: SortingAlgorithmVersion = SORTING_SETTINGS.algorithmVersion): Record<string, ItemHint> {
+  const hints: [string, ItemHint][] = [];
+  for (const item of items) {
+    const score = version === 3 ? item.communityScore : weightedHintScore(item);
+    const franchise = item.franchise ?? null;
+    if (score !== null || franchise !== null) hints.push([item.id, [score, franchise]]);
+  }
+  return Object.fromEntries(hints);
+}
+
+/** Смешивает доступные оценки, а при наличии лишь одной использует её целиком. */
+function weightedHintScore({ userScore, communityScore }: Item): number | null {
+  if (userScore === null) return communityScore;
+  if (communityScore === null) return userScore;
+  const { userScoreWeight } = INSERTION_SETTINGS;
+  return userScoreWeight * userScore + (1 - userScoreWeight) * communityScore;
 }
 
 /** Даёт верхнюю оценку числа сравнений с учётом проб внутри франшизы. */
-export function insertionUpperBound(knownGroups: number, pending: number, preferFranchise = false): number {
+export function insertionUpperBound(knownGroups: number, pending: number, preferFranchise = false,
+  version: SortingAlgorithmVersion = SORTING_SETTINGS.algorithmVersion): number {
   if (!Number.isSafeInteger(knownGroups) || knownGroups < 0 || !Number.isSafeInteger(pending) || pending < 0 || !Number.isSafeInteger(knownGroups + pending)) throw new Error('Размеры должны быть целыми неотрицательными.');
+  // Одна смещённая проба может оставить интервал, для которого нужен лишний двоичный шаг.
+  const shiftedProbeAllowance = version === 4 ? 1 : 0;
   let bound = 0;
   for (let index = 0; index < pending; index++) {
     const size = knownGroups + index;
-    if (size) bound += Math.min(size, 1 + (preferFranchise ? 2 : 1) * Math.ceil(Math.log2(size)));
+    if (size) bound += Math.min(size, 1 + shiftedProbeAllowance + (preferFranchise ? 2 : 1) * Math.ceil(Math.log2(size)));
   }
   return bound;
 }
 
 /** Прогнозирует число ответов до первой вставки. */
-export function forecastComparisons(knownGroups: number, pending: number): number {
-  return Math.round(FORECAST_SETTINGS.insertion.initialScale * estimateInsertionWork(knownGroups, pending));
+export function forecastComparisons(knownGroups: number, pending: number, titleCount = knownGroups + pending): number {
+  const { initial } = FORECAST_SETTINGS;
+  const reserve = titleCount < SORTING_SETTINGS.queueAnchorThreshold ? initial.smallReserve : initial.reserve;
+  return predictComparisons(insertionWork(knownGroups, pending), { ...initial, reserve });
 }
 
 /** Прогнозирует работу по длине очереди и фактическому темпу завершённых вставок. */
@@ -142,18 +167,24 @@ export function forecastRemainingComparisons(input: SessionInput, position: Algo
     count + (groupedMembers.size ? group.filter(id => !groupedMembers.has(id)).length : group.length), 0);
   const pendingTotal = input.pending.length - groupedMembers.size;
   const pending = countUnits(input.known) + pendingTotal - countUnits(orderedGroups);
-  const forecast = estimateInsertionWork(orderedGroups.length, pending);
-  const estimatedSpent = estimateInsertionWork(input.known.length, pendingTotal - pending);
-  const pace = Math.max(1, FORECAST_SETTINGS.insertion.paceMargin * answered / Math.max(1, estimatedSpent));
-  return Math.ceil(forecast * pace);
+  const { initial, remaining } = FORECAST_SETTINGS;
+  const completed = insertionWork(input.known.length, pendingTotal - pending);
+  const pace = (answered + remaining.priorWork * initial.workWeight) / (completed.logWork + remaining.priorWork);
+  return predictComparisons(insertionWork(orderedGroups.length, pending), remaining, pace);
 }
 
-/** Оценивает работу вставками без поправки на покрытие, в том числе для сравнения темпа. */
-function estimateInsertionWork(knownGroups: number, pending: number): number {
-  if (pending === 0 || knownGroups + pending < 2) return 0;
-  const averageSize = Math.max(1, knownGroups + (pending - 1) / 2);
-  const { searchMultiplier, searchOffset, knownMultiplier } = FORECAST_SETTINGS.insertion;
-  const searchWork = searchMultiplier * Math.log2(averageSize) - searchOffset;
-  const knownWork = knownMultiplier * Math.log2(1 + knownGroups / pending);
-  return Math.round(pending * Math.max(1, searchWork + knownWork));
+interface InsertionWork { count: number; logWork: number }
+interface ForecastCoefficients { workWeight: number; insertionOffset: number; reserve: number }
+
+/** Применяет коэффициенты к логарифмической оценке, числу вставок и его квадратному корню. */
+function predictComparisons({ count, logWork }: InsertionWork, coefficients: ForecastCoefficients, pace = 1): number {
+  const { workWeight, insertionOffset, reserve } = coefficients;
+  return Math.max(0, Math.ceil(workWeight * logWork * pace + insertionOffset * count + reserve * Math.sqrt(count)));
+}
+
+/** Оценивает работу по среднему размеру готовой части, учитывая бесплатную первую вставку. */
+function insertionWork(knownGroups: number, pending: number): InsertionWork {
+  const count = knownGroups === 0 ? Math.max(0, pending - 1) : pending;
+  const averageGroups = Math.max(1, knownGroups) + (count - 1) / 2;
+  return { count, logWork: count * Math.log2(1 + averageGroups) };
 }

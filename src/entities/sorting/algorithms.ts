@@ -1,4 +1,5 @@
-import type { AlgorithmPosition, ItemHint } from './session';
+import { INSERTION_SETTINGS } from '../../config/sorting';
+import type { AlgorithmPosition, ItemHint, SortingAlgorithmVersion } from './session';
 import type { Relation } from './relations';
 
 /** Точка приостановки алгоритма до получения или вывода отношения. */
@@ -10,22 +11,22 @@ interface Probe { index: number; id: string }
 
 /** Вставляет тайтлы в готовый порядок, используя франшизу и оценку для выбора пар. */
 export function* insertion(known: string[][], pending: string[][], stable: StableGroup,
-  hints: ReadonlyMap<string, ItemHint>, isUnknown: IsUnknownPair): SortProgram {
+  hints: ReadonlyMap<string, ItemHint>, isUnknown: IsUnknownPair, version: SortingAlgorithmVersion): SortProgram {
   const ordered = known.map(group => [...group]);
   for (const candidate of pending) {
     if (!ordered.length) { ordered.push(candidate); continue; }
     const id = candidate[0]!;
-    const start = initialProbe(ordered, id, hints);
-    const result = yield* insertionPosition(ordered, id, start, hints, isUnknown);
+    const start = initialProbe(ordered, id, hints, version);
+    const result = yield* insertionPosition(ordered, id, start, hints, isUnknown, version);
     if (result.tie) ordered[result.index] = stable([...ordered[result.index]!, ...candidate]);
     else ordered.splice(result.index, 0, candidate);
   }
   return ordered;
 }
 
-/** После первой пробы сужает интервал двоичным поиском с приоритетом франшизы. */
+/** Сужает интервал после первой пары, сохраняя приоритет франшизы и направление подсказки. */
 function* insertionPosition(ordered: string[][], candidateId: string, start: Probe, hints: ReadonlyMap<string, ItemHint>,
-  isUnknown: IsUnknownPair): Generator<ComparisonRequest, { index: number; tie: boolean }, Relation> {
+  isUnknown: IsUnknownPair, version: SortingAlgorithmVersion): Generator<ComparisonRequest, { index: number; tie: boolean }, Relation> {
   const size = ordered.length;
   const origin = start.index;
   const initial = yield request(candidateId, start.id, position('hint', ordered, candidateId, 0, size, origin));
@@ -33,19 +34,31 @@ function* insertionPosition(ordered: string[][], candidateId: string, start: Pro
 
   let lower = initial === 'left' ? 0 : origin + 1;
   let upper = initial === 'left' ? origin : size;
+  let shiftNextBinaryProbe = version === 4;
+  let nearLower = initial === 'right';
   while (lower < upper) {
     const preferred = franchiseProbe(ordered, candidateId, lower, upper, hints, isUnknown);
-    const probe = preferred ? preferred.index : Math.floor((lower + upper) / 2);
-    const opponentId = preferred ? preferred.id : ordered[probe]![0]!;
+    const probe = preferred?.index ?? binaryProbe(lower, upper, shiftNextBinaryProbe, nearLower);
+    const opponentId = preferred?.id ?? ordered[probe]![0]!;
+    if (!preferred) shiftNextBinaryProbe = false;
     const result = yield request(candidateId, opponentId, position('binary', ordered, candidateId, lower, upper, probe));
     if (result === 'tie') return { index: probe, tie: true };
+    nearLower = result === 'right';
     if (result === 'left') upper = probe; else lower = probe + 1;
   }
   return { index: lower, tie: false };
 }
 
-/** Находит ближайшую оценку сообщества, отдавая приоритет совпадающей франшизе. */
-function initialProbe(ordered: string[][], candidateId: string, hints: ReadonlyMap<string, ItemHint>): Probe {
+/** Выбирает середину или смещает первую обычную пробу от края последней подсказки. */
+function binaryProbe(lower: number, upper: number, shifted: boolean, nearLower: boolean): number {
+  if (!shifted) return Math.floor((lower + upper) / 2);
+  const offset = Math.floor((upper - lower) * INSERTION_SETTINGS.firstBinaryProbePercent / 100);
+  return nearLower ? lower + offset : upper - 1 - offset;
+}
+
+/** Находит ближайшую оценку с приоритетом совпадающей франшизы. */
+function initialProbe(ordered: string[][], candidateId: string, hints: ReadonlyMap<string, ItemHint>,
+  version: SortingAlgorithmVersion): Probe {
   const [score, franchise] = hints.get(candidateId) ?? [null, null];
   let best: Probe = { index: 0, id: ordered[0]![0]! };
   let bestDistance = Infinity;
@@ -62,7 +75,22 @@ function initialProbe(ordered: string[][], candidateId: string, hints: ReadonlyM
       }
     }
   }
-  return best;
+  if (version === 3 || bestInFranchise) return best;
+  return clipProbe(ordered, best);
+}
+
+/** Сдвигает подсказку к ближайшей границе центральной части списка тайтлов. */
+function clipProbe(ordered: string[][], probe: Probe): Probe {
+  const titles = ordered.flat();
+  const cut = Math.floor(titles.length * (100 - INSERTION_SETTINGS.centralHintPercent) / 200);
+  if (cut === 0) return probe;
+
+  const original = titles.indexOf(probe.id);
+  const target = Math.min(titles.length - 1 - cut, Math.max(cut, original));
+  if (target === original) return probe;
+
+  const id = titles[target]!;
+  return { index: ordered.findIndex(group => group.includes(id)), id };
 }
 
 /** Делит пополам ещё не сравнённые позиции той же франшизы внутри интервала. */

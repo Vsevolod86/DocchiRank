@@ -7,7 +7,7 @@ import { checkpointAnswers, checkpointHistory, readCheckpoint, readRecentHistory
 import { RelationConflict, Relations } from './relations';
 import type { Relation } from './relations';
 import { storedSortingSession } from './session';
-import type { AlgorithmPosition, Answer, ComparisonCheckpoint, CurrentPair, EngineInput, EngineOptions, EngineView, Item, ItemHint, ItemHintLookup, MutationResult, SessionInput, SortingEvent, SortingSession, StoredSortingSession } from './session';
+import type { AlgorithmPosition, Answer, ComparisonCheckpoint, CurrentPair, EngineInput, EngineOptions, EngineView, Item, ItemHint, ItemHintLookup, MutationResult, SessionInput, SortingAlgorithmVersion, SortingEvent, SortingSession, StoredSortingSession } from './session';
 
 /** Интерактивный сортировщик с доказуемыми отношениями и ограниченным журналом действий. */
 export class PairwiseSorterEngine {
@@ -15,6 +15,7 @@ export class PairwiseSorterEngine {
   private readonly input: SessionInput;
   private readonly hints: ReadonlyMap<string, ItemHint>;
   private readonly random: () => number;
+  private readonly algorithmVersion: SortingAlgorithmVersion;
   private readonly sessionId: string;
   private readonly ids: string[];
   private readonly initialKnownPairCount: number;
@@ -40,7 +41,8 @@ export class PairwiseSorterEngine {
   /** Проверяет и фиксирует готовую базу и очередь вставок. */
   constructor(input: EngineInput | SessionInput, options: EngineOptions = {}) {
     this.random = options.random ?? (() => Math.random());
-    this.input = normalizeSessionInput(input, this.random);
+    this.algorithmVersion = options.algorithmVersion ?? SORTING_SETTINGS.algorithmVersion;
+    this.input = normalizeSessionInput(input, this.random, this.algorithmVersion);
     this.hints = new Map(Object.entries(this.input.hints ?? {}));
     if (options.sessionId !== undefined && (typeof options.sessionId !== 'string' || !options.sessionId.trim())) {
       throw new Error('Некорректный идентификатор сессии.');
@@ -48,7 +50,7 @@ export class PairwiseSorterEngine {
     const groups = this.input.pendingGroups ?? [];
     this.initialPendingCount = this.input.pending.length - groups.reduce((count, group) => count + group.length - 1, 0);
     const preferFranchise = this.input.pending.some(id => this.hints.get(id)?.[1] != null);
-    this.comparisonUpperBound = insertionUpperBound(this.input.known.length, this.initialPendingCount, preferFranchise);
+    this.comparisonUpperBound = insertionUpperBound(this.input.known.length, this.initialPendingCount, preferFranchise, this.algorithmVersion);
     this.sessionId = options.sessionId ?? crypto.randomUUID();
     const knownIds = this.input.known.flat();
     this.ids = [...knownIds, ...this.input.pending];
@@ -61,11 +63,11 @@ export class PairwiseSorterEngine {
   static restore(value: unknown, legacyHint?: ItemHintLookup): PairwiseSorterEngine {
     if (!value || typeof value !== 'object') throw new Error('Некорректное состояние сессии.');
     const saved = value as SortingSession | StoredSortingSession | LegacySortingSession;
-    if (saved.schemaVersion !== 2 || ![1, 2, 3].includes(saved.algorithmVersion) || !Array.isArray(saved.history)) {
+    if (saved.schemaVersion !== 2 || ![1, 2, 3, 4].includes(saved.algorithmVersion) || !Array.isArray(saved.history)) {
       throw new Error('Неизвестная версия сессии.');
     }
-    const session = saved.algorithmVersion === 3 ? saved : migrateSession(saved, legacyHint);
-    const engine = new PairwiseSorterEngine(session.input, { sessionId: session.sessionId });
+    const session = isLegacySortingSession(saved) ? migrateSession(saved, legacyHint) : saved;
+    const engine = new PairwiseSorterEngine(session.input, { sessionId: session.sessionId, algorithmVersion: session.algorithmVersion });
     if (session.checkpoint !== undefined || session.replayAfter !== undefined) {
       const ids = new Set(engine.ids);
       if (session.checkpoint !== undefined) engine.checkpoint = readCheckpoint(session.checkpoint, ids);
@@ -113,16 +115,16 @@ export class PairwiseSorterEngine {
     const pendingIds = pending.map(item => item.id);
     const selected = new Set(pendingIds);
     const knownIds = new Set(this.input.known.flat());
-    const knownHints = knownItems ? comparisonHints(knownItems)
+    const knownHints = knownItems ? comparisonHints(knownItems, this.algorithmVersion)
       : Object.fromEntries([...this.hints].filter(([id]) => knownIds.has(id)));
     const pendingGroups = this.input.pendingGroups?.map(group => group.filter(id => selected.has(id))).filter(group => group.length > 1);
     const engine = new PairwiseSorterEngine({
       known: this.input.known,
       pending: pendingIds,
       ...(pendingGroups?.length ? { pendingGroups } : {}),
-      queue: insertionQueue(pending, this.random),
-      hints: { ...knownHints, ...comparisonHints(pending) },
-    }, { random: this.random });
+      queue: insertionQueue(pending, this.random, this.algorithmVersion),
+      hints: { ...knownHints, ...comparisonHints(pending, this.algorithmVersion) },
+    }, { random: this.random, algorithmVersion: this.algorithmVersion });
     const ids = new Set(engine.ids);
     engine.loadReusedAnswers(this.answers.filter(event =>
       isRelation(event.answer) && ids.has(event.leftId!) && ids.has(event.rightId!)));
@@ -149,7 +151,7 @@ export class PairwiseSorterEngine {
     const placed = new Set(orderedIds);
     const pendingIds = this.ids.filter(id => !placed.has(id));
     const snapshot: SortingSession = { ...structuredClone({
-      schemaVersion: 2, algorithmVersion: 3, sessionId: this.sessionId, input: this.input,
+      schemaVersion: 2, algorithmVersion: this.algorithmVersion, sessionId: this.sessionId, input: this.input,
       ...(this.replayAfter === undefined ? {} : { replayAfter: this.replayAfter }),
       ...(this.checkpoint ? { checkpoint: this.checkpoint } : {}),
       progress: { orderedIds, pendingIds,
@@ -307,7 +309,8 @@ export class PairwiseSorterEngine {
     const known = this.input.known.map(group => take(group[0]!)).filter(group => group.length > 0);
     const pending = this.input.queue.map(take).filter(group => group.length > 0);
     const stable = (ids: string[]): string[] => this.relations.stableGroup(ids);
-    this.program = insertion(known, pending, stable, this.hints, (left, right) => this.relations.compare(left, right) === null);
+    this.program = insertion(known, pending, stable, this.hints,
+      (left, right) => this.relations.compare(left, right) === null, this.algorithmVersion);
     this.advance();
     this.refreshForecast();
   }
@@ -337,8 +340,8 @@ export class PairwiseSorterEngine {
   private refreshForecast(): void {
     const answered = this.directPairs.size;
     const remaining = answered === 0
-      ? forecastComparisons(this.input.known.length, this.initialPendingCount)
-      : Math.round(FORECAST_SETTINGS.insertion.remainingScale * forecastRemainingComparisons(this.input, this.position, answered));
+      ? forecastComparisons(this.input.known.length, this.initialPendingCount, this.ids.length)
+      : forecastRemainingComparisons(this.input, this.position, answered);
     this.forecastTotal = Math.min(this.comparisonUpperBound, answered + remaining);
   }
 
@@ -427,14 +430,19 @@ interface LegacySortingSession extends Omit<StoredSortingSession, 'algorithmVers
   progress?: unknown;
 }
 
-/** Переносит ответы и очередь, позволяя новому поиску рассчитать следующий вопрос. */
+/** Выделяет старые форматы, для которых нужно перенести ответы перед воспроизведением. */
+function isLegacySortingSession(session: StoredSortingSession | LegacySortingSession): session is LegacySortingSession {
+  return session.algorithmVersion === 1 || session.algorithmVersion === 2;
+}
+
+/** Переносит ответы и очередь из форматов до версии 3. */
 function migrateSession(session: LegacySortingSession, legacyHint?: ItemHintLookup): StoredSortingSession {
   const { options, progress, ...saved } = session;
   if (saved.algorithmVersion === 1 && (!options || (options.strategy !== 'insertion' && options.strategy !== 'merge')
     || !Number.isSafeInteger(options.gallopThreshold) || options.gallopThreshold < 1)) {
     throw new Error('Некорректные параметры сохранённой сессии.');
   }
-  const input = normalizeSessionInput(saved.input);
+  const input = normalizeSessionInput(saved.input, undefined, 3);
   if (saved.input.hints === undefined && legacyHint) {
     input.hints = Object.fromEntries([...input.known.flat(), ...input.pending].flatMap(id => {
       const hint = legacyHint(id);

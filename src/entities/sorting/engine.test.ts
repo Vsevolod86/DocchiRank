@@ -62,6 +62,10 @@ describe('контракты и оценки вопросов', () => {
     const queue = insertionQueue(works, shuffle);
     expect(queue.slice(0, 5)).toEqual(['4', '7', '10', '13', '16']);
     expect(queue.slice(5)).toEqual(['2', '3', '5', '6', '8', '9', '11', '12', '14', '15', '17', '18', '19', '20', '21', '22', '1']);
+
+    const mixed = works.slice(0, 21);
+    mixed[20] = { ...mixed[20]!, userScore: 10 };
+    expect(insertionQueue(mixed, shuffle).slice(0, 5)).toEqual(['3', '21', '8', '11', '14']);
   });
 
   it('восстанавливает стартовые группы сохранённой сессии и сохраняет их при правке набора', () => {
@@ -119,6 +123,33 @@ describe('сортировка вставками', () => {
     expect(restored.answer('right').ok).toBe(true);
     expect(restored.getView().current?.rightId).toBe('7');
   });
+  it('использует взвешенную оценку, ограничивает первую пару и смещает только первую обычную пробу', () => {
+    const known = Array.from({ length: 10 }, (_, index) => [{ ...item(index + 1), communityScore: 6 }]);
+    known[4] = [{ ...item(5, 3), communityScore: 8.8 }];
+    known[9] = [{ ...item(10, 8), communityScore: 8.7 }];
+    const engine = new PairwiseSorterEngine({ known, pending: [{ ...item(90, 8), communityScore: 8.8 }] });
+
+    expect(engine.getView().current?.rightId).toBe('8');
+    expect(engine.answer('left').ok).toBe(true);
+    expect(engine.getView().current?.rightId).toBe('5');
+    expect(engine.answer('right').ok).toBe(true);
+    expect(engine.getView().current?.rightId).toBe('7');
+  });
+
+  it('воспроизводит журнал версии 3 с исходной подсказкой и обычной серединой', () => {
+    const known = Array.from({ length: 10 }, (_, index) => [{ ...item(index + 1), communityScore: 10 - index }]);
+    const old = new PairwiseSorterEngine({ known, pending: [{ ...item(90, 9), communityScore: 1 }] }, { algorithmVersion: 3 });
+
+    expect(old.getView().current?.rightId).toBe('10');
+    expect(old.answer('left').ok).toBe(true);
+    const snapshot = old.getState();
+    expect(snapshot.progress.current?.rightId).toBe('5');
+    const restored = PairwiseSorterEngine.restore(storedSortingSession(snapshot));
+    expect(restored.getState()).toEqual(snapshot);
+    expect(restored.undo().ok).toBe(true);
+    expect(restored.getView().current?.rightId).toBe('10');
+  });
+
   it('уточняет прогноз после каждых 25 прямых ответов и восстанавливает его из журнала', () => {
     const pending = shuffled(150, 17).map(value => ({ ...item(value), franchise: `series-${value % 20}` }));
     const engine = new PairwiseSorterEngine({ known: [], pending }, { random: () => .99 });

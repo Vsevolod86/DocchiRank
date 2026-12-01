@@ -12,8 +12,8 @@ export type Answer = 'left' | 'right' | 'tie' | 'skip';
 /** Готовые классы равных K и независимая неупорядоченная очередь N. */
 export interface EngineInput { known: Item[][]; pending: Item[] }
 
-/** Подсказка к выбору пары, зафиксированная на начало сравнения. */
-export type ItemHint = [communityScore: number | null, franchise: string | null];
+/** Подсказка, замороженная на начало сессии: оценка для поиска и ключ франшизы. */
+export type ItemHint = [score: number | null, franchise: string | null];
 
 /** Восстанавливает подсказку тайтла из метаданных сохранённой коллекции. */
 export type ItemHintLookup = (id: string) => ItemHint | undefined;
@@ -27,8 +27,11 @@ export interface SessionInput {
   pendingGroups?: string[][];
 }
 
-/** Позволяет воспроизвести создание очереди и нумерацию ответов в замерах. */
-export interface EngineOptions { sessionId?: string; random?: () => number }
+/** Версия алгоритма определяет воспроизводимую последовательность вопросов. */
+export type SortingAlgorithmVersion = 3 | 4;
+
+/** Позволяет воспроизвести очередь и алгоритм при восстановлении сессии. */
+export interface EngineOptions { sessionId?: string; random?: () => number; algorithmVersion?: SortingAlgorithmVersion }
 
 /** Запись недавнего действия с номером, общим для сессии. */
 export interface SortingEvent {
@@ -76,7 +79,7 @@ export interface ComparisonCheckpoint {
 /** Вход, контрольное состояние и журнал для воспроизведения сессии. */
 export interface StoredSortingSession {
   schemaVersion: 2;
-  algorithmVersion: 3;
+  algorithmVersion: SortingAlgorithmVersion;
   sessionId: string;
   input: SessionInput;
   replayAfter?: number; // Граница ответов, перенесённых из сессии с прежним поиском.

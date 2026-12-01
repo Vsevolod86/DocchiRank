@@ -203,9 +203,10 @@ describe('постоянные коллекции и резервная копи
     const saved = JSON.parse(backup).collection;
     expect(saved.orderedIds).toBeUndefined();
     expect(saved.session.progress).toBeUndefined();
+    expect(saved.session.algorithmVersion).toBe(4);
     expect(saved.session.input).toEqual({
       known: [], pending: ['1', '2', '3', '4'], queue: ['2', '3', '4', '1'],
-      hints: { '1': [8, 'initial-series'], '2': [8, null], '3': [8, null], '4': [8, null] },
+      hints: { '1': [8.8, 'initial-series'], '2': [4.8, null], '3': [8.8, null], '4': [8.8, null] },
     });
     const restored = parseCollectionBackup(backup);
     expect(restored.animes[0]!.coverUrl).toBeNull();

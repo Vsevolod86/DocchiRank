@@ -9,9 +9,9 @@ export interface Item {
 export type Answer = 'left' | 'right' | 'tie' | 'skip';
 
 /** Готовые классы равных K и независимая неупорядоченная очередь N. */
-export interface EngineInput { known: Item[][]; pending: Item[]; pendingGroups?: string[][] }
+export interface EngineInput { known: Item[][]; pending: Item[] }
 
-/** Готовая база, новые тайтлы, их очередь и подтверждённые группы без места в рейтинге. */
+/** Готовая база, очередь вставок и стартовые группы из сохранённых сессий. */
 export interface SessionInput { known: string[][]; pending: string[]; queue: string[]; pendingGroups?: string[][] }
 
 /** Идентификатор для воспроизводимой нумерации действий. */

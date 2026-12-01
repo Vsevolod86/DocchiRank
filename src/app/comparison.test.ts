@@ -6,7 +6,6 @@ import { demoSource } from '../integrations/demo';
 import { DEMO_SNAPSHOT } from '../demo/data';
 import type { ListMetadataSource } from '../integrations/list-source';
 import { createCollection } from '../entities/collection/collection';
-import { beginComparison } from '../entities/collection/comparison';
 import { PairwiseSorterEngine } from '../entities/sorting/engine';
 import { BrowserCollectionStore } from '../storage/collection-store';
 import { BrowserSelectionStore } from '../storage/selection-store';
@@ -40,171 +39,29 @@ beforeEach(async () => {
 afterEach(() => { document.body.innerHTML = ''; vi.restoreAllMocks(); });
 
 describe('сравнение реальной коллекции', () => {
-  it('сравнивает отмеченные серии целиком и разделяет их на отдельные места в результате', async () => {
+  it('продолжает сохранённое сравнение с готовой группой и открывает результат', async () => {
     const snapshot = await source.load('public-user');
-    snapshot.animes.push({ ...LIST_FIXTURE.animes[4]! });
-    snapshot.entries.push({ ...LIST_FIXTURE.entries[4]! });
-    snapshot.animes[3]!.communityScore = 8.72;
-    snapshot.entries[3]!.originalScore = 7;
-    snapshot.animes.forEach((work, index) => { work.franchise = index < 3 ? 'first-series' : 'second-series'; });
-    snapshot.animes[0]!.russian = 'Январь';
-    snapshot.animes[1]!.russian = 'Август';
-    snapshot.animes[2]!.releaseDate = '2008';
-    snapshot.animes[3]!.releaseDate = '2010-08';
-    snapshot.animes[4]!.releaseDate = '2007-09-16';
-    vi.mocked(source.load).mockResolvedValueOnce(snapshot);
-    await importAndSelect(5);
-    button('[data-screen="grouping"]').click();
-    expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('grouping');
-
-    const groups = () => [...root.querySelectorAll<HTMLInputElement>('input[name="franchise-group"]')];
-    const toggle = () => button('[data-action="toggle-franchise-groups"]').click();
-    expect(groups().map(input => input.checked)).toEqual([true, true]);
-    const seriesRows = [...root.querySelectorAll('#franchise-groups tbody')];
-    expect(seriesRows.map(series => series.querySelectorAll('td.result-cover').length)).toEqual([2, 3]);
-    const groupHeadings = () => [...root.querySelectorAll<HTMLTableCellElement>('#franchise-groups th[scope="rowgroup"]')];
-    expect(groupHeadings().map(cell => cell.colSpan)).toEqual([5, 5]);
-    expect(groups().every(input => input.closest('th[scope="rowgroup"]'))).toBe(true);
-    const sortedTitles = [...seriesRows[1]!.querySelectorAll<HTMLInputElement>('input[name="franchise-title"]')];
-    expect(sortedTitles.map(input => input.value)).toEqual([2, 1, 0].map(index => snapshot.animes[index]!.id));
-    expect(seriesRows[0]?.querySelector('input[name="franchise-title"]')).toBeNull();
-    const scores = (field: 'communityScore' | 'userScore') =>
-      [...root.querySelectorAll(`#franchise-groups [data-card-field="${field}"]`)].map(cell => cell.textContent);
-    const scoreHeaders = () => [...root.querySelectorAll('#franchise-groups .result-score-column')].map(cell => cell.textContent);
-    expect(scoreHeaders()).toEqual(['Shikimori', 'Моя']);
-    expect(scores('communityScore').slice(0, 2)).toEqual(['—', '8.72']);
-    expect(scores('userScore').slice(0, 2)).toEqual(['—', '7']);
-
-    button('[data-panel-group="settings"]').click();
-    const userScore = () => root.querySelector<HTMLInputElement>('input[name="display-field"][value="userScore"]')!;
-    userScore().click();
-    expect(scoreHeaders()).toEqual(['Shikimori']);
-    expect(groupHeadings().map(cell => cell.colSpan)).toEqual([4, 4]);
-    expect(scores('userScore')).toEqual([]);
-    userScore().click();
-    expect(scoreHeaders()).toEqual(['Shikimori', 'Моя']);
-    expect(root.querySelector('[data-action="answer"]')).toBeNull();
-    const counts = () => [...root.querySelectorAll('[data-grouping-count]')].map(count => count.textContent);
-    expect(counts()).toEqual(['2 из 2', '5 из 5']);
-
-    toggle();
-    expect(groups().map(input => input.checked)).toEqual([false, false]);
-    expect(counts()).toEqual(['0 из 2', '0 из 5']);
-    toggle();
-    expect(groups().map(input => input.checked)).toEqual([true, true]);
-    groups()[1]!.click();
-    expect(groups().map(input => input.checked)).toEqual([true, false]);
-    expect(counts()).toEqual(['1 из 2', '2 из 5']);
-
-    button('[data-screen="comparison"]').click();
-    expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('comparison');
-    const collection = () => store.get('shikimori:42')!;
-    const included = snapshot.animes.slice(3).map(work => work.id);
-    expect(collection().session?.input.pendingGroups).toEqual([included]);
-    expect(collection().session?.history).toEqual([]);
-
-    finishComparison();
-    const restored = parseCollectionBackup(serializeCollectionBackup(collection()));
-    expect(restored.session?.progress.orderedGroups).toContainEqual(included);
-    expect(restored.session?.progress.orderedGroups).toHaveLength(4);
-    const rows = [...root.querySelectorAll<HTMLTableRowElement>('[data-ordered-id]')];
-    expect(rows.map(row => row.dataset.orderedId)).toEqual(restored.orderedIds);
-    expect(rows.map(row => row.querySelector('.result-rank')?.textContent)).toEqual(['1', '2', '3', '4', '5']);
-  });
-  it('передаёт в стартовую группу только отмеченные тайтлы и сохраняет выбор при отключении группы', async () => {
-    const snapshot = await source.load('public-user');
-    const series = snapshot.animes.slice(0, 3);
-    series.forEach(work => { work.franchise = 'example-series'; });
-    vi.mocked(source.load).mockResolvedValueOnce(snapshot);
-    await importAndSelect();
-    button('[data-screen="grouping"]').click();
-
-    const group = () => root.querySelector<HTMLInputElement>('input[name="franchise-group"]')!;
-    const titles = () => [...root.querySelectorAll<HTMLInputElement>('input[name="franchise-title"]')];
-    const titleOption = (id: string) => titles().find(input => input.value === id)!;
-    const groupCount = () => root.querySelector('.franchise-group-count')?.textContent;
-    const counts = () => [...root.querySelectorAll('[data-grouping-count]')].map(count => count.textContent);
-    expect(titles().map(input => input.checked)).toEqual([true, true, true]);
-    expect(counts()).toEqual(['1 из 1', '3 из 3']);
-
-    titleOption(series[2]!.id).click();
-    expect(counts()).toEqual(['1 из 1', '2 из 3']);
-    expect(groupCount()).toBe('2 из 3');
-    group().click();
-    expect(titles().every(input => input.disabled)).toBe(true);
-    expect(counts()).toEqual(['0 из 1', '0 из 3']);
-    expect(groupCount()).toBe('0 из 3');
-
-    group().click();
-    expect(titles().every(input => !input.disabled)).toBe(true);
-    expect(titleOption(series[2]!.id).checked).toBe(false);
-    titleOption(series[1]!.id).click();
-    expect(counts()).toEqual(['0 из 1', '0 из 3']);
-    expect(groupCount()).toBe('1 из 3');
-    titleOption(series[1]!.id).click();
-
-    button('[data-action="confirm-franchise-groups"]').click();
-    const input = store.get('shikimori:42')!.session!.input;
-    expect(input.pendingGroups).toEqual([series.slice(0, 2).map(work => work.id)]);
-    expect(input.pending).toContain(series[2]!.id);
-    finishComparison();
-    expect(store.get('shikimori:42')!.session!.progress.orderedGroups).toContainEqual([series[2]!.id]);
-  });
-
-  it('открывает слияние в сохранённой сессии до первого ответа и сохраняет прежний выбор группы', async () => {
-    const snapshot = await source.load('public-user');
-    const series = snapshot.animes.slice(2);
-    const known = snapshot.animes.slice(0, 2).map(work => work.id);
-    series.forEach(work => { work.franchise = 'example-series'; });
-    snapshot.entries.slice(2).forEach(entry => { entry.originalScore = null; });
-    const collection = createCollection(snapshot, series.map(work => work.id), 'shikimori:42');
-    collection.orderedIds = known;
-    const resumed = beginComparison(collection, 'add');
-    const engine = PairwiseSorterEngine.restore(resumed.session);
-    expect(engine.answer('skip').ok).toBe(true);
-    resumed.session = engine.getState();
-    await store.set(resumed);
+    const ids = snapshot.animes.map(work => work.id);
+    const group = ids.slice(0, 2);
+    const collection = createCollection(snapshot, ids, 'shikimori:42');
+    const engine = new PairwiseSorterEngine({ known: [], pending: ids, queue: ids, pendingGroups: [group] });
+    collection.session = engine.getState();
+    collection.orderedIds = collection.session.progress.orderedIds;
+    expect(await store.set(collection)).toBe('saved');
 
     await startApp();
     button('[data-action="resume-selection"]').click();
     expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('comparison');
-    expect(button('[data-screen="grouping"]').disabled).toBe(false);
-    button('[data-screen="selection"]').click();
-    expect(root.querySelector<HTMLInputElement>('[name="comparison-scenario"]:checked')?.value).toBe('add');
-    button('[data-screen="grouping"]').click();
-    const group = root.querySelector<HTMLInputElement>('input[name="franchise-group"]')!;
-    expect(group.checked).toBe(false);
-    group.click();
-    button('[data-action="confirm-franchise-groups"]').click();
-    const session = store.get('shikimori:42')!.session!;
-    expect(session.input.pendingGroups).toEqual([series.map(work => work.id)]);
-    expect(session.input.known).toEqual(known.map(id => [id]));
-    expect(session.progress.comparisonCount).toBe(0);
+    expect(root.querySelectorAll('.nav-step')).toHaveLength(4);
+    expect(root.querySelector('[data-comparison-carousel]')).not.toBeNull();
+    expect(store.get(collection.id)!.session!.input.pendingGroups).toEqual([group]);
 
-    button('[data-action="answer"][data-answer="left"]').click();
-    expect(button('[data-screen="grouping"]').disabled).toBe(true);
-    button('[data-action="undo-comparison"]').click();
-    expect(button('[data-screen="grouping"]').disabled).toBe(true);
-  });
-
-  it('учитывает новый сезон из набора при слиянии в текущей сессии без ответов', async () => {
-    const snapshot = await source.load('public-user');
-    const series = snapshot.animes.slice(0, 2);
-    series.forEach(work => { work.franchise = 'example-series'; });
-    vi.mocked(source.load).mockResolvedValueOnce(snapshot);
-    await importAndSelect();
-    const added = () => root.querySelector<HTMLInputElement>(`input[name="anime"][value="${series[1]!.id}"]`)!;
-    added().click();
-    button('[data-action="start-comparison"]').click();
-    expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('comparison');
-
-    button('[data-screen="selection"]').click();
-    added().click();
-    button('[data-screen="grouping"]').click();
-    expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('grouping');
-    expect(root.querySelector<HTMLInputElement>('input[name="franchise-group"]')!.checked).toBe(true);
-    button('[data-action="confirm-franchise-groups"]').click();
-    expect(store.get('shikimori:42')!.session!.input.pendingGroups).toEqual([series.map(work => work.id)]);
+    finishComparison();
+    const restored = parseCollectionBackup(serializeCollectionBackup(store.get(collection.id)!));
+    expect(restored.session!.progress.orderedGroups).toContainEqual(group);
+    const rows = [...root.querySelectorAll<HTMLTableRowElement>('[data-ordered-id]')];
+    expect(rows.map(row => row.dataset.orderedId)).toEqual(restored.orderedIds);
+    expect(rows.map(row => row.querySelector('.result-rank')?.textContent)).toEqual(['1', '2', '3', '4']);
   });
 
   it.each(['profile', 'file'] as const)('открывает новый импорт %s отдельно от сохранённого сравнения', async method => {
@@ -267,7 +124,7 @@ describe('сравнение реальной коллекции', () => {
   });
 
   it('показывает состав группы равных и принимает один ответ за всю сторону', async () => {
-    await startSeparateDemoComparison();
+    await startDemoComparison();
     for (let count = 0; count < 3; count++) button('[data-action="answer"][data-answer="tie"]').click();
     button('[data-panel-group="settings"]').click();
     chooseGroupDisplay('list');
@@ -290,7 +147,7 @@ describe('сравнение реальной коллекции', () => {
   });
 
   it('переключает способ показа группы и циклически меняет карточки каждые 2,5 секунды', async () => {
-    await startSeparateDemoComparison();
+    await startDemoComparison();
     button('[data-action="answer"][data-answer="tie"]').click();
     const group = root.querySelector('[data-comparison-carousel]')!;
     const onLeft = group.hasAttribute('data-comparison-left');
@@ -459,7 +316,7 @@ describe('сравнение реальной коллекции', () => {
   });
 
   it('открывает размещённые тайтлы и возвращается к той же паре', async () => {
-    await startSeparateDemoComparison();
+    await startDemoComparison();
     button('[data-action="answer"][data-answer="tie"]').click();
     const compareLeft = () => root.querySelector('[data-comparison-left]')?.getAttribute('data-comparison-left');
     const left = compareLeft();
@@ -844,12 +701,10 @@ async function startApp(): Promise<void> {
 }
 
 /** Запускает демонстрацию с отдельным сравнением каждого тайтла. */
-async function startSeparateDemoComparison(): Promise<void> {
+async function startDemoComparison(): Promise<void> {
   button('[data-action="load-demo"]').click();
   await vi.waitFor(() => expect(root.querySelectorAll('.anime-choice')).toHaveLength(9));
   button('[data-action="start-comparison"]').click();
-  button('[data-action="toggle-franchise-groups"]').click();
-  button('[data-action="confirm-franchise-groups"]').click();
 }
 
 /** Загружает публичный список, выбирает его и запускает настоящий движок. */
@@ -860,13 +715,13 @@ async function importAndStart(): Promise<void> {
 }
 
 /** Загружает публичный список и отмечает доступные произведения. */
-async function importAndSelect(expectedCount = 4): Promise<void> {
+async function importAndSelect(): Promise<void> {
   const method = root.querySelector<HTMLSelectElement>('#import-method')!;
   method.value = 'profile';
   method.dispatchEvent(new Event('change', { bubbles: true }));
   root.querySelector<HTMLInputElement>('#profile-input')!.value = 'public-user';
   root.querySelector<HTMLFormElement>('#profile-form')!.requestSubmit();
-  await vi.waitFor(() => { expect(root.querySelectorAll('.anime-choice')).toHaveLength(expectedCount); expect(root.querySelector('[data-action="cancel-import"]')).toBeNull(); });
+  await vi.waitFor(() => { expect(root.querySelectorAll('.anime-choice')).toHaveLength(4); expect(root.querySelector('[data-action="cancel-import"]')).toBeNull(); });
   button('[data-action="select-all"]').click();
 }
 

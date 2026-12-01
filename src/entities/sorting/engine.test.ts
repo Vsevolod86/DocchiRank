@@ -53,9 +53,10 @@ describe('контракты и оценки вопросов', () => {
     }
   });
 
-  it('сравнивает стартовые группы целиком и восстанавливает их', () => {
+  it('восстанавливает стартовые группы сохранённой сессии и сохраняет их при правке набора', () => {
     const pending = [1, 2, 3, 4, 5].map(id => item(id));
-    const engine = new PairwiseSorterEngine({ known: [], pending, pendingGroups: [['2', '1'], ['4', '3']] });
+    const ids = pending.map(work => work.id);
+    const engine = new PairwiseSorterEngine({ known: [], pending: ids, queue: ids, pendingGroups: [['2', '1'], ['4', '3']] });
     expect(engine.getState().history).toEqual([]);
     expect(engine.getView().comparisonTotal).toBe(8);
     expect(engine.getView().remainingEstimate).toBeLessThan(

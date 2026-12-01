@@ -4,20 +4,20 @@
 @import url('./shared/ui/input.css');
 @import url('./shared/ui/card.css');
 
-:root:has(#app :is([data-screen="selection"], [data-screen="grouping"], [data-screen="result"])[aria-current="step"]) {
+:root:has(#app :is([data-screen="selection"], [data-screen="result"])[aria-current="step"]) {
     scrollbar-gutter: stable;
     background-color: var(--surface);
 }
 
-#app:has(:is([data-screen="selection"], [data-screen="grouping"], [data-screen="result"])[aria-current="step"]) {
+#app:has(:is([data-screen="selection"], [data-screen="result"])[aria-current="step"]) {
     background-color: var(--canvas);
 }
 
-:root:not(:has(#app :is([data-screen="selection"], [data-screen="grouping"], [data-screen="result"])[aria-current="step"])) {
+:root:not(:has(#app :is([data-screen="selection"], [data-screen="result"])[aria-current="step"])) {
     scrollbar-width: none;
 }
 
-:root:not(:has(#app :is([data-screen="selection"], [data-screen="grouping"], [data-screen="result"])[aria-current="step"]))::-webkit-scrollbar {
+:root:not(:has(#app :is([data-screen="selection"], [data-screen="result"])[aria-current="step"]))::-webkit-scrollbar {
     display: none;
 }
 

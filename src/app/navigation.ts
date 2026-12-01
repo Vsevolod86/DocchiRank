@@ -1,14 +1,13 @@
-import { canStartComparison, comparisonFranchises, comparisonSelection, regroupingFranchises } from '../entities/collection/comparison';
+import { canStartComparison } from '../entities/collection/comparison';
 import type { Collection } from '../entities/collection/model';
 import type { CollectionCommands } from '../features/collection/collection-commands';
 import type { ComparisonScenario } from '../features/collection/comparison-scenarios';
 
-export type Screen = 'import' | 'selection' | 'grouping' | 'comparison' | 'result';
+export type Screen = 'import' | 'selection' | 'comparison' | 'result';
 
 const screens = [
     { id: 'import', title: 'Импорт', caption: 'Загрузи список', icon: '<path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5"/>' },
     { id: 'selection', title: 'Набор', caption: 'Выбери произведения', icon: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="m14 17 3 3 5-6"/>' },
-    { id: 'grouping', title: 'Слияние', caption: 'Объедини тайтлы серии', icon: '<rect x="2" y="4" width="7" height="10" rx="2"/><rect x="15" y="4" width="7" height="10" rx="2"/><path d="M5.5 14v3a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3m-6.5 5v3"/>' },
     { id: 'comparison', title: 'Сравнение', caption: 'Выбери из двух', icon: '<rect x="2" y="5" width="8" height="14" rx="2"/><rect x="14" y="5" width="8" height="14" rx="2"/>' },
     { id: 'result', title: 'Результат', caption: 'Порядок и оценки', icon: '<path d="M8 5h13M8 12h10M8 19h7M3 5h.01M3 12h.01M3 19h.01"/>' },
 ] as const;
@@ -58,21 +57,15 @@ export function screenFromAttribute(value: string | undefined): Screen | undefin
 }
 
 /** Вычисляет доступность шагов и нового сравнения по состоянию коллекции. */
-export function navigationAvailability(screen: Screen, collection: Collection | null, scenario: ComparisonScenario, loading: boolean) {
+export function navigationAvailability(collection: Collection | null, scenario: ComparisonScenario, loading: boolean) {
     const ready = !loading;
     const hasSession = Boolean(collection?.session);
     const canCompare = collection !== null && canStartComparison(collection, scenario);
-    const mayRegroup = collection !== null && (screen === 'comparison'
-        || screen === 'selection' && comparisonSelection(collection).scenario === scenario);
-    const canGroup = screen === 'grouping'
-        || mayRegroup && regroupingFranchises(collection).length > 0
-        || screen === 'selection' && collection !== null && canCompare && comparisonFranchises(collection, scenario).length > 0;
     return {
         canCompare,
         screens: {
             import: ready,
             selection: ready && collection !== null,
-            grouping: ready && canGroup,
             comparison: ready && (hasSession || canCompare),
             result: ready && hasSession,
         },

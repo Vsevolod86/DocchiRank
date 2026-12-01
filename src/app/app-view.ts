@@ -2,7 +2,6 @@ import type { Collection } from '../entities/collection/model';
 import { resultViewData } from '../features/collection/result-view-data';
 import { comparisonPage } from '../pages/comparison';
 import type { ComparisonPanelOptions } from '../pages/comparison-panel';
-import { groupingPage } from '../pages/grouping';
 import { importPage } from '../pages/import';
 import type { PageView } from '../pages/page-view';
 import { resultPage } from '../pages/result';
@@ -24,7 +23,7 @@ export interface AppView extends PageView {
 
 /** Соединяет выбранную страницу с актуальным состоянием оболочки. */
 export function prepareAppView(screen: Screen, collection: Collection | null, state: ViewState): AppView {
-  const { screens, canCompare } = navigationAvailability(screen, collection, state.scenario, state.import.loading);
+  const { screens, canCompare } = navigationAvailability(collection, state.scenario, state.import.loading);
   const page = preparePage(screen, collection, state, canCompare);
   return {
     ...page,
@@ -55,10 +54,6 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
       collections: state.collections, resumeCollectionId: state.resumeCollectionId,
       importMode: state.importMode, import: state.import,
     }, state.backup, stepIcon('import'));
-  }
-
-  if (screen === 'grouping') {
-    return groupingPage(collection, state.franchiseSetup ?? [], { displayFields, comparisonError }, settings);
   }
 
   const panel: ComparisonPanelOptions = {

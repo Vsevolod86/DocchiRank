@@ -9,7 +9,6 @@ export function normalizeSessionInput(input: EngineInput | SessionInput): Sessio
       known: input.known.map(group => group.map(item => item.id)),
       pending: input.pending.map(item => item.id),
       queue: priorOrder(input.pending).map(item => item.id),
-      ...(input.pendingGroups?.length ? { pendingGroups: structuredClone(input.pendingGroups) } : {}),
     };
   }
 
@@ -49,10 +48,9 @@ export function validateInput(value: unknown): asserts value is EngineInput {
     group.forEach(check);
   }
   input.pending.forEach(check);
-  validatePendingGroups(input.pendingGroups, new Set(input.pending.map(item => item.id)));
 }
 
-/** Каждая стартовая группа состоит из уникальных ID очереди и содержит минимум два тайтла. */
+/** Проверяет состав стартовых групп в сохранённой сессии. */
 function validatePendingGroups(groups: unknown, pending: ReadonlySet<string>): void {
   if (groups === undefined) return;
   if (!Array.isArray(groups)) throw new Error('Неверные стартовые группы.');

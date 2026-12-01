@@ -1,7 +1,6 @@
-import type { Collection, ComparisonMode, WorkId } from './model';
+import type { Collection, ComparisonMode } from './model';
 import { ratingAssignments } from './ratings';
 import { PairwiseSorterEngine } from '../sorting/engine';
-import { comparisonActionCount } from '../sorting/journal';
 import type { EngineView, Item, SortingSession } from '../sorting/session';
 import { SORTING_SETTINGS } from '../../config/sorting';
 
@@ -25,25 +24,8 @@ export function comparisonCandidates(collection: Collection, scenario: 'review' 
   return new Set(collection.entries.filter(entry => !ordered.has(entry.animeId)).map(entry => entry.animeId));
 }
 
-/** Тайтлы одного каталога Shikimori, участвующие в новом цикле сравнения. */
-export interface FranchiseGroup { key: string; ids: WorkId[] }
-
-/** Ищет серии только среди тайтлов, которым предстоит определить место. */
-export function comparisonFranchises(collection: Collection, scenario: ComparisonMode): FranchiseGroup[] {
-  const candidates = scenario === 'new' ? null : comparisonCandidates(collection, scenario);
-  return franchisesForTitles(collection, collection.selectedIds.filter(id => !candidates || candidates.has(id)));
-}
-
-/** Возвращает серии из очереди текущей сессии до первого ответа, включая правки набора. */
-export function regroupingFranchises(collection: Collection): FranchiseGroup[] {
-  const session = collection.session;
-  if (!session?.progress.current || !canRegroup(session)) return [];
-  return franchisesForTitles(collection, comparisonPendingIds(collection, session));
-}
-
-/** Начинает новый цикл, сохраняя готовую базу и подтверждённые группы новых тайтлов. */
-export function beginComparison(collection: Collection, scenario: ComparisonMode, chosenIds = collection.selectedIds,
-  pendingGroups?: string[][]): Collection {
+/** Начинает новый цикл сравнения, сохраняя готовую базу. */
+export function beginComparison(collection: Collection, scenario: ComparisonMode, chosenIds = collection.selectedIds): Collection {
   const listed = new Set(collection.entries.map(entry => entry.animeId));
   if (chosenIds.length === 0 || new Set(chosenIds).size !== chosenIds.length || chosenIds.some(id => !listed.has(id))) {
     throw new Error('Выбери хотя бы одно произведение из списка.');
@@ -65,7 +47,6 @@ export function beginComparison(collection: Collection, scenario: ComparisonMode
   const engine = new PairwiseSorterEngine({
     known: knownIds.map(group => group.map(item)),
     pending: pendingIds.map(item),
-    ...(pendingGroups?.length ? { pendingGroups } : {}),
   });
   const ratingTransition = collection.ratingTransition
     ? { ...structuredClone(collection.ratingTransition), changedIds: [...new Set([...collection.ratingTransition.changedIds, ...pendingIds])] }
@@ -99,18 +80,14 @@ export function comparisonSelection(collection: Collection): NonNullable<Collect
     : { ids: collection.selectedIds });
 }
 
-/** Применяет правки набора и подтверждённые до первого ответа группы. */
-export function updateComparisonSelection(collection: Collection, pendingGroups?: string[][]): Collection {
+/** Применяет правки набора с сохранением ответов по оставшимся тайтлам. */
+export function updateComparisonSelection(collection: Collection): Collection {
   const session = collection.session;
   if (!session?.progress.current) return collection;
-  if (pendingGroups !== undefined && !canRegroup(session)) {
-    throw new Error('Группы можно изменить до первого ответа.');
-  }
-  const groupsChanged = pendingGroups !== undefined && JSON.stringify(pendingGroups) !== JSON.stringify(session.input.pendingGroups ?? []);
   const previousSelection = comparisonSelection(collection);
   const before = new Set(previousSelection.ids);
   const selected = new Set(collection.selectedIds);
-  if (!groupsChanged && before.size === selected.size && [...before].every(id => selected.has(id))) return collection;
+  if (before.size === selected.size && [...before].every(id => selected.has(id))) return collection;
 
   const known = new Set(session.input.known.flat());
   const pending = new Set(comparisonPendingIds(collection, session));
@@ -118,10 +95,10 @@ export function updateComparisonSelection(collection: Collection, pendingGroups?
 
   const updated = structuredClone(collection);
   updated.comparisonSelection = { ...previousSelection, ids: [...selected] };
-  if (!groupsChanged && pending.size === session.input.pending.length && session.input.pending.every(id => pending.has(id))) return updated;
+  if (pending.size === session.input.pending.length && session.input.pending.every(id => pending.has(id))) return updated;
 
   const item = comparisonItemLookup(collection);
-  const engine = PairwiseSorterEngine.restore(session).withPending([...pending].map(item), pendingGroups);
+  const engine = PairwiseSorterEngine.restore(session).withPending([...pending].map(item));
   updated.session = engine.getState();
   if (updated.archivedSessions) updated.archivedSessions = trimComparisonArchive(updated.archivedSessions, updated.session.history.length);
   updated.orderedIds = updated.session.progress.orderedIds;
@@ -147,11 +124,6 @@ export function trimComparisonArchive(archive: readonly SortingSession[], curren
   return recent.reverse();
 }
 
-/** Считает возможность слияния по ответам всей сессии, включая свёрнутый журнал. */
-function canRegroup(session: SortingSession): boolean {
-  return (session.checkpoint?.comparisonCount ?? 0) + comparisonActionCount(session.history) === 0;
-}
-
 /** Определяет очередь текущей сессии с учётом ещё не применённых отметок. */
 function comparisonPendingIds(collection: Collection, session: SortingSession): string[] {
   const previous = comparisonSelection(collection);
@@ -166,19 +138,6 @@ function comparisonPendingIds(collection: Collection, session: SortingSession): 
     if (!before.has(id) && !known.has(id) && (!candidates || candidates.has(id))) pending.add(id);
   }
   return [...pending];
-}
-
-/** Собирает только серии с двумя или более тайтлами из переданной очереди. */
-function franchisesForTitles(collection: Collection, ids: readonly string[]): FranchiseGroup[] {
-  const selected = new Set(ids);
-  const groups = new Map<string, FranchiseGroup>();
-  for (const work of collection.animes) {
-    if (!work.franchise || !selected.has(work.id)) continue;
-    const group = groups.get(work.franchise);
-    if (group) group.ids.push(work.id);
-    else groups.set(work.franchise, { key: work.franchise, ids: [work.id] });
-  }
-  return [...groups.values()].filter(group => group.ids.length > 1);
 }
 
 /** Готовит неизменяемый снимок тайтла для движка по данным текущей коллекции. */

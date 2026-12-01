@@ -124,19 +124,9 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const collection = commands.collection;
     const destination = screenFromAttribute(target.dataset.screen);
     if (destination) {
-      const { screens } = navigationAvailability(navigation.screen, collection, state.scenario, imports.status.loading);
+      const { screens } = navigationAvailability(collection, state.scenario, imports.status.loading);
       if (!screens[destination]) return;
-      if (destination === 'grouping') {
-        if (navigation.screen === 'grouping') return;
-        const mayRegroup = collection && (navigation.screen === 'comparison' || comparisonSelection(collection).scenario === state.scenario);
-        if (mayRegroup && commands.prepareRegrouping()) {
-          changeScreen('grouping');
-          render(true);
-        } else startComparison();
-        return;
-      }
       if (destination === 'comparison') {
-        if (navigation.screen === 'grouping') { startComparison(undefined, true); return; }
         if (!collection?.session) { startComparison(); return; }
         if (navigation.screen === 'selection') { resumeComparison(); return; }
       }
@@ -155,12 +145,6 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if (!collection) return;
     if (handleRatingAction(target)) return;
     if (target.dataset.action === 'start-comparison') { startComparison(); return; }
-    if (target.dataset.action === 'confirm-franchise-groups') { startComparison(undefined, true); return; }
-    if (target.dataset.action === 'toggle-franchise-groups' && commands.view.franchiseSetup) {
-      commands.setFranchiseGroups(!commands.view.franchiseSetup.every(group => group.checked));
-      render();
-      return;
-    }
     if (target.dataset.action === 'resume-comparison') { resumeComparison(); return; }
     if (target.dataset.action === 'reposition' && target.dataset.reviewId) { startComparison(target.dataset.reviewId); return; }
     if (target.dataset.action === 'export-collection') { exportCollection(); return; }
@@ -252,10 +236,8 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   }
 
   /** Открывает выбранный сценарий, сохраняя сессию и стартовые оценки вместе. */
-  function startComparison(reviewId?: string, confirmed = false): void {
-    const result = commands.startComparison(state.scenario, reviewId, confirmed);
-    if (result === 'grouping') changeScreen('grouping');
-    else if (result === 'started') {
+  function startComparison(reviewId?: string): void {
+    if (commands.startComparison(state.scenario, reviewId)) {
       changeScreen(navigation.comparisonProgressScreen);
       void saveSelection();
     }
@@ -510,16 +492,6 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const collection = commands.collection;
     if (!(event.target instanceof HTMLInputElement) || !collection) return;
     const input = event.target;
-    if (input.name === 'franchise-group' && commands.view.franchiseSetup) {
-      commands.setFranchiseGroups(input.checked, input.value);
-      render();
-      return;
-    }
-    if (input.name === 'franchise-title' && commands.view.franchiseSetup) {
-      commands.setFranchiseTitle(input.value, input.checked);
-      render();
-      return;
-    }
     if (input.name === 'score-unrated') {
       state.filters.score = { ...state.filters.score, unratedOnly: input.checked };
       render();
@@ -604,7 +576,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const collection = commands.collection;
     if (!collection) return;
     const { selected, countLabel, actionLabel } = selectionDetails(collection, state.filters, state.scenario);
-    const { screens, canCompare } = navigationAvailability(navigation.screen, collection, state.scenario, imports.status.loading);
+    const { screens, canCompare } = navigationAvailability(collection, state.scenario, imports.status.loading);
     const count = root.querySelector('#selection-count');
     if (count) count.textContent = countLabel;
     const selectAll = root.querySelector<HTMLButtonElement>('[data-action="select-all"]');
@@ -643,7 +615,6 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
 
   /** Применяет переход и сообщает, нужно ли сохранить стартовые оценки. */
   function changeScreen(destination: Screen): boolean {
-    if (destination !== 'grouping') commands.cancelFranchiseSetup();
     navigation.show(destination);
     return initializeResult();
   }

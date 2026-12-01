@@ -103,11 +103,11 @@ export class PairwiseSorterEngine {
     return this.restore(value).getState();
   }
 
-  /** Пересчитывает очередь, сохраняя ответы по оставшимся парам и принимая новые стартовые группы. */
-  withPending(pending: readonly Item[], confirmedGroups?: string[][]): PairwiseSorterEngine {
+  /** Пересчитывает очередь, сохраняя ответы и стартовые группы из прежней сессии. */
+  withPending(pending: readonly Item[]): PairwiseSorterEngine {
     const pendingIds = pending.map(item => item.id);
     const selected = new Set(pendingIds);
-    const pendingGroups = confirmedGroups ?? this.input.pendingGroups?.map(group => group.filter(id => selected.has(id))).filter(group => group.length > 1);
+    const pendingGroups = this.input.pendingGroups?.map(group => group.filter(id => selected.has(id))).filter(group => group.length > 1);
     const engine = new PairwiseSorterEngine({
       known: this.input.known,
       pending: pendingIds,

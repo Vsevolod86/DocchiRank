@@ -20,34 +20,39 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
     dialog.setAttribute('aria-labelledby', 'shikimori-export-heading');
     const profile = collection.profile;
     const media = listMedia(collection);
-    const list = media === 'manga' ? 'манги и ранобэ' : 'аниме';
     const progress = media === 'manga' ? 'глав и томов' : 'просмотренных серий';
     const suggestedNickname = profile.source === 'shikimori' || profile.source === 'shikimori-json' ? profile.nickname : '';
+    const stepStatus = '<span class="visually-hidden shikimori-export-step-status">Шаг выполнен</span>';
     dialog.innerHTML = `<header class="shikimori-export-header">
-      <h2 id="shikimori-export-heading">Скачать оценки в Shikimori</h2>
-      <p class="small muted">Четыре простых шага для синхронизации оценок:</p>
+      <h2 id="shikimori-export-heading">Сохранить оценки в Shikimori</h2>
+      <p class="small muted">Четыре шага для синхронизации оценок:</p>
     </header>
     <ol class="small shikimori-export-steps">
       <li aria-current="step">
-        <p><strong class="shikimori-export-step-title">Исходный список.</strong> Укажи ник или ссылку на профиль и скачай json-список из Shikimori.</p>
+        <p><strong class="shikimori-export-step-title">Проверка профиля</strong>${stepStatus}</p>
+        <p>Укажи ник или ссылку на профиль Shikimori.</p>
         <form id="shikimori-export-profile-form">
           <div class="shikimori-export-profile-field">
             ${renderShikimoriProfileField({ id: 'shikimori-export-nickname', value: suggestedNickname, describedBy: 'shikimori-export-profile-status' })}
             ${renderButton({ label: 'Проверить', variant: 'secondary', type: 'submit' })}
           </div>
           <p id="shikimori-export-profile-status" role="status" hidden></p>
-          <a class="shikimori-export-link" id="shikimori-export-source" target="_blank" rel="noopener noreferrer" hidden>Открыть экспорт на Shikimori</a>
         </form>
       </li>
       <li>
-        <p><strong class="shikimori-export-step-title">Выбор файла.</strong> Загрузи список, скачанный из Shikimori.</p>
+        <div class="shikimori-export-step-row">
+          <div class="shikimori-export-step-copy">
+            <p><strong class="shikimori-export-step-title">Исходный список</strong>${stepStatus}</p>
+            <p>Скачай список тайтлов из Shikimori в формате <strong>JSON</strong>.</p>
+          </div>
+          <a class="button primary" id="shikimori-export-source" role="link" aria-disabled="true" target="_blank" rel="noopener noreferrer">Скачать исходный JSON</a>
+        </div>
         <form id="shikimori-export-file-form">
-          <label for="shikimori-export-input">Исходная выгрузка ${list}</label>
+          <label for="shikimori-export-input">Загрузи скачанный файл</label>
           ${renderInput({
         type: 'file', accept: '.json,application/json', appearance: 'outlined', required: true,
         attributes: { id: 'shikimori-export-input' },
     })}
-          <p class="shikimori-export-note muted">Сохрани исходный список, чтобы при необходимости восстановить прежние оценки.</p>
           <div class="shikimori-export-warning" role="status" hidden>
             <p>В исходном файле нет этих тайтлов. В обновлённый файл они попадут со статусом «Запланировано» и нулём ${progress}.</p>
             <ul></ul>
@@ -56,9 +61,9 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         </form>
       </li>
       <li>
-        <div class="shikimori-export-download">
-          <div class="shikimori-export-download-copy">
-            <p><strong class="shikimori-export-step-title">Скачать обновлённые оценки.</strong></p>
+        <div class="shikimori-export-step-row">
+          <div class="shikimori-export-step-copy">
+            <p><strong class="shikimori-export-step-title">Скачать обновлённые оценки</strong>${stepStatus}</p>
             <p class="shikimori-export-note muted">DocchiRank обрабатывает файл локально, в твоём браузере.</p>
           </div>
           ${renderButton({
@@ -69,8 +74,13 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         <p id="shikimori-export-download-status" role="status" hidden></p>
       </li>
       <li>
-        <p><strong class="shikimori-export-step-title">Импорт.</strong> Загрузи обновлённый файл в Shikimori по ссылке, которая появится после скачивания.</p>
-        <a class="shikimori-export-link" id="shikimori-export-import" target="_blank" rel="noopener noreferrer" hidden>Открыть импорт на Shikimori</a>
+        <div class="shikimori-export-step-row">
+          <div class="shikimori-export-step-copy">
+            <p><strong class="shikimori-export-step-title">Импорт в Shikimori</strong>${stepStatus}</p>
+            <p>Открой страницу импорта и загрузи обновлённый файл.</p>
+          </div>
+          <a class="button primary" id="shikimori-export-import" role="link" aria-disabled="true" target="_blank" rel="noopener noreferrer">Загрузить в Shikimori</a>
+        </div>
       </li>
     </ol>
     <footer class="shikimori-export-footer">
@@ -96,15 +106,17 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
     const warning = dialog.querySelector<HTMLElement>('.shikimori-export-warning')!;
     const missingTitles = warning.querySelector('ul')!;
     let checking: AbortController | null = null;
+    let profileUrl: string | null = null;
     let prepared: { file: File; result: ReturnType<typeof updateShikimoriExport> } | null = null;
     let downloadStarted = false;
     let downloadTimer: ReturnType<typeof setTimeout> | null = null;
 
     /** Отмечает выполненные действия и выделяет первый незавершённый шаг. */
     function updateSteps(): void {
-        const completed = [!exportLink.hidden, prepared !== null, downloadStarted, false];
+        const completed = [profileUrl !== null, prepared !== null, downloadStarted, false];
         const current = completed.indexOf(false);
-        importLink.hidden = exportLink.hidden || !downloadStarted;
+        setLinkTarget(exportLink, profileUrl ? `${profileUrl}/list_export` : null);
+        setLinkTarget(importLink, profileUrl && downloadStarted ? `${profileUrl}/list_imports/new` : null);
         steps.forEach((step, index) => {
             step.toggleAttribute('data-complete', completed[index] === true);
             if (index === current) step.setAttribute('aria-current', 'step');
@@ -112,7 +124,7 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         });
     }
 
-    /** Создаёт ссылки по каноническому нику из API и показывает импорт после скачивания. */
+    /** Включает ссылку на экспорт после проверки канонического ника из API. */
     async function verifyNickname(): Promise<void> {
         if (checking || !nickname.value.trim()) return;
         const controller = new AbortController();
@@ -126,10 +138,7 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
             const account = await source.lookupProfile(profileNickname, { signal: controller.signal });
             if (controller.signal.aborted || !dialog.open) return;
             nickname.value = account.nickname;
-            const profileUrl = `${SHIKIMORI_ORIGIN}/${encodeURIComponent(account.nickname)}`;
-            exportLink.href = `${profileUrl}/list_export`;
-            importLink.href = `${profileUrl}/list_imports/new`;
-            exportLink.hidden = false;
+            profileUrl = `${SHIKIMORI_ORIGIN}/${encodeURIComponent(account.nickname)}`;
             profileStatus.hidden = true;
             updateSteps();
         } catch (error) {
@@ -139,7 +148,7 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         } finally {
             if (checking === controller) {
                 checking = null;
-                verify.disabled = !exportLink.hidden;
+                verify.disabled = profileUrl !== null;
             }
         }
     }
@@ -203,9 +212,8 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         checking = null;
         verify.disabled = false;
         nickname.removeAttribute('aria-invalid');
-        profileStatus.hidden = exportLink.hidden = true;
-        exportLink.removeAttribute('href');
-        importLink.removeAttribute('href');
+        profileStatus.hidden = true;
+        profileUrl = null;
         updateSteps();
     });
     dialog.querySelector('[data-close-export]')!.addEventListener('click', () => dialog.close());
@@ -233,6 +241,17 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
     document.body.append(dialog);
     dialog.showModal();
     void verifyNickname();
+}
+
+/** Включает видимую ссылку только при наличии адреса перехода. */
+function setLinkTarget(link: HTMLAnchorElement, target: string | null): void {
+    if (target === null) {
+        link.removeAttribute('href');
+        link.setAttribute('aria-disabled', 'true');
+    } else {
+        link.href = target;
+        link.removeAttribute('aria-disabled');
+    }
 }
 
 /** Показывает уведомление при первом скачивании, затем применяет вероятность повторного показа. */

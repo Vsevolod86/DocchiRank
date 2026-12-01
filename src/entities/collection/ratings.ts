@@ -5,14 +5,10 @@ export type RatingThreshold = Exclude<Score, 1>;
 export type RatingCutoffs = Record<RatingThreshold, number>;
 export const RATING_THRESHOLDS: readonly RatingThreshold[] = [10, 9, 8, 7, 6, 5, 4, 3, 2];
 
-/** Неразрешённая вставка класса между двумя соседними оценёнными интервалами. */
-export interface PendingRating { ids: string[]; above: Score; below: Score }
-
 /** Результат согласования старых оценок с новым порядком без переоценки неподвижной базы. */
 export interface ReconciledRatings {
   scale: RatingScale;
   assignments: Record<string, Score>;
-  pending: PendingRating[];
   conflict: string | null;
 }
 
@@ -125,23 +121,23 @@ export function presetRatingCutoffs(groups: readonly (readonly string[])[], pres
   return cutoffs;
 }
 
-/** Размещает новые и пересматриваемые классы в старых интервалах, запрашивая выбор только на стыках. */
+/** Сохраняет оценки базы и на стыке назначает больший из двух соседних баллов. */
 export function reconcileRatings(groups: readonly (readonly string[])[], scale: RatingScale, transition: RatingTransition,
   choices: Readonly<Record<string, Score>> = transition.choices ?? {}): ReconciledRatings {
   validateGroups(groups);
   if (new Set(transition.changedIds).size !== transition.changedIds.length) throw new Error('Повторные ID при переносе оценок.');
   for (const score of [...Object.values(transition.scores), ...Object.values(choices)]) validateScore(score);
   const assignments: Record<string, Score> = {};
-  const pending: PendingRating[] = [];
-  if (groups.length === 0) return { scale: scaleFromCutoffs([], emptyCutoffs()), assignments, pending, conflict: null };
+  if (groups.length === 0) return { scale: scaleFromCutoffs([], emptyCutoffs()), assignments, conflict: null };
   const unchanged = new Set(groups.flat().filter(id => !transition.changedIds.includes(id)));
   const grades = groups.map(group => {
     const known = [...new Set(group.filter(id => unchanged.has(id)).map(id => transition.scores[id]).filter((score): score is Score => score !== undefined))];
     return known;
   });
-  const result = (conflict: string | null): ReconciledRatings => ({ scale: structuredClone(scale), assignments, pending, conflict });
+  const result = (conflict: string | null): ReconciledRatings => ({ scale: structuredClone(scale), assignments, conflict });
   if (grades.some(values => values.length > 1)) return result('Новый класс равных объединяет разные прежние оценки. Настрой границы вручную.');
   if (!grades.some(values => values.length > 0)) return result('Список изменился, и оценки нужно выставить заново.');
+  let previousScore = 10;
   for (let index = 0; index < groups.length; index++) {
     const group = groups[index]!;
     let score = grades[index]![0];
@@ -152,23 +148,17 @@ export function reconcileRatings(groups: readonly (readonly string[])[], scale: 
       else {
         const selected = [...new Set(group.map(id => choices[id]).filter((value): value is Score => value !== undefined))];
         if (selected.length > 1 || selected.some(value => value !== above && value !== below)) return result('Выбери одну из соседних оценок для всего класса равных.');
-        score = selected[0];
-        if (score === undefined) pending.push({ ids: [...group], above, below });
+        // Ранее сохранённый выбор нижнего балла ограничивает следующие вставки в том же интервале.
+        score = selected[0] ?? (previousScore === below ? below : above);
       }
     }
-    if (score !== undefined) for (const id of group) assignments[id] = score;
-  }
-  let previousScore = 10;
-  for (const group of groups) {
-    const score = assignments[group[0]!];
-    if (score === undefined) continue;
-    if (score > previousScore) return result('Выбранные интервалы нарушают порядок оценок. Измени выбор на границе.');
+    if (score > previousScore) return result('Выбранные интервалы нарушают порядок оценок. Проверь прежние оценки.');
+    for (const id of group) assignments[id] = score;
     previousScore = score;
   }
-  if (pending.length > 0) return result(null);
   const cutoffs = emptyCutoffs();
   for (const threshold of RATING_THRESHOLDS) cutoffs[threshold] = groups.flat().filter(id => assignments[id]! >= threshold).length;
-  return { scale: scaleFromCutoffs(groups, cutoffs), assignments, pending, conflict: null };
+  return { scale: scaleFromCutoffs(groups, cutoffs), assignments, conflict: null };
 }
 
 /** Проверяет диапазоны и целостность неделимых классов на публичной границе. */

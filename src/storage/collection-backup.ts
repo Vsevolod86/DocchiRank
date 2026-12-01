@@ -86,7 +86,7 @@ function validateCollection(value: unknown, stored = false): Collection {
   const ratings = readRatings(data.ratings, listed);
   const ratingTransition = data.ratingTransition === undefined ? undefined : readRatingTransition(data.ratingTransition, listed);
   if (!ratingTransition && session && session.progress.pendingIds.length === 0) {
-    scaleToCutoffs(session.progress.orderedGroups, ratings);
+    scaleToCutoffs(orderedIds.map(id => [id]), ratings);
   }
   return {
     ...collection, name: data.name, orderedIds: [...orderedIds], session, ratings,

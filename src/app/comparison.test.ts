@@ -40,7 +40,7 @@ beforeEach(async () => {
 afterEach(() => { document.body.innerHTML = ''; vi.restoreAllMocks(); });
 
 describe('сравнение реальной коллекции', () => {
-  it('предлагает серии от меньших к большим и применяет отмеченные группы после подтверждения', async () => {
+  it('сравнивает отмеченные серии целиком и разделяет их на отдельные места в результате', async () => {
     const snapshot = await source.load('public-user');
     snapshot.animes.push({ ...LIST_FIXTURE.animes[4]! });
     snapshot.entries.push({ ...LIST_FIXTURE.entries[4]! });
@@ -107,10 +107,9 @@ describe('сравнение реальной коллекции', () => {
     const restored = parseCollectionBackup(serializeCollectionBackup(collection()));
     expect(restored.session?.progress.orderedGroups).toContainEqual(included);
     expect(restored.session?.progress.orderedGroups).toHaveLength(4);
-    const rows = included.map(id => root.querySelector<HTMLSelectElement>(`[data-rating-id="${id}"]`)!.value);
-    expect(rows[0]).toBe(rows[1]);
-    const resultGroup = root.querySelector(`[data-ordered-id="${included[0]}"]`)!.closest('tbody')!;
-    expect([...resultGroup.querySelectorAll('tr')].map(row => row.dataset.orderedId)).toEqual([...included].reverse());
+    const rows = [...root.querySelectorAll<HTMLTableRowElement>('[data-ordered-id]')];
+    expect(rows.map(row => row.dataset.orderedId)).toEqual(restored.orderedIds);
+    expect(rows.map(row => row.querySelector('.result-rank')?.textContent)).toEqual(['1', '2', '3', '4', '5']);
   });
   it('передаёт в стартовую группу только отмеченные тайтлы и сохраняет выбор при отключении группы', async () => {
     const snapshot = await source.load('public-user');
@@ -300,10 +299,12 @@ describe('сравнение реальной коллекции', () => {
     expect(dates[0]).toBeLessThan(dates[1]!);
     const firstWork = slideIds[0];
     button('[data-panel-group="settings"]').click();
-    expect(root.querySelector<HTMLOptionElement>('select[name="comparison-group-display"] option[selected]')?.value).toBe('representative');
+    expect(root.querySelector<HTMLOptionElement>('select[name="comparison-group-display"] option[selected]')?.value).toBe('carousel');
+    expect(group.querySelector('.comparison-carousel-pause')).not.toBeNull();
 
     vi.useFakeTimers();
     try {
+      chooseGroupDisplay('representative');
       const manual = root.querySelector('[data-comparison-carousel]')!;
       expect(manual.querySelector('[data-carousel-slide]:not([hidden]) [data-carousel-work]')?.getAttribute('data-carousel-work')).toBe(firstWork);
       expect(manual.querySelector('.comparison-carousel-pause')).toBeNull();

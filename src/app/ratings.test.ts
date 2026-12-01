@@ -4,7 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { LIST_FIXTURE } from './list-fixture';
 import { createCollection } from '../entities/collection/collection';
 import type { Collection } from '../entities/collection/model';
-import { ratingAssignments, scaleToCutoffs } from '../entities/collection/ratings';
+import { ratingAssignments } from '../entities/collection/ratings';
 import type { ListMetadataSource } from '../integrations/list-source';
 import { demoSource } from '../integrations/demo';
 import { ImportError } from '../integrations/shikimori-data';
@@ -64,17 +64,28 @@ describe('границы оценок результата', () => {
     const importLink = dialog.querySelector<HTMLAnchorElement>('#shikimori-export-import')!;
     const steps = dialog.querySelectorAll('.shikimori-export-steps > li');
     expect(dialog.querySelector('[aria-current="step"]')).toBe(steps[0]);
-    await vi.waitFor(() => expect(exportLink.hidden).toBe(false));
+    expect(steps).toHaveLength(4);
+    expect(exportLink.hidden || importLink.hidden).toBe(false);
+    expect(exportLink.getAttribute('aria-disabled')).toBe('true');
+    expect(exportLink.hasAttribute('href')).toBe(false);
+    expect(importLink.hasAttribute('href')).toBe(false);
+    await vi.waitFor(() => expect(exportLink.hasAttribute('aria-disabled')).toBe(false));
     expect(exportLink.href).toBe('https://shikimori.io/Ratings.User/list_export');
     expect(lookupProfile).toHaveBeenCalledWith('ratings-user', { signal: expect.any(AbortSignal) });
-    expect(importLink.hidden).toBe(true);
+    expect(importLink.getAttribute('aria-disabled')).toBe('true');
     expect(dialog.querySelector('[aria-current="step"]')).toBe(steps[1]);
     expect(Array.from(dialog.querySelectorAll('[data-complete]'))).toEqual([steps[0]]);
-    expect(steps[0]!.contains(exportLink)).toBe(true);
+    expect(steps[1]!.contains(exportLink)).toBe(true);
     expect(steps[1]!.contains(form)).toBe(true);
     expect(steps[2]!.contains(downloadButton)).toBe(true);
     expect(steps[3]!.contains(importLink)).toBe(true);
+    expect([exportLink, importLink].every(link => link.matches('.button.primary'))).toBe(true);
     expect(downloadButton.disabled).toBe(true);
+
+    exportLink.addEventListener('click', event => event.preventDefault(), { once: true });
+    exportLink.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(dialog.querySelector('[aria-current="step"]')).toBe(steps[1]);
+    expect(steps[1]!.hasAttribute('data-complete')).toBe(false);
 
     const files = new DataTransfer();
     files.items.add(new File([JSON.stringify([row])], 'ratings-user_animes.json'));
@@ -87,7 +98,7 @@ describe('границы оценок результата', () => {
     expect(Array.from(dialog.querySelectorAll('[data-complete]'))).toEqual([steps[0], steps[1]]);
     expect(Array.from(warning.querySelectorAll('li'), item => item.textContent)).toEqual(['Ковбой Бибоп', 'Унесённые призраками', 'Врата Штейна']);
     expect(download).not.toHaveBeenCalled();
-    expect(importLink.hidden).toBe(true);
+    expect(importLink.getAttribute('aria-disabled')).toBe('true');
     expect(notice.hidden).toBe(true);
     const random = vi.spyOn(Math, 'random').mockReturnValue(0.2);
     vi.useFakeTimers();
@@ -96,7 +107,7 @@ describe('границы оценок результата', () => {
     expect(notice.hidden).toBe(false);
     expect(downloadButton.disabled).toBe(true);
     expect(download).not.toHaveBeenCalled();
-    expect(importLink.hidden).toBe(true);
+    expect(importLink.getAttribute('aria-disabled')).toBe('true');
 
     await vi.advanceTimersByTimeAsync(4_999);
     expect(notice.hidden).toBe(false);
@@ -112,7 +123,7 @@ describe('границы оценок результата', () => {
     expect(added).toHaveLength(3);
     expect(added[0]).toEqual({ target_id: 1, target_type: 'Anime', target_title: 'Cowboy Bebop', target_title_ru: 'Ковбой Бибоп',
       score: grades()['1'], status: 'planned', episodes: 0, rewatches: 0, text: null });
-    expect(importLink.hidden).toBe(false);
+    expect(importLink.hasAttribute('aria-disabled')).toBe(false);
     expect(importLink.href).toBe('https://shikimori.io/Ratings.User/list_imports/new');
     expect(Array.from(dialog.querySelectorAll('[aria-current="step"]'))).toEqual([steps[3]]);
     expect(Array.from(dialog.querySelectorAll('[data-complete]'))).toEqual([steps[0], steps[1], steps[2]]);
@@ -127,7 +138,8 @@ describe('границы оценок результата', () => {
     nickname.dispatchEvent(new Event('input', { bubbles: true }));
     expect(dialog.querySelector('[aria-current="step"]')).toBe(steps[0]);
     expect(Array.from(dialog.querySelectorAll('[data-complete]'))).toEqual([steps[1], steps[2]]);
-    expect(importLink.hidden).toBe(true);
+    expect(importLink.hasAttribute('href')).toBe(false);
+    expect(importLink.getAttribute('aria-disabled')).toBe('true');
 
     random.mockReturnValue(0.199);
     downloadButton.click();
@@ -137,12 +149,12 @@ describe('границы оценок результата', () => {
     expect(download).toHaveBeenCalledTimes(2);
   });
 
-  it('скрывает ссылки при смене ника и не создаёт их для отсутствующего профиля', async () => {
+  it('отключает видимую ссылку при смене ника и при отсутствии профиля', async () => {
     button('[data-action="export-shikimori-json"]').click();
     const form = document.querySelector<HTMLFormElement>('#shikimori-export-profile-form')!;
-    const link = form.querySelector('a')!;
+    const link = document.querySelector<HTMLAnchorElement>('#shikimori-export-source')!;
     const input = form.querySelector('input')!;
-    await vi.waitFor(() => expect(link.hidden).toBe(false));
+    await vi.waitFor(() => expect(link.hasAttribute('href')).toBe(true));
     const steps = form.closest('ol')!;
     expect(steps.querySelector('[aria-current="step"]')).toBe(steps.children[1]);
 
@@ -151,7 +163,8 @@ describe('границы оценок результата', () => {
     clipboard.setData('text/plain', 'https://shikimori.io/missing/');
     input.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: clipboard }));
     expect(input.value).toBe('missing');
-    expect(link.hidden).toBe(true);
+    expect(link.hidden).toBe(false);
+    expect(link.getAttribute('aria-disabled')).toBe('true');
     expect(steps.querySelector('[aria-current="step"]')).toBe(steps.children[0]);
     form.requestSubmit();
     await vi.waitFor(() => expect(form.querySelector('[role="status"]')?.textContent).toBe('Профиль не найден.'));
@@ -281,19 +294,19 @@ describe('границы оценок результата', () => {
     expect(store.get('ratings')!.ratingTransition).toBeUndefined();
   });
 
-  it('меняет целый класс и необходимые соседние интервалы, объединяя одинаковые оценки в таблицу', () => {
+  it('меняет оценки бывших членов группы по отдельности и объединяет одинаковые баллы в таблицу', () => {
     rateAll(7);
     changeScore(ids[1]!, 9);
-    expect(grades()).toEqual({ [ids[0]!]: 9, [ids[1]!]: 9, [ids[2]!]: 9, [ids[3]!]: 7 });
-    expect(root.querySelectorAll('[data-result-score="9"] tbody tr')).toHaveLength(3);
+    expect(grades()).toEqual({ [ids[0]!]: 9, [ids[1]!]: 9, [ids[2]!]: 7, [ids[3]!]: 7 });
+    expect(root.querySelectorAll('[data-result-score="9"] tbody tr')).toHaveLength(2);
     changeScore(ids[2]!, 2);
-    expect(grades()).toEqual({ [ids[0]!]: 9, [ids[1]!]: 2, [ids[2]!]: 2, [ids[3]!]: 2 });
+    expect(grades()).toEqual({ [ids[0]!]: 9, [ids[1]!]: 9, [ids[2]!]: 2, [ids[3]!]: 2 });
     changeScore(ids[0]!, 1);
     expect(Object.values(grades())).toEqual([1, 1, 1, 1]);
     expect(root.querySelectorAll('.result-table')).toHaveLength(1);
     expect(root.querySelectorAll('.result-table tbody tr')).toHaveLength(4);
     expect(Array.from(root.querySelectorAll<HTMLTableCellElement>('.result-rank'), cell => [cell.textContent, cell.rowSpan]))
-      .toEqual([['1', 1], ['2', 2], ['3', 1]]);
+      .toEqual([['1', 1], ['2', 1], ['3', 1], ['4', 1]]);
     expect(Array.from(root.querySelectorAll<HTMLSelectElement>('[name="rating-score"]')[0]!.options, option => option.value))
       .toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
     expect(root.querySelector('[data-distribution-score="1"]')!.getAttribute('title')).toBe('1 / 10: 4 тайтлов');
@@ -333,16 +346,14 @@ describe('границы оценок результата', () => {
     expect(row.querySelector('[data-card-field="originalTitle"]')!.textContent).toBe(anime.name);
   });
 
-  it('применяет пресеты только по выбору способа и не делит ничью', () => {
+  it('применяет пресеты по выбору способа к раздельным местам', () => {
     const before = store.get('ratings')!.ratings;
     change('rating-method', 'manual');
     expect(store.get('ratings')!.ratings).toEqual(before);
     for (const preset of ['uniform', 'bell']) {
       change('rating-method', preset);
-      const collection = store.get('ratings')!;
+      expect(root.querySelector<HTMLSelectElement>('[name="rating-method"]')!.value).toBe(preset);
       expect(Object.keys(grades())).toHaveLength(4);
-      expect(grades()[ids[1]!]).toBe(grades()[ids[2]!]);
-      expect(Object.values(scaleToCutoffs(groups, collection.ratings)!)).not.toContain(2);
     }
   });
 
@@ -383,43 +394,41 @@ describe('границы оценок результата', () => {
     expect(store.get('ratings')!.ratings.topScore).toBeNull();
   });
 
-  it('сохраняет частичный выбор интервалов на стыке после перезагрузки без переоценки базы', async () => {
+  it('сохраняет прежний выбор нижнего балла и завершает перенос при открытии коллекции', async () => {
     const collection = store.get('ratings')!;
     const added = collection.entries.slice(4, 6).map(entry => entry.animeId);
     const oldScores = { [ids[0]!]: 9 as const, [ids[1]!]: 7 as const, [ids[2]!]: 7 as const, [ids[3]!]: 7 as const };
     collection.ratings = { topScore: 9, boundaries: [{ aboveId: ids[0]!, belowId: ids[1]!, scoreBelow: 7 }] };
-    collection.ratingTransition = { scores: oldScores, changedIds: added };
+    collection.ratingTransition = { scores: oldScores, changedIds: added, choices: { [added[0]!]: 7 } };
     setOrder(collection, [[ids[0]!], [added[0]!], [added[1]!], ...groups.slice(1)]);
     expect(await store.set(collection)).toBe('saved');
     await startApp();
-    expect(root.querySelectorAll('[name="rating-placement"]')).toHaveLength(2);
-    change('rating-placement', '9');
-    expect(store.get('ratings')!.ratingTransition!.choices).toEqual({ [added[0]!]: 9 });
-    await startApp();
-    expect(root.querySelectorAll('[name="rating-placement"]')).toHaveLength(1);
-    change('rating-placement', '7');
     expect(store.get('ratings')!.ratingTransition).toBeUndefined();
-    const current = store.get('ratings')!;
-    expect(ratingAssignments(current.session!.progress.orderedGroups, current.ratings)).toEqual({ ...oldScores, [added[0]!]: 9, [added[1]!]: 7 });
+    expect(grades()).toEqual({ ...oldScores, [added[0]!]: 7, [added[1]!]: 7 });
     expect(root.querySelector('.filter-panel [name="rating-method"]')).not.toBeNull();
   });
 
-  it('пересматривает место оценённого тайтла и сохраняет оценки остальных', () => {
+  it('назначает больший соседний балл при пересмотре места и сохраняет оценки остальных', () => {
     rateAll(7);
     changeScore(ids[0]!, 9);
     const original = store.get('ratings')!;
-    const moved = ids[0]!;
+    const moved = ids[3]!;
+    const expectedOrder = [ids[0]!, moved, ids[1]!, ids[2]!];
     button(`[data-action="reposition"][data-review-id="${moved}"]`).click();
-    expect(store.get('ratings')!.ratingTransition!.scores[moved]).toBe(9);
+    expect(store.get('ratings')!.ratingTransition!.scores[moved]).toBe(7);
     for (let index = 0; index < 30; index++) {
       const current = PairwiseSorterEngine.restore(store.get('ratings')!.session).getView().current;
       if (!current) break;
-      button(`[data-action="answer"][data-answer="${current.leftId === moved ? 'right' : 'left'}"]`).click();
+      const answer = expectedOrder.indexOf(current.leftId) < expectedOrder.indexOf(current.rightId) ? 'left' : 'right';
+      button(`[data-action="answer"][data-answer="${answer}"]`).click();
     }
     expect(PairwiseSorterEngine.restore(store.get('ratings')!.session).getView().status).toBe('complete');
     expect(store.get('ratings')!.ratingTransition).toBeUndefined();
-    expect(grades()).toEqual(Object.fromEntries(ids.map(id => [id, 7])));
+    expect(store.get('ratings')!.orderedIds).toEqual(expectedOrder);
+    expect(grades()).toEqual({ [ids[0]!]: 9, [moved]: 9, [ids[1]!]: 7, [ids[2]!]: 7 });
     expect(store.get('ratings')!.entries).toEqual(original.entries);
+    changeScore(moved, 7);
+    expect(grades()[moved]).toBe(7);
   });
 
   it('восстанавливает оценки и ручной режим при замене коллекции резервной копией', async () => {
@@ -461,7 +470,7 @@ function setOrder(collection: Collection, ordered: string[][]): void {
 /** Возвращает сохранённые оценки по ID, независимо от их порядка в DOM. */
 function grades(): ReturnType<typeof ratingAssignments> {
   const collection = store.get('ratings')!;
-  return ratingAssignments(collection.session!.progress.orderedGroups, collection.ratings);
+  return ratingAssignments(collection.orderedIds.map(id => [id]), collection.ratings);
 }
 
 /** Отправляет обычное изменение выбранного элемента управления. */

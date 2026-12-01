@@ -44,7 +44,7 @@ export function resultPage(collection: Collection, { data, displayFields, feedba
       className: 'filter-panel result-panel',
       label: 'Настройки результата',
       sections: {
-        ...(data.complete && !conflict ? { distribution: ratingEditor(collection, data, editor, distributionCollapsed) } : {}),
+        ...(data.complete && !conflict ? { distribution: ratingEditor(data.grades, editor, distributionCollapsed) } : {}),
         ...(statistics ? { statistics: ratingStatistics(statistics, statisticsCollapsed) } : {}),
         ...comparisonSections(collection, panel),
       },

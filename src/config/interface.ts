@@ -1,7 +1,7 @@
 /** Настройки, с которыми открывается новая вкладка приложения. */
 export const SCREEN_DEFAULTS = {
     cardLayout: 'compact', // compact — средние карточки, large — крупные, list — таблица.
-    groupDisplay: 'representative', // carousel — карусель, list — мини-обложки, representative — просмотр наведением.
+    groupDisplay: 'carousel', // carousel — карусель, list — мини-обложки, representative — просмотр наведением.
     displayFields: { // Какие поля показаны при открытии экранов.
         russianTitle: true,
         originalTitle: true,

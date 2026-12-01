@@ -487,7 +487,7 @@ svg {
     border-color: var(--export-outline);
 }
 
-.shikimori-export-dialog .button:disabled {
+.shikimori-export-dialog .button:is(:disabled, [aria-disabled="true"]) {
     color: color-mix(in srgb, var(--disabled-text), var(--text) 15%);
 }
 
@@ -516,15 +516,19 @@ svg {
 }
 
 .shikimori-export-steps > li[aria-current="step"] .shikimori-export-step-title {
-    background-color: color-mix(in srgb, var(--accent-surface), var(--accent) 16%);
+    background-color: color-mix(in srgb, var(--accent-surface), var(--accent) 32%);
 }
 
 .shikimori-export-steps > li[data-complete] .shikimori-export-step-title {
-    background-color: color-mix(in srgb, var(--success-surface), var(--success) 16%);
+    background-color: color-mix(in srgb, var(--success-surface), var(--success) 32%);
+}
+
+.shikimori-export-steps > li:not([data-complete]) .shikimori-export-step-status {
+    display: none;
 }
 
 .shikimori-export-steps > li > p,
-.shikimori-export-download-copy > p {
+.shikimori-export-step-copy > p {
     margin: 0;
 }
 
@@ -550,11 +554,6 @@ svg {
     min-width: 0;
 }
 
-.shikimori-export-link:not([hidden]) {
-    display: inline-block;
-    margin-top: var(--space-sm);
-}
-
 .shikimori-export-steps [role="status"]:not([hidden]) {
     margin: var(--space-md) 0 0;
 }
@@ -576,16 +575,22 @@ svg {
     padding-inline-start: var(--space-lg);
 }
 
-.shikimori-export-download {
+.shikimori-export-step-row {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-sm) var(--space-md);
 }
 
-.shikimori-export-download-copy {
-    flex: 1 1 15rem;
+.shikimori-export-step-copy {
+    flex: 1 1 12rem;
     min-width: 0;
+}
+
+.shikimori-export-step-row > .button {
+    margin-inline-start: auto;
+    max-width: 100%;
+    text-align: center;
 }
 
 .shikimori-export-footer {

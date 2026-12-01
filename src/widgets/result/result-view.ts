@@ -21,7 +21,7 @@ export function resultView(collection: Collection, state: Pick<CollectionView, '
 /** Показывает отдельную загрузку JSON для импорта оценок в Shikimori. */
 export function shikimoriExportButton(enabled: boolean): string {
     return renderButton({
-        label: 'Скачать оценки в Shikimori', variant: 'secondary', disabled: !enabled,
+        label: 'Сохранить оценки в Shikimori', variant: 'secondary', disabled: !enabled,
         attributes: { 'data-action': 'export-shikimori-json', title: enabled ? undefined : 'Заверши сравнение и назначь оценки' },
     });
 }

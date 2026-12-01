@@ -22,11 +22,12 @@
     color: var(--text-secondary);
 }
 
-.button:hover:not(:disabled) {
+.button:hover:not(:disabled, [aria-disabled="true"]) {
     filter: brightness(.97);
 }
 
-.button:disabled {
+.button:is(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
     background: var(--disabled-surface);
     color: var(--disabled-text);
     border-color: var(--disabled-surface);

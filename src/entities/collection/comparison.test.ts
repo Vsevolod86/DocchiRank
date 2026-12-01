@@ -6,7 +6,7 @@ import { PairwiseSorterEngine } from '../sorting/engine';
 import { ratingAssignments, reconcileRatings } from './ratings';
 
 describe('сценарии коллекции', () => {
-  it('добавляет только новые выбранные произведения, сохраняя классы базы и неизменяемые данные предыдущего цикла', () => {
+  it('добавляет только новые выбранные произведения, разделяя места базы и сохраняя данные предыдущего цикла', () => {
     const original = collection();
     const prior = new PairwiseSorterEngine({ known: [[item('1'), item('2')], [item('3')]], pending: [] });
     original.session = prior.getState();
@@ -18,7 +18,7 @@ describe('сценарии коллекции', () => {
     const before = structuredClone(original);
     const next = beginComparison(original, 'add');
     expect(original).toEqual(before);
-    expect(next.session!.input).toEqual({ known: [['1', '2'], ['3']], pending: ['4'], queue: ['4'] });
+    expect(next.session!.input).toEqual({ known: [['1'], ['2'], ['3']], pending: ['4'], queue: ['4'] });
     expect(next.archivedSessions).toEqual([older, prior.getState()]);
     next.archivedSessions![0]!.input.known[0]![0] = 'changed';
     expect(original.archivedSessions[0]!.input.known[0]![0]).toBe('4');

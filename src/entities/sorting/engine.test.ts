@@ -97,14 +97,14 @@ describe('контракты и оценки вопросов', () => {
 });
 
 describe.each<Strategy>(['insertion', 'merge'])('стратегия %s', strategy => {
-  it('уточняет прогноз после каждых ста прямых ответов и восстанавливает его из журнала', () => {
+  it('уточняет прогноз после каждых 25 прямых ответов и восстанавливает его из журнала', () => {
     const engine = new PairwiseSorterEngine({ known: [], pending: shuffled(150, 17).map(value => item(value)) }, { strategy });
     const forecast = () => {
       const view = engine.getView();
       return view.directComparisonCount + view.remainingEstimate;
     };
     const initial = forecast();
-    for (let answered = 0; answered < 99; answered++) expect(engine.answer(response(engine)).ok).toBe(true);
+    for (let answered = 0; answered < 24; answered++) expect(engine.answer(response(engine)).ok).toBe(true);
     expect(forecast()).toBe(initial);
     expect(engine.answer('skip').ok).toBe(true);
     expect(forecast()).toBe(initial);
@@ -112,7 +112,7 @@ describe.each<Strategy>(['insertion', 'merge'])('стратегия %s', strateg
     expect(engine.answer(response(engine)).ok).toBe(true);
     const firstUpdate = forecast();
     expect(firstUpdate).not.toBe(initial);
-    for (let answered = 100; answered < 199; answered++) expect(engine.answer(response(engine)).ok).toBe(true);
+    for (let answered = 25; answered < 49; answered++) expect(engine.answer(response(engine)).ok).toBe(true);
     expect(forecast()).toBe(firstUpdate);
 
     expect(engine.answer(response(engine)).ok).toBe(true);

@@ -1,5 +1,5 @@
 import { RATING_DEFAULTS } from '../../config/ratings';
-import { beginComparison, comparisonFranchises, comparisonSelection, regroupingFranchises, trimComparisonArchive, updateComparisonSelection } from '../../entities/collection/comparison';
+import { beginComparison, comparisonFranchises, comparisonSelection, comparisonView, regroupingFranchises, trimComparisonArchive, updateComparisonSelection } from '../../entities/collection/comparison';
 import type { FranchiseGroup } from '../../entities/collection/comparison';
 import type { Collection, ComparisonMode, Score } from '../../entities/collection/model';
 import { presetRatingCutoffs, ratingAssignments, reconcileRatings, scaleFromCutoffs, scaleToCutoffs, setGroupRating } from '../../entities/collection/ratings';
@@ -61,7 +61,7 @@ export class CollectionCommands {
       this.engine = collection.session ? PairwiseSorterEngine.restore(collection.session) : null;
     }
     this.active = collection;
-    this.state.sorting = this.engine?.getView() ?? null;
+    this.state.sorting = this.engine ? comparisonView(this.engine) : null;
   }
 
   /** Открывает сохранённую коллекцию и сообщает, изменились ли оценки. */
@@ -261,10 +261,6 @@ export class CollectionCommands {
           const scale = collection.ratings.topScore === null ? { topScore: score, boundaries: [] } : collection.ratings;
           const cutoffs = scaleToCutoffs(groups, scale)!;
           return this.applyRatings(setGroupRating(groups, cutoffs, id, score), 'manual');
-        } else if (field === 'rating-placement' && id && collection.ratingTransition) {
-          collection.ratingTransition.choices = { ...collection.ratingTransition.choices, [id]: score };
-          this.settleRatings();
-          return true;
         }
       }
     } catch (error) {
@@ -282,6 +278,7 @@ export class CollectionCommands {
       if (choicesOnly) {
         if (!collection.ratingTransition) return false;
         delete collection.ratingTransition.choices;
+        this.settleRatings();
       } else {
         collection.ratings = { topScore: null, boundaries: [], manualStart: true };
         delete collection.ratingTransition;
@@ -321,7 +318,7 @@ export class CollectionCommands {
       if (collection.archivedSessions) {
         collection.archivedSessions = trimComparisonArchive(collection.archivedSessions, collection.session.history.length);
       }
-      this.state.sorting = this.engine.getView();
+      this.state.sorting = comparisonView(this.engine);
       collection.orderedIds = this.state.sorting.orderedGroups.flat();
       if (previousGrades) {
         const placed = new Set(collection.orderedIds);
@@ -345,13 +342,13 @@ export class CollectionCommands {
     return true;
   }
 
-  /** Завершает перенос оценок после сортировки, когда все стыки разрешены. */
+  /** Завершает перенос оценок после сортировки, после назначения новых оценок. */
   private settleRatings(): boolean {
     const transition = this.active?.ratingTransition;
     const view = this.state.sorting;
     if (!this.active || !transition || view?.status !== 'complete') return false;
     const resolved = reconcileRatings(view.orderedGroups, this.active.ratings, transition, transition.choices);
-    if (resolved.conflict || resolved.pending.length) return false;
+    if (resolved.conflict) return false;
     this.active.ratings = resolved.scale;
     delete this.active.ratingTransition;
     return true;

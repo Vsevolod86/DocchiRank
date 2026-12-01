@@ -1,11 +1,9 @@
-import type { Collection } from '../../entities/collection/model';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { renderSelect } from '../../shared/ui/select';
 import type { ResultViewData } from '../../features/collection/result-view-data';
 import type { CollectionView } from '../../features/collection/collection-commands';
 import { ratingChart } from './rating-chart';
-import { animeTitle } from '../../entities/anime/anime-card';
 import { panelGroupToggle } from '../panel-group-toggle';
 
 /** Показывает конфликт переноса и способы его разрешить над таблицей результата. */
@@ -14,28 +12,15 @@ export function ratingConflict(message: string, hasChoices: boolean): string {
       <p role="alert">${escapeHtml(message)}</p>
       <div class="rating-placement-actions">
         ${hasChoices ? renderButton({
-        label: 'Изменить выбор на границах', variant: 'secondary', attributes: { 'data-action': 'rating-placement-clear' },
+        label: 'Применить оценки по умолчанию', variant: 'secondary', attributes: { 'data-action': 'rating-placement-clear' },
     }) : ''}
         ${renderButton({ label: 'Выставить оценки заново', variant: 'primary', attributes: { 'data-action': 'reset-ratings' } })}
       </div>
     </div>`;
 }
 
-/** Показывает способы распределения, диаграмму и неразрешённые вставки в общей сворачиваемой группе. */
-export function ratingEditor(collection: Collection, { grades, transition }: Pick<ResultViewData, 'grades' | 'transition'>,
-    editor: CollectionView['ratingEditor'], collapsed: boolean): string {
-    if (transition?.pending.length) {
-        return ratingPanel(`
-          <p class="small muted">Выбери одну из соседних оценок для этих тайтлов. Оценки остальных сохранятся.</p>${transition.pending.map(pending => `<label class="rating-placement"><span>${escapeHtml(pending.ids.map(id => animeTitle(collection, id)).join(', '))}</span>
-            ${renderSelect({
-            name: 'rating-placement', attributes: { 'data-placement-id': pending.ids[0]! }, options: [
-                { value: '', label: 'Выбери оценку' },
-                { value: String(pending.above), label: `${pending.above} / 10` },
-                { value: String(pending.below), label: `${pending.below} / 10` },
-            ]
-        })}</label>`).join('')}
-          ${editor.error ? `<p class="import-error" role="alert">${escapeHtml(editor.error)}</p>` : ''}`, collapsed);
-    }
+/** Показывает способы распределения оценок и диаграмму. */
+export function ratingEditor(grades: ResultViewData['grades'], editor: CollectionView['ratingEditor'], collapsed: boolean): string {
     return ratingPanel(`<div class="rating-methods">
         ${renderSelect({
         name: 'rating-method', attributes: { 'aria-label': 'Способ распределения оценок' }, value: editor.method, options: [

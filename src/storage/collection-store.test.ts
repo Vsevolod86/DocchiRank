@@ -270,7 +270,7 @@ describe('постоянные коллекции и резервная копи
     expect(parseCollectionBackup(serializeCollectionBackup(value)).ratings).toEqual(value.ratings);
   });
 
-  it('сохраняет незавершённый выбор интервалов и отклоняет неверные ссылки, оценки и границу внутри ничьей', () => {
+  it('сохраняет шкалу с раздельными оценками бывшей группы и проверяет выбор интервалов', () => {
     const value = collection('first');
     const known = items();
     const engine = new PairwiseSorterEngine({ known: [[known[0]!, known[1]!], [known[2]!], [known[3]!]], pending: [] });
@@ -287,6 +287,8 @@ describe('постоянные коллекции и резервная копи
     expect(() => parseCollectionBackup(JSON.stringify(invalid))).toThrow();
     delete value.ratingTransition;
     value.ratings.boundaries[0] = { aboveId: '1', belowId: '2', scoreBelow: 7 };
+    expect(parseCollectionBackup(serializeCollectionBackup(value)).ratings).toEqual(value.ratings);
+    value.ratings.boundaries[0] = { aboveId: '2', belowId: '1', scoreBelow: 7 };
     expect(() => serializeCollectionBackup(value)).toThrow();
   });
 });

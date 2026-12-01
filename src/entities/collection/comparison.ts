@@ -2,7 +2,7 @@ import type { Collection, ComparisonMode, WorkId } from './model';
 import { ratingAssignments } from './ratings';
 import { PairwiseSorterEngine } from '../sorting/engine';
 import { comparisonActionCount } from '../sorting/journal';
-import type { Item, SortingSession } from '../sorting/session';
+import type { EngineView, Item, SortingSession } from '../sorting/session';
 import { SORTING_SETTINGS } from '../../config/sorting';
 
 /** Проверяет доступность сценария независимо от текущих отметок и фильтров. */
@@ -49,7 +49,7 @@ export function beginComparison(collection: Collection, scenario: ComparisonMode
     throw new Error('Выбери хотя бы одно произведение из списка.');
   }
   const previousGroups = collection.session
-    ? PairwiseSorterEngine.restore(collection.session).getView().orderedGroups
+    ? comparisonView(PairwiseSorterEngine.restore(collection.session)).orderedGroups
     : collection.orderedIds.map(id => [id]);
   if (scenario !== 'new' && previousGroups.length === 0) throw new Error('Сначала построй исходный порядок.');
   const candidates = scenario === 'new' ? null : comparisonCandidates(collection, scenario, previousGroups.flat());
@@ -83,6 +83,13 @@ export function beginComparison(collection: Collection, scenario: ComparisonMode
     ),
     ...(ratingTransition ? { ratingTransition } : {}),
   };
+}
+
+/** Разделяет итоговые места, сохраняя исходные группы в движке для повтора и отмены ответов. */
+export function comparisonView(engine: PairwiseSorterEngine): EngineView {
+  const view = engine.getView();
+  if (view.status === 'complete') view.orderedGroups = view.orderedGroups.flat().map(id => [id]);
+  return view;
 }
 
 /** Возвращает отметки, соответствующие текущей сессии, включая сохранения без этого поля. */

@@ -31,7 +31,7 @@ export function resultViewData(collection: Collection, sorting: EngineView | nul
 /** Проверяет наличие итоговых баллов после распределения всех тайтлов. */
 export function canExportShikimori(collection: Collection, data: ResultViewData): boolean {
     return collection.profile.source !== 'demo' && data.complete && !data.transition?.conflict
-        && !data.transition?.pending.length && Object.keys(data.grades).length > 0;
+        && Object.keys(data.grades).length > 0;
 }
 
 /** Сопоставляет новые и исходные оценки только для тайтлов в текущем результате. */

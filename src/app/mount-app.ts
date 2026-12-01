@@ -345,15 +345,14 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       void saveSelection();
     }
     render();
-    const field = choicesOnly ? 'rating-placement' : 'rating-score';
-    root.querySelector<HTMLElement>(`[name="${field}"]:not([disabled])`)?.focus();
+    root.querySelector<HTMLElement>('[name="rating-score"]:not([disabled])')?.focus();
     return true;
   }
 
   /** Передаёт значение поля редактору оценок и восстанавливает фокус. */
   function handleRatingChange(input: HTMLInputElement | HTMLSelectElement): boolean {
     if (!input.name.startsWith('rating-')) return false;
-    if (commands.changeRating(input.name, input.value, input.dataset.ratingId ?? input.dataset.placementId)) void saveSelection();
+    if (commands.changeRating(input.name, input.value, input.dataset.ratingId)) void saveSelection();
     const selector = '[name="' + input.name + '"]' + (input.dataset.ratingId ? '[data-rating-id="' + input.dataset.ratingId + '"]' : '');
     render();
     root.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });

@@ -71,17 +71,16 @@ describe('интервальные оценки', () => {
     expect(() => setGroupRating(groups, cutoffs, 'missing', 8)).toThrow();
   });
 
-  it('сохраняет оценки базы при вставке внутри интервала, а на стыке требует явный выбор', () => {
+  it('сохраняет оценки базы при вставке внутри интервала, а на стыке по умолчанию назначает больший балл', () => {
     const transition: RatingTransition = { scores: ratingAssignments(groups, scale), changedIds: ['x', 'y'] };
     const inside = [['a'], ['x'], ['b', 'c'], ['d'], ['e']];
     expect(reconcileRatings(inside, scale, transition).assignments).toEqual({ a: 9, x: 9, b: 9, c: 9, d: 7, e: 7 });
     const boundary = [['a'], ['b', 'c'], ['x', 'y'], ['d'], ['e']];
     const before = structuredClone({ boundary, scale, transition });
-    const pending = reconcileRatings(boundary, scale, transition);
-    expect(pending.pending).toEqual([{ ids: ['x', 'y'], above: 9, below: 7 }]);
-    expect(pending.assignments.x).toBeUndefined();
+    const resolved = reconcileRatings(boundary, scale, transition);
+    expect(resolved.conflict).toBeNull();
+    expect(ratingAssignments(boundary, resolved.scale)).toEqual({ ...transition.scores, x: 9, y: 9 });
     const chosen = reconcileRatings(boundary, scale, transition, { x: 7 });
-    expect(chosen.pending).toEqual([]);
     expect(chosen.conflict).toBeNull();
     expect(ratingAssignments(boundary, chosen.scale)).toEqual({ ...transition.scores, x: 7, y: 7 });
     expect(reconcileRatings(boundary, scale, transition, { x: 9, y: 7 }).conflict).toBeTruthy();

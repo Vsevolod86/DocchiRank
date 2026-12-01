@@ -28,7 +28,7 @@ export function franchiseSetupView(collection: Collection, groups: readonly Fran
     const selectedTitles = selectedGroups.reduce((count, ids) => count + ids.length, 0);
     return `<section class="franchise-setup" aria-labelledby="franchise-setup-heading">
     <h1 id="franchise-setup-heading" tabindex="-1">Объединить тайтлы одной серии?</h1>
-    <p class="lead">Тайтлы в каждой отмеченной группе получат одно место и одну оценку.${showTitleControls ? '<br>Для объединения отметь хотя бы два тайтла. Остальные будут сравниваться отдельно.' : ''}</p>
+    <p class="lead">Тайтлы одной группы сравниваются вместе. В итоговом рейтинге у каждого будет своё место.${showTitleControls ? '<br>Для объединения отметь хотя бы два тайтла. Остальные будут сравниваться отдельно.' : ''}</p>
     ${comparisonError ? `<p class="import-error" role="alert">${escapeHtml(comparisonError)}</p>` : ''}
     <div class="comparison-actions franchise-setup-actions">
       ${renderButton({ label: 'Начать сравнение', variant: 'primary', attributes: { 'data-action': 'confirm-franchise-groups' } })}

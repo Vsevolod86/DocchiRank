@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { FORECAST_SETTINGS, SORTING_SETTINGS } from '../../config/sorting';
+import { SORTING_SETTINGS } from '../../config/sorting';
 import { PairwiseSorterEngine } from './engine';
-import { estimateComparisons, forecastRemainingComparisons, priorOrder } from './contracts';
+import { insertionUpperBound, priorOrder } from './contracts';
 import { Relations } from './relations';
 import { storedSortingSession } from './session';
-import type { Answer, EngineInput, Item, Strategy } from './session';
+import type { Answer, EngineInput, Item } from './session';
 
 /** Создаёт независимый пример без зависимости от предметных обложек и API. */
 function item(value: number, score: number | null = null): Item {
@@ -44,25 +44,22 @@ describe('контракты и оценки вопросов', () => {
     expect(() => new PairwiseSorterEngine({ known: [], pending: [{ ...a, communityScore: NaN }] })).toThrow();
     expect(() => new PairwiseSorterEngine({ known: [[]], pending: [] })).toThrow();
     for (const pending of [[], [item(1)]]) expect(new PairwiseSorterEngine({ known: [], pending }).getView().status).toBe('complete');
-    expect(estimateComparisons(0, 0).selected).toBe('insertion');
-    expect(estimateComparisons(100, 1).selected).toBe('insertion');
-    expect(estimateComparisons(0, 8).selected).toBe('merge');
     for (const knownSize of [0, 20]) {
       const engine = new PairwiseSorterEngine({ known: Array.from({ length: knownSize }, (_, i) => [item(i + 1)]), pending: shuffled(25, 17).filter(id => id > knownSize).map(id => item(id)) });
       complete(engine);
       expect(engine.getView().orderedGroups.flat()).toEqual(Array.from({ length: 25 }, (_, i) => String(i + 1)));
-      const estimate = estimateComparisons(knownSize, 25 - knownSize);
-      expect(engine.getView().comparisonCount).toBeLessThanOrEqual(Math.min(estimate.insertion, estimate.merge));
+      const estimate = insertionUpperBound(knownSize, 25 - knownSize);
+      expect(engine.getView().comparisonCount).toBeLessThanOrEqual(estimate);
     }
   });
 
-  it.each<Strategy>(['insertion', 'merge'])('сравнивает стартовые группы целиком и восстанавливает их (%s)', strategy => {
+  it('сравнивает стартовые группы целиком и восстанавливает их', () => {
     const pending = [1, 2, 3, 4, 5].map(id => item(id));
-    const engine = new PairwiseSorterEngine({ known: [], pending, pendingGroups: [['2', '1'], ['4', '3']] }, { strategy });
+    const engine = new PairwiseSorterEngine({ known: [], pending, pendingGroups: [['2', '1'], ['4', '3']] });
     expect(engine.getState().history).toEqual([]);
     expect(engine.getView().comparisonTotal).toBe(8);
     expect(engine.getView().remainingEstimate).toBeLessThan(
-      new PairwiseSorterEngine({ known: [], pending }, { strategy }).getView().remainingEstimate,
+      new PairwiseSorterEngine({ known: [], pending }).getView().remainingEstimate,
     );
     const adjusted = engine.withPending([item(1), item(3), item(4), item(5)]);
     expect(adjusted.getState().input.pendingGroups).toEqual([['4', '3']]);
@@ -71,18 +68,6 @@ describe('контракты и оценки вопросов', () => {
     expect(engine.getView().orderedGroups).toEqual([['1', '2'], ['3', '4'], ['5']]);
     const restored = PairwiseSorterEngine.restore(engine.getState());
     expect(restored.getView()).toEqual(engine.getView());
-  });
-
-  it('даёт конечный прогноз слияния при неверном размере блока', () => {
-    const engine = new PairwiseSorterEngine({ known: [], pending: [1, 2, 3, 4].map(id => item(id)) }, { strategy: 'merge' });
-    const { input, progress: { position } } = engine.getState();
-    const { assumedRunSize } = FORECAST_SETTINGS.merge;
-    Object.assign(FORECAST_SETTINGS.merge, { assumedRunSize: NaN });
-    try {
-      expect(forecastRemainingComparisons(input, position, 'merge', 0)).toBeGreaterThan(0);
-    } finally {
-      Object.assign(FORECAST_SETTINGS.merge, { assumedRunSize });
-    }
   });
 
   it('выводит транзитивность, отделяет прямые ответы и отклоняет ничью через строгий путь', () => {
@@ -96,9 +81,9 @@ describe('контракты и оценки вопросов', () => {
   });
 });
 
-describe.each<Strategy>(['insertion', 'merge'])('стратегия %s', strategy => {
+describe('сортировка вставками', () => {
   it('уточняет прогноз после каждых 25 прямых ответов и восстанавливает его из журнала', () => {
-    const engine = new PairwiseSorterEngine({ known: [], pending: shuffled(150, 17).map(value => item(value)) }, { strategy });
+    const engine = new PairwiseSorterEngine({ known: [], pending: shuffled(150, 17).map(value => item(value)) });
     const forecast = () => {
       const view = engine.getView();
       return view.directComparisonCount + view.remainingEstimate;
@@ -129,7 +114,7 @@ describe.each<Strategy>(['insertion', 'merge'])('стратегия %s', strateg
   });
 
   it('считает все транзитивные следствия обычных ответов, даже если алгоритм их не запрашивал', () => {
-    const engine = new PairwiseSorterEngine({ known: [], pending: [1, 2, 3, 4].map(value => item(value)) }, { strategy });
+    const engine = new PairwiseSorterEngine({ known: [], pending: [1, 2, 3, 4].map(value => item(value)) });
     engine.answer(response(engine));
     expect(engine.getView().inferredComparisonCount).toBe(0);
     engine.answer(response(engine));
@@ -143,7 +128,7 @@ describe.each<Strategy>(['insertion', 'merge'])('стратегия %s', strateg
   });
 
   it('пропускает пару без исключения тайтлов и точно возвращает пару через undo и JSON', () => {
-    const engine = new PairwiseSorterEngine({ known: [], pending: [3, 1, 2].map(value => item(value)) }, { strategy });
+    const engine = new PairwiseSorterEngine({ known: [], pending: [3, 1, 2].map(value => item(value)) });
     const before = engine.getState().progress;
     const upper = engine.getView().comparisonUpperBound;
     expect(engine.getView().canSkip).toBe(true);
@@ -167,14 +152,14 @@ describe.each<Strategy>(['insertion', 'merge'])('стратегия %s', strateg
 
   it('после полного круга пропусков возвращает нужную пару, а транзитивные ответы считает без повторного чтения прямых', () => {
     const input = { known: [], pending: [3, 1, 2].map(value => item(value)) };
-    const cycle = new PairwiseSorterEngine(input, { strategy });
+    const cycle = new PairwiseSorterEngine(input);
     const first = cycle.getView().current;
     cycle.answer('skip'); cycle.answer('skip'); cycle.answer('skip');
     expect(cycle.getView().current).toEqual(first);
     expect(cycle.getView().comparisonCount).toBe(0);
     expect(PairwiseSorterEngine.restore(cycle.getState()).getState()).toEqual(cycle.getState());
 
-    const engine = new PairwiseSorterEngine(input, { strategy });
+    const engine = new PairwiseSorterEngine(input);
     engine.answer('skip');
     engine.answer(response(engine));
     engine.answer(response(engine));
@@ -190,7 +175,7 @@ describe.each<Strategy>(['insertion', 'merge'])('стратегия %s', strateg
   });
 
   it('не записывает бессмысленный пропуск единственной неизвестной пары', () => {
-    const engine = new PairwiseSorterEngine({ known: [], pending: [2, 1].map(value => item(value)) }, { strategy });
+    const engine = new PairwiseSorterEngine({ known: [], pending: [2, 1].map(value => item(value)) });
     const before = engine.getState();
     expect(engine.getView().canSkip).toBe(false);
     expect(engine.answer('skip').ok).toBe(false);
@@ -204,7 +189,7 @@ describe.each<Strategy>(['insertion', 'merge'])('стратегия %s', strateg
     let engine = new PairwiseSorterEngine({
       known: known.map(value => [item(value)]),
       pending: shuffled(13, 81).filter(value => !known.includes(value)).map(value => item(value)),
-    }, { strategy });
+    });
     for (let step = 0; engine.getView().current && step < 300; step++) {
       const before = engine.getState().progress;
       const answer = step % 4 === 0 && engine.getView().canSkip ? 'skip' : response(engine, 3);
@@ -236,17 +221,17 @@ describe.each<Strategy>(['insertion', 'merge'])('стратегия %s', strateg
         known: Array.from({ length: knownSize }, (_, i) => [item(i + 1)]),
         pending: shuffled(size, seed).filter(x => x > knownSize).map(x => item(x, 11 - ((x * 7) % 10 + 1))),
       };
-      const engine = new PairwiseSorterEngine(input, { strategy, sessionId: 'test' });
+      const engine = new PairwiseSorterEngine(input, { sessionId: 'test' });
       complete(engine);
       expect(engine.getView().orderedGroups.flat()).toEqual(Array.from({ length: size }, (_, i) => String(i + 1)));
-      expect(engine.getView().comparisonCount).toBeLessThanOrEqual(estimateComparisons(knownSize, size - knownSize)[strategy]);
+      expect(engine.getView().comparisonCount).toBeLessThanOrEqual(insertionUpperBound(knownSize, size - knownSize));
       expect(PairwiseSorterEngine.restore(JSON.parse(JSON.stringify(engine.getState()))).getState()).toEqual(engine.getState());
     }
   });
 
-  it('точно отменяет и восстанавливает каждый шаг, включая поиск направления, galloping и слияние', () => {
+  it('точно отменяет и восстанавливает каждый шаг, включая поиск направления и экспоненциальные пробы', () => {
     const input: EngineInput = { known: [[item(2)], [item(5)], [item(9)], [item(13)]], pending: [15, 1, 12, 3, 10, 4, 11, 6, 8, 7].map(x => item(x)) };
-    const engine = new PairwiseSorterEngine(input, { strategy, gallopThreshold: 1 });
+    const engine = new PairwiseSorterEngine(input);
     const phases = new Set<string>();
     while (engine.getView().current) {
       const before = engine.getState().progress;
@@ -262,28 +247,23 @@ describe.each<Strategy>(['insertion', 'merge'])('стратегия %s', strateg
       expect(engine.getState()).toEqual(restored.getState());
       expect(engine.getState().progress).toEqual(after);
     }
-    expect(phases.has(strategy === 'insertion' ? 'hint' : 'runs')).toBe(true);
-    if (strategy === 'insertion') {
-      expect(phases.has('gallop-left') || phases.has('gallop-right')).toBe(true);
-      expect(phases.has('binary')).toBe(true);
-    } else {
-      expect(phases.has('merge')).toBe(true);
-      expect(phases.has('merge-gallop')).toBe(true);
-    }
+    expect(phases.has('hint')).toBe(true);
+    expect(phases.has('gallop-left') || phases.has('gallop-right')).toBe(true);
+    expect(phases.has('binary')).toBe(true);
     expect(engine.getState().history.some(x => x.type === 'undo')).toBe(true);
   });
 
 });
 
 it('не считает готовую базу новыми выводами и пересчитывает равенства и новые связи классов', () => {
-  const engine = new PairwiseSorterEngine({ known: [[item(1)], [item(2)], [item(3)]], pending: [item(4)] }, { strategy: 'insertion' });
+  const engine = new PairwiseSorterEngine({ known: [[item(1)], [item(2)], [item(3)]], pending: [item(4)] });
   expect(engine.getView().inferredComparisonCount).toBe(0);
   engine.answer('left');
   expect(engine.getView().inferredComparisonCount).toBe(2);
   engine.undo();
   expect(engine.getView().inferredComparisonCount).toBe(0);
 
-  const ties = new PairwiseSorterEngine({ known: [], pending: [1, 2, 3, 4].map(value => item(value)) }, { strategy: 'merge' });
+  const ties = new PairwiseSorterEngine({ known: [], pending: [1, 2, 3, 4].map(value => item(value)) });
   while (ties.getView().current) ties.answer('tie');
   expect(ties.getView().inferredComparisonCount).toBe(3);
 
@@ -296,9 +276,9 @@ it('не считает готовую базу новыми выводами и
 });
 
 describe('журнал и пересмотр', () => {
-  it.each<Strategy>(['insertion', 'merge'])('сохраняет пару, прогресс и недавнюю отмену после сворачивания журнала %s', strategy => {
+  it('сохраняет пару, прогресс и недавнюю отмену после сворачивания журнала', () => {
     const input = { known: [], pending: shuffled(42, 42).map(value => item(value)) };
-    const options = { strategy, sessionId: 'checkpoint' };
+    const options = { sessionId: 'checkpoint' };
     const full = new PairwiseSorterEngine(input, options);
     let compacted = new PairwiseSorterEngine(input, options);
     const limit = SORTING_SETTINGS.historyLimit;
@@ -376,7 +356,7 @@ describe('журнал и пересмотр', () => {
   });
 
   it('сохраняет историю при исправлении, обнаруживает конфликт и отменяет изменение целиком', () => {
-    const engine = new PairwiseSorterEngine({ known: [], pending: [4, 1, 3, 2].map(value => item(value)) }, { strategy: 'insertion' });
+    const engine = new PairwiseSorterEngine({ known: [], pending: [4, 1, 3, 2].map(value => item(value)) });
     complete(engine);
     const before = engine.getState().progress;
     const first = engine.getView().activeAnswers[0]!;

@@ -49,9 +49,9 @@ export function readCheckpoint(value: ComparisonCheckpoint, ids: Set<string>): C
 }
 
 /** Проверяет последовательность и ссылки сохранённых действий после контрольного состояния. */
-export function readRecentHistory(history: SortingEvent[], checkpoint: ComparisonCheckpoint, sessionId: string, ids: Set<string>): SortingEvent[] {
+export function readRecentHistory(history: SortingEvent[], frozenThrough: number, sessionId: string, ids: Set<string>): SortingEvent[] {
   return history.map((event, index) => {
-    const sequence = checkpoint.sequence + index + 1;
+    const sequence = frozenThrough + index + 1;
     if (!event || !Number.isSafeInteger(sequence) || event.sequence !== sequence || event.id !== `${sessionId}:${sequence}`
       || !Array.isArray(event.affectedIds)) throw new Error('Нарушена нумерация журнала.');
     const { type, leftId, rightId, answer, targetEventId, affectedIds } = event;

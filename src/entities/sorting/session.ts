@@ -6,7 +6,6 @@ export interface Item {
   communityScore: number | null;
 }
 
-export type Strategy = 'insertion' | 'merge';
 export type Answer = 'left' | 'right' | 'tie' | 'skip';
 
 /** Готовые классы равных K и независимая неупорядоченная очередь N. */
@@ -15,8 +14,8 @@ export interface EngineInput { known: Item[][]; pending: Item[]; pendingGroups?:
 /** Готовая база, новые тайтлы, их очередь и подтверждённые группы без места в рейтинге. */
 export interface SessionInput { known: string[][]; pending: string[]; queue: string[]; pendingGroups?: string[][] }
 
-/** Параметры воспроизводимого цикла; автоматический выбор фиксируется при создании. */
-export interface EngineOptions { strategy?: Strategy | 'auto'; gallopThreshold?: number; sessionId?: string }
+/** Идентификатор для воспроизводимой нумерации действий. */
+export interface EngineOptions { sessionId?: string }
 
 /** Запись недавнего действия с номером, общим для сессии. */
 export interface SortingEvent {
@@ -33,11 +32,10 @@ export interface SortingEvent {
 /** ID двух тайтлов в показанной паре. */
 export interface CurrentPair { leftId: string; rightId: string }
 
-/** Параметры приостановленного поиска или слияния для проверки точного восстановления. */
+/** Параметры приостановленного поиска места вставки для проверки точного восстановления. */
 export interface AlgorithmPosition {
-  phase: 'hint' | 'gallop-left' | 'gallop-right' | 'binary' | 'runs' | 'merge' | 'merge-gallop' | 'done';
+  phase: 'hint' | 'gallop-left' | 'gallop-right' | 'binary' | 'done';
   orderedGroups: string[][];
-  runs: string[][][];
   candidateId: string | null;
   lower: number;
   upper: number;
@@ -66,10 +64,10 @@ export interface ComparisonCheckpoint {
 /** Вход, контрольное состояние и журнал для воспроизведения сессии. */
 export interface StoredSortingSession {
   schemaVersion: 2;
-  algorithmVersion: 1;
+  algorithmVersion: 2;
   sessionId: string;
   input: SessionInput;
-  options: { strategy: Strategy; gallopThreshold: number };
+  replayAfter?: number; // Граница перенесённых ответов из старой сессии слияния.
   history: SortingEvent[];
   checkpoint?: ComparisonCheckpoint;
 }
@@ -79,7 +77,7 @@ export interface SortingSession extends StoredSortingSession {
   progress: SortingProgress;
 }
 
-/** Оставляет в снимке вход, настройки и журнал. */
+/** Оставляет в снимке вход, контрольное состояние и журнал. */
 export function storedSortingSession({ progress, ...session }: SortingSession): StoredSortingSession {
   return session;
 }
@@ -99,7 +97,6 @@ export interface EngineView {
   status: 'comparing' | 'complete';
   progressPercent: number;
   remainingEstimate: number;
-  strategy: Strategy;
   canUndo: boolean;
   activeAnswers: SortingEvent[];
 }

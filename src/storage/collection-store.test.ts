@@ -4,7 +4,7 @@ import { createCollection } from '../entities/collection/collection';
 import type { Collection } from '../entities/collection/model';
 import { PairwiseSorterEngine } from '../entities/sorting/engine';
 import { storedSortingSession } from '../entities/sorting/session';
-import type { Item, Strategy } from '../entities/sorting/session';
+import type { Item } from '../entities/sorting/session';
 import { BACKUP_SCHEMA_VERSION } from './backup';
 import { BrowserCollectionStore, MemoryCollectionStore } from './collection-store';
 import { parseCollectionBackup, serializeCollectionBackup } from './collection-backup';
@@ -186,10 +186,10 @@ describe('постоянные коллекции и резервная копи
     expect((await BrowserCollectionStore.open(database)).get('first')!.name).toBe('Latest');
   });
 
-  it.each<Strategy>(['insertion', 'merge'])('экспортирует и продолжает сессию %s с прежней очередью после обновления оценок', strategy => {
+  it('экспортирует и продолжает сессию с прежней очередью после обновления оценок', () => {
     const pending = items();
     pending[1]!.userScore = 4;
-    const engine = new PairwiseSorterEngine({ known: [], pending }, { strategy, sessionId: `session-${strategy}` });
+    const engine = new PairwiseSorterEngine({ known: [], pending }, { sessionId: 'current-session' });
     engine.answer('tie');
     const value = collection('first');
     value.session = engine.getState();
@@ -213,7 +213,7 @@ describe('постоянные коллекции и резервная копи
     expect(resumed.getState()).toEqual(engine.getState());
     value.session = engine.getState();
     value.orderedIds = value.session.progress.orderedIds;
-    const next = new PairwiseSorterEngine({ known: [], pending: items() }, { strategy, sessionId: `next-${strategy}` });
+    const next = new PairwiseSorterEngine({ known: [], pending: items() }, { sessionId: 'next-session' });
     const complete = parseCollectionBackup(serializeCollectionBackup(value));
     expect(complete.session).toEqual(engine.getState());
     value.archivedSessions = [value.session];
@@ -258,7 +258,7 @@ describe('постоянные коллекции и резервная копи
 
   it('сохраняет границы без перерасчёта, пока их опоры заново размещаются в сессии', () => {
     const value = collection('first');
-    const engine = new PairwiseSorterEngine({ known: [], pending: items() }, { strategy: 'insertion' });
+    const engine = new PairwiseSorterEngine({ known: [], pending: items() });
     value.session = engine.getState();
     value.orderedIds = value.session.progress.orderedIds;
     value.ratings = { topScore: 9, boundaries: [{ aboveId: '2', belowId: '4', scoreBelow: 8 }] };

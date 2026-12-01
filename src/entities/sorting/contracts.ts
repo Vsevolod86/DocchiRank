@@ -1,7 +1,5 @@
-import { FORECAST_SETTINGS, SORTING_SETTINGS } from '../../config/sorting';
-import type { AlgorithmPosition, EngineInput, Item, SessionInput, Strategy } from './session';
-
-const comparisonEstimates = new Map<string, { insertion: number; merge: number; selected: Strategy }>();
+import { FORECAST_SETTINGS } from '../../config/sorting';
+import type { AlgorithmPosition, EngineInput, Item, SessionInput } from './session';
 
 /** Фиксирует исходный порядок и очередь сравнений независимо от будущих оценок. */
 export function normalizeSessionInput(input: EngineInput | SessionInput): SessionInput {
@@ -74,82 +72,35 @@ export function priorOrder(items: readonly Item[]): Item[] {
     || (b.communityScore ?? 0) - (a.communityScore ?? 0));
 }
 
-/** Консервативные верхние оценки числа вопросов без пропусков и пересмотров. */
-export function estimateComparisons(knownGroups: number, pending: number): { insertion: number; merge: number; selected: Strategy } {
+/** Даёт верхнюю оценку числа сравнений вставками без пропусков и пересмотров. */
+export function insertionUpperBound(knownGroups: number, pending: number): number {
   if (!Number.isSafeInteger(knownGroups) || knownGroups < 0 || !Number.isSafeInteger(pending) || pending < 0 || !Number.isSafeInteger(knownGroups + pending)) throw new Error('Размеры должны быть целыми неотрицательными.');
-  const key = `${knownGroups}/${pending}`;
-  const cached = comparisonEstimates.get(key);
-  if (cached) return { ...cached };
-  let insertion = 0;
-  for (let i = 0; i < pending; i++) {
-    const size = knownGroups + i;
-    if (size) insertion += 2 * Math.ceil(Math.log2(size + 1)) + 2;
+  let bound = 0;
+  for (let index = 0; index < pending; index++) {
+    const size = knownGroups + index;
+    if (size) bound += 2 * Math.ceil(Math.log2(size + 1)) + 2;
   }
-  let maximumMergeBudget = 0;
-  for (let runCount = 1; runCount <= pending; runCount++) {
-    const hasKnown = knownGroups > 0 ? 1 : 0;
-    const blockCount = runCount + hasKnown;
-    const depths = mergeDepths(blockCount);
-    let weightedDepth = knownGroups * (hasKnown ? depths[0]! : 0);
-    let deepestPending = 0;
-    for (let i = hasKnown; i < depths.length; i++) {
-      weightedDepth += depths[i]!;
-      deepestPending = Math.max(deepestPending, depths[i]!);
-    }
-    weightedDepth += (pending - runCount) * deepestPending;
-    maximumMergeBudget = Math.max(maximumMergeBudget, 2 * (weightedDepth - (blockCount - 1)));
-  }
-  const merge = Math.max(0, pending - 1) + maximumMergeBudget;
-  const estimate = { insertion, merge, selected: insertion <= merge ? 'insertion' as const : 'merge' as const };
-  comparisonEstimates.set(key, estimate);
-  if (comparisonEstimates.size > SORTING_SETTINGS.estimateCacheSize) comparisonEstimates.delete(comparisonEstimates.keys().next().value!);
-  return { ...estimate };
+  return bound;
 }
 
-/** Оценивает число прямых ответов по стратегии и размерам готовой базы и очереди. */
-export function forecastComparisons(knownGroups: number, pending: number, strategy: Strategy): number {
-  if (pending === 0 || knownGroups + pending < 2) return 0;
-  if (strategy === 'insertion') {
-    return Math.round(FORECAST_SETTINGS.insertion.initialScale * estimateInsertionWork(knownGroups, pending));
-  }
-  const { minimumRunWork, runOffset, knownMultiplier } = FORECAST_SETTINGS.merge;
-  const pendingWork = pending * Math.max(minimumRunWork, Math.log2(pending) - runOffset);
-  const knownMergeWork = knownMultiplier * pending * Math.log2(1 + knownGroups / pending);
-  return Math.round(pendingWork + knownMergeWork);
+/** Прогнозирует число ответов до первой вставки. */
+export function forecastComparisons(knownGroups: number, pending: number): number {
+  return Math.round(FORECAST_SETTINGS.insertion.initialScale * estimateInsertionWork(knownGroups, pending));
 }
 
-/** Оценивает базовую оставшуюся работу по размещённым тайтлам и подтверждённым блокам. */
-export function forecastRemainingComparisons(input: SessionInput, position: AlgorithmPosition, strategy: Strategy, answered: number): number {
+/** Прогнозирует работу по длине очереди и фактическому темпу завершённых вставок. */
+export function forecastRemainingComparisons(input: SessionInput, position: AlgorithmPosition, answered: number): number {
   if (position.phase === 'done') return 0;
-  const { orderedGroups, runs } = position;
+  const { orderedGroups } = position;
   const groupedMembers = new Set(input.pendingGroups?.flatMap(group => group.slice(1)));
   const countUnits = (groups: readonly string[][]): number => groups.reduce((count, group) =>
     count + (groupedMembers.size ? group.filter(id => !groupedMembers.has(id)).length : group.length), 0);
   const pendingTotal = input.pending.length - groupedMembers.size;
   const pending = countUnits(input.known) + pendingTotal - countUnits(orderedGroups);
-  if (strategy === 'insertion') {
-    const forecast = estimateInsertionWork(orderedGroups.length, pending);
-    const estimatedSpent = estimateInsertionWork(input.known.length, pendingTotal - pending);
-    // Если вставки идут медленнее начальной модели, учитываем фактический темп с запасом.
-    const pace = Math.max(1, FORECAST_SETTINGS.insertion.paceMargin * answered / Math.max(1, estimatedSpent));
-    return Math.ceil(forecast * pace);
-  }
-
-  const runLengths = runs.map(run => run.length);
-  if (position.phase === 'runs') {
-    const scanned = runs.reduce((count, run) => count + countUnits(run), 0);
-    const unscanned = pending - scanned;
-    const blocks = orderedGroups.length ? [orderedGroups.length, ...runLengths] : runLengths;
-    // Пока направление не проверено, закладываем короткие блоки для оставшегося хвоста.
-    const { assumedRunSize } = FORECAST_SETTINGS.merge;
-    const runSize = Number.isSafeInteger(assumedRunSize) && assumedRunSize > 0 ? assumedRunSize : 1;
-    for (let remaining = unscanned; remaining > 0; remaining -= runSize) blocks.push(Math.min(runSize, remaining));
-    return unscanned + forecastMergeWork(blocks);
-  }
-
-  const [merged = 0, left = 0, right = 0, ...rest] = runLengths;
-  const currentMerge = Math.max(0, left + right - 1);
-  return forecastMergeWork([merged + left + right, ...rest], currentMerge);
+  const forecast = estimateInsertionWork(orderedGroups.length, pending);
+  const estimatedSpent = estimateInsertionWork(input.known.length, pendingTotal - pending);
+  const pace = Math.max(1, FORECAST_SETTINGS.insertion.paceMargin * answered / Math.max(1, estimatedSpent));
+  return Math.ceil(forecast * pace);
 }
 
 /** Оценивает работу вставками без поправки на покрытие, в том числе для сравнения темпа. */
@@ -160,24 +111,4 @@ function estimateInsertionWork(knownGroups: number, pending: number): number {
   const searchWork = searchMultiplier * Math.log2(averageSize) - searchOffset;
   const knownWork = knownMultiplier * Math.log2(1 + knownGroups / pending);
   return Math.round(pending * Math.max(1, searchWork + knownWork));
-}
-
-/** Оценивает базовые затраты попарных слияний для текущих блоков. */
-function forecastMergeWork(blocks: number[], currentMerge = 0): number {
-  const depths = mergeDepths(blocks.length);
-  const work = blocks.reduce((sum, size, index) => sum + size * depths[index]!, 0);
-  return Math.ceil(FORECAST_SETTINGS.merge.margin * (currentMerge + work - Math.max(0, blocks.length - 1)));
-}
-
-/** Считает число участий каждого блока в фактическом попарном bottom-up дереве слияния. */
-function mergeDepths(blockCount: number): number[] {
-  return Array.from({ length: blockCount }, (_, leaf) => {
-    let depth = 0, index = leaf, size = blockCount;
-    while (size > 1) {
-      if (index % 2 === 1 || index + 1 < size) depth++;
-      index = Math.floor(index / 2);
-      size = Math.ceil(size / 2);
-    }
-    return depth;
-  });
 }

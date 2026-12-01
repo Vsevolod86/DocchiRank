@@ -1,19 +1,18 @@
 import { FORECAST_SETTINGS, SORTING_SETTINGS } from '../../config/sorting';
-import { estimateComparisons, forecastComparisons, forecastRemainingComparisons, normalizeSessionInput, priorOrder } from './contracts';
-import { insertion, naturalMerge } from './algorithms';
+import { forecastComparisons, forecastRemainingComparisons, insertionUpperBound, normalizeSessionInput, priorOrder } from './contracts';
+import { insertion } from './algorithms';
 import type { SortProgram } from './algorithms';
 import { activeActions, comparisonActionCount, effectiveAnswers, isRelation } from './journal';
 import { checkpointAnswers, checkpointHistory, readCheckpoint, readRecentHistory, recentAnswers } from './checkpoint';
 import { RelationConflict, Relations } from './relations';
 import type { Relation } from './relations';
 import { storedSortingSession } from './session';
-import type { AlgorithmPosition, Answer, ComparisonCheckpoint, CurrentPair, EngineInput, EngineOptions, EngineView, Item, MutationResult, SessionInput, SortingEvent, SortingSession, StoredSortingSession, Strategy } from './session';
+import type { AlgorithmPosition, Answer, ComparisonCheckpoint, CurrentPair, EngineInput, EngineOptions, EngineView, Item, MutationResult, SessionInput, SortingEvent, SortingProgress, SortingSession, StoredSortingSession } from './session';
 
 /** Интерактивный сортировщик с доказуемыми отношениями и ограниченным журналом действий. */
 export class PairwiseSorterEngine {
   private static readonly validatedStates = new Map<string, SortingSession>();
   private readonly input: SessionInput;
-  private readonly options: { strategy: Strategy; gallopThreshold: number };
   private readonly sessionId: string;
   private readonly ids: string[];
   private readonly initialKnownPairCount: number;
@@ -23,6 +22,7 @@ export class PairwiseSorterEngine {
   private forecastTotal = 0;
   private history: SortingEvent[] = [];
   private checkpoint: ComparisonCheckpoint | undefined;
+  private replayAfter: number | undefined;
   private active: SortingEvent[] = [];
   private answers: SortingEvent[] = [];
   private relations!: Relations;
@@ -35,21 +35,15 @@ export class PairwiseSorterEngine {
   private position!: AlgorithmPosition;
   private ordered: string[][] = [];
 
-  /** Проверяет K/N и фиксирует независимые исходные данные и выбранную стратегию. */
+  /** Проверяет и фиксирует готовую базу и очередь вставок. */
   constructor(input: EngineInput | SessionInput, options: EngineOptions = {}) {
     this.input = normalizeSessionInput(input);
-    if (options.strategy !== undefined && !['auto', 'insertion', 'merge'].includes(options.strategy)
-      || options.gallopThreshold !== undefined && (!Number.isSafeInteger(options.gallopThreshold) || options.gallopThreshold < 1)
-      || options.sessionId !== undefined && (typeof options.sessionId !== 'string' || !options.sessionId.trim())) throw new Error('Некорректные параметры сортировки.');
+    if (options.sessionId !== undefined && (typeof options.sessionId !== 'string' || !options.sessionId.trim())) {
+      throw new Error('Некорректный идентификатор сессии.');
+    }
     const groups = this.input.pendingGroups ?? [];
     this.initialPendingCount = this.input.pending.length - groups.reduce((count, group) => count + group.length - 1, 0);
-    const estimates = estimateComparisons(this.input.known.length, this.initialPendingCount);
-    const strategy = options.strategy ?? SORTING_SETTINGS.strategy;
-    this.options = {
-      strategy: strategy === 'auto' ? estimates.selected : strategy,
-      gallopThreshold: options.gallopThreshold ?? SORTING_SETTINGS.gallopThreshold,
-    };
-    this.comparisonUpperBound = estimates[this.options.strategy];
+    this.comparisonUpperBound = insertionUpperBound(this.input.known.length, this.initialPendingCount);
     this.sessionId = options.sessionId ?? crypto.randomUUID();
     const knownIds = this.input.known.flat();
     this.ids = [...knownIds, ...this.input.pending];
@@ -61,20 +55,27 @@ export class PairwiseSorterEngine {
   /** Воспроизводит сессию, сверяя каждое событие с показанной парой. */
   static restore(value: unknown): PairwiseSorterEngine {
     if (!value || typeof value !== 'object') throw new Error('Некорректное состояние сессии.');
-    const session = value as SortingSession | StoredSortingSession;
-    if (session.schemaVersion !== 2 || session.algorithmVersion !== 1 || !session.options || !Array.isArray(session.history)) {
+    const saved = value as SortingSession | StoredSortingSession | LegacySortingSession;
+    if (saved.schemaVersion !== 2 || ![1, 2].includes(saved.algorithmVersion) || !Array.isArray(saved.history)) {
       throw new Error('Неизвестная версия сессии.');
     }
-    const engine = new PairwiseSorterEngine(session.input, { ...session.options, sessionId: session.sessionId });
-    if (session.checkpoint !== undefined) {
+    const session = saved.algorithmVersion === 1 ? migrateSession(saved) : saved;
+    const engine = new PairwiseSorterEngine(session.input, { sessionId: session.sessionId });
+    if (session.checkpoint !== undefined || session.replayAfter !== undefined) {
       const ids = new Set(engine.ids);
-      engine.checkpoint = readCheckpoint(session.checkpoint, ids);
-      engine.history = readRecentHistory(session.history, engine.checkpoint, engine.sessionId, ids);
+      if (session.checkpoint !== undefined) engine.checkpoint = readCheckpoint(session.checkpoint, ids);
+      const frozenThrough = engine.checkpoint?.sequence ?? 0;
+      engine.history = readRecentHistory(session.history, frozenThrough, engine.sessionId, ids);
+      if (session.replayAfter !== undefined && (!Number.isSafeInteger(session.replayAfter)
+        || session.replayAfter <= 0 || session.replayAfter > frozenThrough + engine.history.length)) {
+        throw new Error('Неверная граница перенесённых ответов.');
+      }
+      engine.replayAfter = session.replayAfter;
       engine.rebuild();
     } else engine.replayHistory(session.history);
     const snapshot = engine.snapshot();
     const expected = 'progress' in session ? snapshot : storedSortingSession(snapshot);
-    if (!same(expected, value)) throw new Error('Состояние не соответствует исходным данным и журналу.');
+    if (!same(expected, session)) throw new Error('Состояние не соответствует исходным данным и журналу.');
     return engine;
   }
 
@@ -112,7 +113,7 @@ export class PairwiseSorterEngine {
       pending: pendingIds,
       ...(pendingGroups?.length ? { pendingGroups } : {}),
       queue: priorOrder(pending).map(item => item.id),
-    }, this.options);
+    });
     const ids = new Set(engine.ids);
     engine.loadReusedAnswers(this.answers.filter(event =>
       isRelation(event.answer) && ids.has(event.leftId!) && ids.has(event.rightId!)));
@@ -139,7 +140,8 @@ export class PairwiseSorterEngine {
     const placed = new Set(orderedIds);
     const pendingIds = this.ids.filter(id => !placed.has(id));
     const snapshot: SortingSession = { ...structuredClone({
-      schemaVersion: 2, algorithmVersion: 1, sessionId: this.sessionId, input: this.input, options: this.options,
+      schemaVersion: 2, algorithmVersion: 2, sessionId: this.sessionId, input: this.input,
+      ...(this.replayAfter === undefined ? {} : { replayAfter: this.replayAfter }),
       ...(this.checkpoint ? { checkpoint: this.checkpoint } : {}),
       progress: { orderedIds, pendingIds,
         comparisonCount: this.answers.filter(event => isRelation(event.answer)).length, orderedGroups: this.ordered, current: this.current, position: this.position },
@@ -157,7 +159,6 @@ export class PairwiseSorterEngine {
     const orderedGroups = structuredClone(this.ordered);
     const placed = new Set(orderedGroups.flat());
     const status = this.current ? 'comparing' : 'complete';
-    const { strategy } = this.options;
     const directComparisonCount = this.directPairs.size;
     const inferredComparisonCount = this.inferredComparisonCount();
     const unansweredPairs = this.comparisonTotal - directComparisonCount - inferredComparisonCount;
@@ -177,7 +178,7 @@ export class PairwiseSorterEngine {
       comparisonCount: (this.checkpoint?.comparisonCount ?? 0) + comparisonActionCount(this.history),
       directComparisonCount, comparisonTotal: this.comparisonTotal, comparisonUpperBound: this.comparisonUpperBound, inferredComparisonCount,
       canSkip: this.hasAlternative(),
-      status, strategy, canUndo: this.active.length > 0,
+      status, canUndo: this.active.length > 0,
       remainingEstimate, progressPercent: status === 'complete' ? 100 : Math.min(99, Math.round(100 * directComparisonCount / estimatedTotal)),
       activeAnswers: copyEvents(recentAnswers(this.answers, this.checkpoint)),
     };
@@ -261,14 +262,15 @@ export class PairwiseSorterEngine {
   private rebuild(): void {
     const checkpoint = this.checkpoint;
     const frozen = checkpointAnswers(this.sessionId, checkpoint);
-    const restart = checkpoint?.restart ?? 0;
+    const replayAfter = this.replayAfter ?? 0;
+    const restart = Math.max(checkpoint?.restart ?? 0, replayAfter);
     const base = frozen.filter(event => event.sequence <= restart);
     const recent = activeActions(this.history, checkpoint?.sequence);
-    const firstAction = recent.findIndex(event => event.type !== 'reuse');
-    const reusedCount = firstAction === -1 ? recent.length : firstAction;
-    const actions = [...recent.slice(0, reusedCount), ...frozen.filter(event => event.sequence > restart), ...recent.slice(reusedCount)];
-    this.restart(actions.slice(0, reusedCount), base);
-    for (let index = reusedCount; index < actions.length; index++) {
+    const firstAction = recent.findIndex(event => event.sequence > replayAfter && event.type !== 'reuse');
+    const initialCount = firstAction === -1 ? recent.length : firstAction;
+    const actions = [...recent.slice(0, initialCount), ...frozen.filter(event => event.sequence > restart), ...recent.slice(initialCount)];
+    this.restart(actions.slice(0, initialCount), base);
+    for (let index = initialCount; index < actions.length; index++) {
       const event = actions[index]!;
       if (event.type === 'answer' && (isRelation(event.answer) || event.answer === 'skip')) {
         if (this.current?.leftId !== event.leftId || this.current?.rightId !== event.rightId) {
@@ -296,7 +298,7 @@ export class PairwiseSorterEngine {
     const known = this.input.known.map(group => take(group[0]!)).filter(group => group.length > 0);
     const pending = this.input.queue.map(take).filter(group => group.length > 0);
     const stable = (ids: string[]): string[] => this.relations.stableGroup(ids);
-    this.program = this.options.strategy === 'insertion' ? insertion(known, pending, stable) : naturalMerge(known, pending, this.options.gallopThreshold, stable);
+    this.program = insertion(known, pending, stable);
     this.advance();
     this.refreshForecast();
   }
@@ -325,10 +327,9 @@ export class PairwiseSorterEngine {
   /** Уточняет прогноз по достигнутой позиции, опираясь на прямые ответы. */
   private refreshForecast(): void {
     const answered = this.directPairs.size;
-    const { strategy } = this.options;
     const remaining = answered === 0
-      ? forecastComparisons(this.input.known.length, this.initialPendingCount, strategy)
-      : Math.round(FORECAST_SETTINGS[strategy].remainingScale * forecastRemainingComparisons(this.input, this.position, strategy, answered));
+      ? forecastComparisons(this.input.known.length, this.initialPendingCount)
+      : Math.round(FORECAST_SETTINGS.insertion.remainingScale * forecastRemainingComparisons(this.input, this.position, answered));
     this.forecastTotal = Math.min(this.comparisonUpperBound, answered + remaining);
   }
 
@@ -351,7 +352,7 @@ export class PairwiseSorterEngine {
     this.current = null;
     this.waiting = null;
     this.alternativeAvailable = null;
-    this.position = { phase: 'done', orderedGroups: structuredClone(this.ordered), runs: [], candidateId: null, lower: 0, upper: 0, probe: 0, step: 1 };
+    this.position = { phase: 'done', orderedGroups: structuredClone(this.ordered), candidateId: null, lower: 0, upper: 0, probe: 0, step: 1 };
   }
 
   /** Возвращает ответ генератору только для его пары; диагностическая пара лишь дополняет отношения. */
@@ -408,6 +409,33 @@ export class PairwiseSorterEngine {
   private inferredComparisonCount(): number {
     return Math.max(0, this.relations.countKnownPairs() - this.initialKnownPairCount - this.directPairs.size);
   }
+}
+
+/** Снимок прежнего формата, в котором стратегия определяла последовательность пар. */
+interface LegacySortingSession extends Omit<StoredSortingSession, 'algorithmVersion' | 'replayAfter'> {
+  algorithmVersion: 1;
+  options: { strategy: 'insertion' | 'merge'; gallopThreshold: number };
+  progress?: Omit<SortingProgress, 'position'> & { position: AlgorithmPosition & { runs: unknown[] } };
+}
+
+/** Сохраняет журнал слияния как исходные отношения и оставляет точное воспроизведение старых вставок. */
+function migrateSession(session: LegacySortingSession): StoredSortingSession | SortingSession {
+  const { options, progress, ...saved } = session;
+  if (!options || (options.strategy !== 'insertion' && options.strategy !== 'merge')
+    || !Number.isSafeInteger(options.gallopThreshold) || options.gallopThreshold < 1) {
+    throw new Error('Некорректные параметры сохранённой сессии.');
+  }
+  const normalized = { ...saved, algorithmVersion: 2 as const };
+  if (options.strategy === 'merge') {
+    // Старые пары могли появляться в другом порядке. Их ответы остаются действующими.
+    const replayAfter = saved.history.length ? saved.history.at(-1)?.sequence : saved.checkpoint?.sequence;
+    if (saved.history.length && replayAfter === undefined) throw new Error('Нарушена нумерация журнала.');
+    return { ...normalized, ...(replayAfter === undefined ? {} : { replayAfter }) };
+  }
+  if (progress === undefined) return normalized;
+  const { runs, ...position } = progress.position;
+  if (!Array.isArray(runs) || runs.length > 0) throw new Error('Неверная позиция сортировки вставками.');
+  return { ...normalized, progress: { ...progress, position } };
 }
 
 /** Считает уникальные неориентированные пары между заданным числом тайтлов. */

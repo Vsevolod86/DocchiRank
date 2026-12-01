@@ -28,14 +28,12 @@ try {
           view = engine.getView();
         }
         if (view.remainingEstimate !== 0 || view.progressPercent !== 100) throw new Error('Finished session is missing full progress.');
-        rows.push({ size, knownFraction, strategy: view.strategy, forecast, overrun, actual: view.directComparisonCount });
+        rows.push({ size, knownFraction, forecast, overrun, actual: view.directComparisonCount });
       }
     }
   }
   console.log(JSON.stringify({
     total: metrics(rows),
-    insertion: metrics(rows.filter(row => row.strategy === 'insertion')),
-    merge: metrics(rows.filter(row => row.strategy === 'merge')),
     examples: rows.filter(row => row.size === 500 && row.knownFraction === 0).slice(-4),
   }, null, 2));
 } finally {

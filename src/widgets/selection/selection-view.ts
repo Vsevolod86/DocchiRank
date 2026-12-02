@@ -53,12 +53,19 @@ export function selectionView(collection: Collection, state: SelectionViewOption
     ${scenarioCards(collection, state, canCompare)}
     ${state.comparisonError ? `<p class="import-error" role="alert">${escapeHtml(state.comparisonError)}</p>` : ''}
     <div class="selection-content">
-    <div class="selection-toolbar"><div><span id="selection-count" role="status">${details.countLabel}</span><span class="filter-count" role="status">Показано: ${entries.length} из ${details.eligibleCount}</span></div>
-      <div class="selection-controls">${renderButton({
-        label: details.actionLabel, variant: 'secondary', disabled: state.import.loading || entries.length === 0,
-        attributes: { 'data-action': 'select-all', title: 'Переключить выбор всех показанных тайтлов' },
-      })}
-      ${layoutControls(state)}</div></div>
+    <div class="selection-toolbar">
+      <div class="selection-counts">
+        <span id="selection-count" role="status">${details.countLabel}</span>
+        <span class="filter-count" role="status">Показано: ${entries.length} из ${details.eligibleCount}</span>
+      </div>
+      <div class="selection-controls">
+        ${renderButton({
+          label: details.actionLabel, variant: 'primary', disabled: state.import.loading || entries.length === 0,
+          attributes: { 'data-action': 'select-all', title: 'Переключить выбор всех показанных тайтлов' },
+        })}
+        ${layoutControls(state)}
+      </div>
+    </div>
     ${entries.length === 0 ? `<p class="empty-state">${state.scenario === 'tag' && !tagRanking(collection) ? 'Выбери жанр или тему в карточке выше.'
         : collection.entries.length === 0 ? 'Список пока пуст.' : 'Нет произведений по заданным фильтрам.'}</p>` : ''}
     ${state.cardLayout === 'list' ? selectionTable(collection, entries, state) : `<div id="anime-cards" class="anime-grid ${state.cardLayout}">${entries.map(entry => {

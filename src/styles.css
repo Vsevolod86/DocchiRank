@@ -425,9 +425,9 @@ svg {
     height: 3.75rem;
     padding: 0 1rem;
     margin-bottom: 1.5rem;
-    border: 1px solid var(--line);
+    border: 1px solid var(--accent-border);
     border-radius: 10px;
-    background: var(--surface);
+    background: var(--accent-surface);
     overflow-x: auto;
 }
 
@@ -457,6 +457,7 @@ svg {
     flex: 1;
     min-width: 0;
     margin: 0;
+    color: var(--text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -710,12 +711,20 @@ svg {
 
 .selection-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: .7rem 1rem;
     margin: .25rem 0 1.25rem;
     font-size: .9rem;
     font-weight: 600;
+}
+
+.selection-counts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .75rem;
 }
 
 .selection-controls {
@@ -966,11 +975,9 @@ svg {
 }
 
 .filter-count {
-    display: block;
     color: var(--muted);
     font-size: .875rem;
     font-weight: 400;
-    margin-top: .4rem;
 }
 
 .import-status {
@@ -1570,8 +1577,6 @@ svg {
     }
 
     .selection-toolbar {
-        align-items: flex-start;
-        flex-direction: column;
         margin-top: 1rem;
     }
 

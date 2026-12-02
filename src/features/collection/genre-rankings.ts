@@ -18,7 +18,7 @@ export function openTagRanking(store: CollectionStore, current: Collection, kind
   const savedTag = saved && tagRanking(saved);
   if (saved && savedTag?.sourceCollectionId === sourceCollectionId
     && savedTag.kind === kind && savedTag.tag.id === tagId && sameList(saved, current)) {
-    return active ? saved : mergeImportedList(saved, current);
+    return saved;
   }
 
   const ranking = createCollection(sourceSnapshot(current), current.selectedIds, saved ? `collection:${crypto.randomUUID()}` : id);
@@ -38,6 +38,25 @@ export function openGeneralRanking(store: CollectionStore, current: Collection):
   if (saved && !tagRanking(saved) && sameList(saved, current)) return saved;
 
   return createCollection(sourceSnapshot(current), current.selectedIds, saved ? `collection:${crypto.randomUUID()}` : sourceCollectionId);
+}
+
+/** Обновляет исходные записи связанных рейтингов по времени импорта каждого тайтла. */
+export function mergeRankingSource(ranking: Collection, current: Collection): Collection {
+  const rankingSourceId = tagRanking(ranking)?.sourceCollectionId ?? ranking.id;
+  const currentSourceId = tagRanking(current)?.sourceCollectionId ?? current.id;
+  if (ranking.id === current.id || rankingSourceId !== currentSourceId || !sameList(ranking, current)) return ranking;
+
+  const importedAt = new Map(ranking.entries.map(entry => [entry.workId, Date.parse(entry.importedAt)]));
+  const staleIds = new Set(current.entries
+    .filter(entry => Date.parse(entry.importedAt) < (importedAt.get(entry.workId) ?? -Infinity))
+    .map(entry => entry.workId));
+  const works = new Map(ranking.works.map(work => [work.id, work]));
+  return mergeImportedList(ranking, {
+    profile: ranking.profile,
+    media: ranking.media,
+    entries: current.entries.filter(entry => !staleIds.has(entry.workId)),
+    works: current.works.filter(work => !staleIds.has(work.id)).map(work => ({ ...works.get(work.id), ...work })),
+  });
 }
 
 /** Отделяет исходные данные от состояния рейтинга, чтобы у сохранений были свои оценки и журнал. */

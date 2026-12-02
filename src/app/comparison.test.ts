@@ -759,6 +759,64 @@ describe('сравнение реальной коллекции', () => {
     expect(root.querySelector('.comparison-progress-label strong')?.textContent).toBe('1');
   });
 
+  it('сохраняет свежие исходные оценки и прогресс при переключении рейтингов', async () => {
+    await importAndStartWithThemes();
+    const generalId = 'shikimori:42';
+    const rankingId = 'theme:23:shikimori:42';
+    button('[data-action="edit-selection"]').click();
+    button('[data-action="toggle-tag-picker"]').click();
+    button('[data-tag-kind="theme"][data-tag-id="23"]').click();
+    button('[data-action="start-comparison"]').click();
+    button('[data-action="answer"][data-answer="left"]').click();
+    await persisted;
+    const session = store.get(rankingId)!.session;
+    const incoming = structuredClone(await source.load('public-user'));
+    Object.assign(incoming.entries[0]!, { originalScore: 1, importedAt: '2026-11-20T00:00:00Z' });
+    vi.mocked(source.load).mockResolvedValue(incoming);
+
+    button('[data-action="edit-selection"]').click();
+    button('[data-action="refresh"]').click();
+    await vi.waitFor(() => expect(button('[data-action="refresh"]').disabled).toBe(false));
+    expect(store.get(rankingId)!.entries[0]!.originalScore).toBe(1);
+
+    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="new"]')!.click();
+    const cardScore = () => root.querySelector('[data-anime="5114"] [data-card-field="userScore"]')?.textContent;
+    expect(cardScore()).toBe('Моя: 1');
+
+    button('nav [data-screen="import"]').click();
+    const savedRanking = root.querySelector<HTMLSelectElement>('#resume-collection')!;
+    savedRanking.value = generalId;
+    savedRanking.dispatchEvent(new Event('change', { bubbles: true }));
+    button('[data-action="resume-selection"]').click();
+    button('nav [data-screen="selection"]').click();
+    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="tag"]')!.click();
+    expect(cardScore()).toBe('Моя: 1');
+
+    root.querySelector<HTMLInputElement>('input[name="anime"][value="5114"]')!.click();
+    expect(store.get(rankingId)!.entries[0]!.originalScore).toBe(1);
+    expect(store.get(rankingId)!.session).toEqual(session);
+    await persisted;
+  });
+
+  it('убирает продолжение из набора после удаления исходного сравнения', async () => {
+    await importAndStartWithThemes();
+    const resumeCard = () => root.querySelector('input[name="comparison-scenario"][value="resume"]');
+    button('[data-action="edit-selection"]').click();
+    button('[data-action="toggle-tag-picker"]').click();
+    button('[data-tag-kind="theme"][data-tag-id="23"]').click();
+    expect(resumeCard()).not.toBeNull();
+
+    button('nav [data-screen="import"]').click();
+    button('[data-action="delete-collection"]').click();
+    document.querySelector<HTMLButtonElement>('#delete-collection-dialog [data-confirm-delete]')!.click();
+    await vi.waitFor(() => expect(document.querySelector('#delete-collection-dialog')).toBeNull());
+    expect(store.get('shikimori:42')).toBeNull();
+
+    button('nav [data-screen="selection"]').click();
+    expect(resumeCard()).toBeNull();
+    expect(button('[data-action="toggle-tag-picker"]').textContent).toBe('Школа');
+  });
+
   it('продолжает существующую коллекцию, если быстрый указатель ссылается на отсутствующий ID', async () => {
     await importAndStart();
     const original = store.get('shikimori:42')!;
@@ -822,6 +880,16 @@ async function importAndStart(): Promise<void> {
   await importAndSelect();
   button('[data-action="start-comparison"]').click();
   expect(root.querySelector('[data-action="answer"]')).not.toBeNull();
+}
+
+/** Запускает общий рейтинг списка, у которого все тайтлы относятся к одной теме. */
+async function importAndStartWithThemes(): Promise<void> {
+  const snapshot = await source.load('public-user');
+  const school = { id: '23', name: 'Школа' };
+  snapshot.works = snapshot.works.map(work => ({ ...work, genres: [], themes: [school] }));
+  vi.mocked(source.load).mockResolvedValue(snapshot);
+  await importAndStart();
+  await persisted;
 }
 
 /** Загружает публичный список и отмечает доступные произведения. */

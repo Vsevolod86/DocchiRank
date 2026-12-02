@@ -387,7 +387,7 @@ describe('выбор групп и карточек', () => {
   });
 
   it('одна кнопка выбирает все показанные тайтлы при частичном выборе и снимает полный выбор', () => {
-    expect(root.querySelectorAll('.text-actions button')).toHaveLength(1);
+    expect(root.querySelectorAll('.selection-controls [data-action="select-all"]')).toHaveLength(1);
     expect(button('[data-action="select-all"]').textContent).toBe('Снять видимые отметки');
     button('[data-action="select-all"]').click();
     expect(store.get('demo')!.selectedIds).toHaveLength(0);

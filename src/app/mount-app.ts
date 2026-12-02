@@ -5,7 +5,7 @@ import type { TagRanking } from '../entities/collection/genres';
 import type { Collection } from '../entities/collection/model';
 import { CollectionBackups, exportBackup } from '../features/backup/collection-backups';
 import { CollectionCommands } from '../features/collection/collection-commands';
-import { openTagRanking, openGeneralRanking } from '../features/collection/genre-rankings';
+import { mergeRankingSource, openTagRanking, openGeneralRanking } from '../features/collection/genre-rankings';
 import { GROUP_DISPLAYS } from '../features/collection/group-display';
 import { canExportShikimori, resultViewData } from '../features/collection/result-view-data';
 import { ListImport } from '../features/import-list/list-import';
@@ -288,7 +288,9 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   }
 
   /** Переключает набор между независимыми рейтингами. */
-  function switchRanking(collection: Collection, scenario?: ComparisonScenario): void {
+  function switchRanking(ranking: Collection, scenario?: ComparisonScenario): void {
+    const previous = commands.collection;
+    const collection = previous ? mergeRankingSource(ranking, previous) : ranking;
     const changed = commands.open(collection);
     setRankingScenario(collection, scenario);
     if (changed) void saveSelection();
@@ -456,6 +458,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       remove: async () => {
         const error = await persistence.remove(collection.id);
         if (error) return error;
+        if (selectionResumeId === collection.id) selectionResumeId = null;
         commands.forgetCollection(collection.id);
         render();
         return null;

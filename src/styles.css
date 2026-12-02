@@ -726,6 +726,15 @@ svg {
     gap: .7rem 1rem;
 }
 
+.selection-controls > [data-action="select-all"] {
+    flex-shrink: 0;
+    width: 12rem;
+    height: 46px;
+    padding: 0 .75rem;
+    font-size: .875rem;
+    text-align: center;
+}
+
 .view-switch {
     display: inline-flex;
     flex-shrink: 0;
@@ -984,23 +993,6 @@ svg {
     border-radius: 12px;
     text-align: center;
     color: var(--muted);
-}
-
-.text-actions button:disabled {
-    color: var(--muted);
-}
-
-.text-actions {
-    display: flex;
-    gap: 1rem;
-}
-
-.text-actions button {
-    border: 0;
-    color: var(--accent);
-    padding: .5rem 0;
-    background: transparent;
-    font-size: .875rem;
 }
 
 .anime-table-wrap {

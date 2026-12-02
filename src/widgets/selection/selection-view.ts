@@ -54,7 +54,10 @@ export function selectionView(collection: Collection, state: SelectionViewOption
     ${state.comparisonError ? `<p class="import-error" role="alert">${escapeHtml(state.comparisonError)}</p>` : ''}
     <div class="selection-content">
     <div class="selection-toolbar"><div><span id="selection-count" role="status">${details.countLabel}</span><span class="filter-count" role="status">Показано: ${entries.length} из ${details.eligibleCount}</span></div>
-      <div class="selection-controls"><div class="text-actions"><button data-action="select-all" title="Переключить выбор всех показанных тайтлов" ${state.import.loading || entries.length === 0 ? 'disabled' : ''}>${details.actionLabel}</button></div>
+      <div class="selection-controls">${renderButton({
+        label: details.actionLabel, variant: 'secondary', disabled: state.import.loading || entries.length === 0,
+        attributes: { 'data-action': 'select-all', title: 'Переключить выбор всех показанных тайтлов' },
+      })}
       ${layoutControls(state)}</div></div>
     ${entries.length === 0 ? `<p class="empty-state">${state.scenario === 'tag' && !tagRanking(collection) ? 'Выбери жанр или тему в карточке выше.'
         : collection.entries.length === 0 ? 'Список пока пуст.' : 'Нет произведений по заданным фильтрам.'}</p>` : ''}

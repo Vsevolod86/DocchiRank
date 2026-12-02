@@ -67,7 +67,7 @@ export function comparisonView(collection: Collection, state: ComparisonOptions)
         label: 'Пропустить', variant: 'secondary', disabled: disabled || !view.canSkip,
         attributes: {
             'data-action': 'answer', 'data-answer': 'skip', 'aria-keyshortcuts': COMPARISON_KEYS.skip.key,
-            title: view.canSkip ? 'Показать другую неизвестную пару, сохранив оба тайтла в сравнении' : 'Другой неизвестной пары сейчас нет',
+            title: view.canSkip ? 'Показать другое сравнение, сохранив оба тайтла в наборе' : 'Другого сравнения сейчас нет',
         },
     })}</div>
     </div>` : ''}
@@ -98,15 +98,16 @@ function comparisonSide(anime: Work, members: string[] | undefined, collection: 
     if (groupDisplay === 'list') return comparisonGroup(anime.id, works, displayFields, side, disabled);
 
     const entries = new Map(collection.entries.map(entry => [entry.animeId, entry]));
+    const startIndex = works.findIndex(work => work.id === anime.id);
     const slides = works.map((work, index) =>
-        `<div data-carousel-slide ${index === 0 ? '' : 'hidden'}>${comparisonCard(work, entries.get(work.id)!, collection, displayFields, side, disabled, true)}</div>`);
+        `<div data-carousel-slide ${index === startIndex ? '' : 'hidden'}>${comparisonCard(work, entries.get(work.id)!, collection, displayFields, side, disabled, true)}</div>`);
     return renderCard({
         tag: 'article', padded: false, className: 'comparison-carousel',
         attributes: { [`data-comparison-${side}`]: anime.id, 'data-comparison-carousel': '', 'aria-label': groupLabel(slides.length) },
         contentMarkup: `${slides.join('')}
           <div class="comparison-carousel-controls">
             <span class="icon-button comparison-carousel-counter" aria-hidden="true">
-              <span class="comparison-carousel-position">1</span><span class="comparison-carousel-divider">/</span><strong>${slides.length}</strong>
+              <span class="comparison-carousel-position">${startIndex + 1}</span><span class="comparison-carousel-divider">/</span><strong>${slides.length}</strong>
             </span>
             ${groupDisplay === 'carousel' ? renderButton({
                 label: side === 'left' ? 'Пауза карусели слева' : 'Пауза карусели справа',

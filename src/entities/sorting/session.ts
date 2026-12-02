@@ -5,6 +5,7 @@ export interface Item {
   userScore: number | null;
   communityScore: number | null;
   franchise?: string | null;
+  genreIds?: readonly string[];
 }
 
 export type Answer = 'left' | 'right' | 'tie' | 'skip';
@@ -16,8 +17,8 @@ export interface EngineInput {
   initialOpponents?: Record<string, string>;
 }
 
-/** Подсказка, замороженная на начало сессии: оценка для поиска и ключ франшизы. */
-export type ItemHint = [score: number | null, franchise: string | null];
+/** Снимок оценки, ключа франшизы и жанров на начало сессии. */
+export type ItemHint = [score: number | null, franchise: string | null, genreIds?: string[]];
 
 /** Восстанавливает подсказку тайтла из метаданных сохранённой коллекции. */
 export type ItemHintLookup = (id: string) => ItemHint | undefined;
@@ -33,7 +34,7 @@ export interface SessionInput {
 }
 
 /** Версия алгоритма определяет воспроизводимую последовательность вопросов. */
-export type SortingAlgorithmVersion = 3 | 4;
+export type SortingAlgorithmVersion = 3 | 4 | 5 | 6;
 
 /** Позволяет воспроизвести очередь и алгоритм при восстановлении сессии. */
 export interface EngineOptions { sessionId?: string; random?: () => number; algorithmVersion?: SortingAlgorithmVersion }

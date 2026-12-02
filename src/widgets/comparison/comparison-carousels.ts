@@ -24,7 +24,7 @@ function bindCarousel(card: HTMLElement, signal: AbortSignal): void {
     const slides = card.querySelectorAll<HTMLElement>('[data-carousel-slide]');
     const position = card.querySelector<HTMLElement>('.comparison-carousel-position')!;
     const pause = card.querySelector<HTMLButtonElement>('.comparison-carousel-pause');
-    let index = 0;
+    let index = Array.from(slides).findIndex(slide => !slide.hidden);
     let mouseOver = false;
     let touch: GroupTouch | undefined;
     let suppressClick = false;

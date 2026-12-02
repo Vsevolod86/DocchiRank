@@ -166,6 +166,10 @@ function comparisonItemLookup(collection: Collection): (id: string) => Item {
     const anime = items.get(id);
     const entry = entries.get(id);
     if (!anime || !entry) throw new Error('В коллекции отсутствуют данные произведения.');
-    return { id, title: anime.russian || anime.name, userScore: entry.originalScore, communityScore: anime.communityScore, franchise: anime.franchise ?? null };
+    return {
+      id, title: anime.russian || anime.name, userScore: entry.originalScore, communityScore: anime.communityScore,
+      franchise: anime.franchise ?? null,
+      ...(anime.genres?.length ? { genreIds: anime.genres.map(genre => genre.id) } : {}),
+    };
   };
 }

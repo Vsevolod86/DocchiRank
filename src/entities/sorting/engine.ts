@@ -50,7 +50,9 @@ export class PairwiseSorterEngine {
     const groups = this.input.pendingGroups ?? [];
     this.initialPendingCount = this.input.pending.length - groups.reduce((count, group) => count + group.length - 1, 0);
     const preferFranchise = this.input.pending.some(id => this.hints.get(id)?.[1] != null);
-    this.comparisonUpperBound = insertionUpperBound(this.input.known.length, this.initialPendingCount, preferFranchise, this.algorithmVersion);
+    const preferGenres = this.input.pending.some(id => this.hints.get(id)?.[2]?.length);
+    this.comparisonUpperBound = insertionUpperBound(this.input.known.length, this.initialPendingCount,
+      preferFranchise, this.algorithmVersion, preferGenres);
     this.sessionId = options.sessionId ?? crypto.randomUUID();
     const knownIds = this.input.known.flat();
     this.ids = [...knownIds, ...this.input.pending];
@@ -63,7 +65,7 @@ export class PairwiseSorterEngine {
   static restore(value: unknown, legacyHint?: ItemHintLookup): PairwiseSorterEngine {
     if (!value || typeof value !== 'object') throw new Error('Некорректное состояние сессии.');
     const saved = value as SortingSession | StoredSortingSession | LegacySortingSession;
-    if (saved.schemaVersion !== 2 || ![1, 2, 3, 4].includes(saved.algorithmVersion) || !Array.isArray(saved.history)) {
+    if (saved.schemaVersion !== 2 || ![1, 2, 3, 4, 5, 6].includes(saved.algorithmVersion) || !Array.isArray(saved.history)) {
       throw new Error('Неизвестная версия сессии.');
     }
     const session = isLegacySortingSession(saved) ? migrateSession(saved, legacyHint) : saved;
@@ -317,7 +319,7 @@ export class PairwiseSorterEngine {
     const pending = this.input.queue.map(take).filter(group => group.length > 0);
     const stable = (ids: string[]): string[] => this.relations.stableGroup(ids);
     this.program = insertion(known, pending, stable, this.hints,
-      (left, right) => this.relations.compare(left, right) === null, this.algorithmVersion, this.input.initialOpponents);
+      (left, right) => this.relations.compare(left, right), this.algorithmVersion, this.input.initialOpponents);
     this.advance();
     this.refreshForecast();
   }
@@ -334,8 +336,11 @@ export class PairwiseSorterEngine {
 
     const key = pairKey(leftId, rightId);
     if (answer === 'skip') {
-      this.skippedPairs.add(key);
-      this.selectQuestion();
+      if (this.algorithmVersion >= 5) this.advance(answer);
+      else {
+        this.skippedPairs.add(key);
+        this.selectQuestion();
+      }
     } else {
       this.directPairs.add(key);
       this.continueAfterAnswer(answer);
@@ -353,7 +358,7 @@ export class PairwiseSorterEngine {
   }
 
   /** Пропускает доказанные отношения, останавливаясь только на неизвестной пользователю паре. */
-  private advance(answer?: Relation): void {
+  private advance(answer?: Answer): void {
     let result = answer === undefined ? this.program.next() : this.program.next(answer);
     while (!result.done) {
       const request = result.value;
@@ -362,7 +367,11 @@ export class PairwiseSorterEngine {
         this.waiting = { leftId: request.leftId, rightId: request.rightId };
         this.position = structuredClone(request.position);
         this.ordered = structuredClone(request.position.orderedGroups);
-        this.selectQuestion();
+        if (request.canSkip === undefined) this.selectQuestion();
+        else {
+          this.current = this.waiting;
+          this.alternativeAvailable = request.canSkip;
+        }
         return;
       }
       result = this.program.next(known);

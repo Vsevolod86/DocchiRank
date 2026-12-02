@@ -136,6 +136,79 @@ describe('сортировка вставками', () => {
     expect(engine.getView().current?.rightId).toBe('7');
   });
 
+  it.each([
+    { size: 9, knownCount: 24, edgeId: 5, expectedId: '6' },
+    { size: 10, knownCount: 27, edgeId: 6, expectedId: '6' },
+    { size: 11, knownCount: 29, edgeId: 6, expectedId: '6' },
+    { size: 16, knownCount: 41, edgeId: 8, expectedId: '8' },
+    { size: 25, knownCount: 64, edgeId: 12, expectedId: '12' },
+  ])('выбирает опору внутри симметричного окна при интервале $size', ({ size, knownCount, edgeId, expectedId }) => {
+    const known = Array.from({ length: knownCount }, (_, index) => [item(index + 1)]);
+    known[edgeId - 1]![0]!.genreIds = ['action', 'drama', 'other'];
+    known[edgeId - 2]![0]!.genreIds = ['action', 'drama'];
+    const pending = [{ ...item(90), genreIds: ['action', 'drama'] }];
+    const engine = new PairwiseSorterEngine({ known, pending, initialOpponents: { '90': '1' } });
+
+    expect(engine.getView().current?.rightId).toBe('1');
+    expect(engine.answer('right').ok).toBe(true);
+    expect(engine.getView().current?.rightId).toBe(String(size + 2));
+    expect(engine.answer('left').ok).toBe(true);
+    expect(engine.getView().current?.rightId).toBe(expectedId);
+  });
+
+  it('выбирает участника группы по доле совпавших жанров и восстанавливает этот выбор', () => {
+    const known = Array.from({ length: 27 }, (_, index) => [item(index + 1)]);
+    const genres = ['action'];
+    known[5]!.push({ ...item(100), genreIds: genres });
+    known[6]![0]!.genreIds = ['action', 'drama', 'other', 'sports', 'music'];
+    const pending = [{ ...item(90), genreIds: ['action', 'drama', 'action'] }];
+    const input = { known, pending, initialOpponents: { '90': '1' } };
+    const engine = new PairwiseSorterEngine(input);
+    const old = new PairwiseSorterEngine(input, { algorithmVersion: 5 });
+
+    genres[0] = 'comedy';
+    for (const sorter of [engine, old]) {
+      expect(sorter.answer('right').ok).toBe(true);
+      expect(sorter.answer('left').ok).toBe(true);
+    }
+    const snapshot = engine.getState();
+    expect(snapshot.input.hints?.['90']?.[2]).toEqual(['action', 'drama']);
+    expect(engine.getView().current?.rightId).toBe('100');
+    expect(engine.getView().currentGroups?.right).toEqual(['6', '100']);
+    expect(old.getView().current?.rightId).toBe('7');
+    expect(PairwiseSorterEngine.restore(storedSortingSession(snapshot)).getState()).toEqual(snapshot);
+    expect(PairwiseSorterEngine.restore(storedSortingSession(old.getState())).getView()).toEqual(old.getView());
+    expect(engine.answer('tie').ok).toBe(true);
+    expect(engine.getView().orderedGroups[5]).toEqual(['6', '100', '90']);
+  });
+
+  it('по жанрам уточняет и первую опору по оценке, и смещённую 40%-ную пробу', () => {
+    const known = Array.from({ length: 64 }, (_, index) => [item(index + 1)]);
+    known[19]![0]!.userScore = 9;
+    known[21]![0]!.genreIds = ['action'];
+    known[40]![0]!.genreIds = ['action'];
+    const pending = [{ ...item(90, 9), genreIds: ['action'] }];
+    const engine = new PairwiseSorterEngine({ known, pending });
+
+    expect(engine.getView().current?.rightId).toBe('22');
+    expect(engine.answer('right').ok).toBe(true);
+    expect(engine.getView().current?.rightId).toBe('41');
+  });
+
+  it('сохраняет обе опоры по франшизе при наличии соседей с совпадающими жанрами', () => {
+    const known = Array.from({ length: 64 }, (_, index) => [item(index + 1)]);
+    known[19] = [{ ...item(20, 9), franchise: 'series' }];
+    known[29] = [{ ...item(30, 6), franchise: 'series' }];
+    known[20]![0]!.genreIds = ['action'];
+    known[28]![0]!.genreIds = ['action'];
+    const pending = [{ ...item(90, 9), franchise: 'series', genreIds: ['action'] }];
+    const engine = new PairwiseSorterEngine({ known, pending });
+
+    expect(engine.getView().current?.rightId).toBe('20');
+    expect(engine.answer('right').ok).toBe(true);
+    expect(engine.getView().current?.rightId).toBe('30');
+  });
+
   it('воспроизводит журнал версии 3 с исходной подсказкой и обычной серединой', () => {
     const known = Array.from({ length: 10 }, (_, index) => [{ ...item(index + 1), communityScore: 10 - index }]);
     const old = new PairwiseSorterEngine({ known, pending: [{ ...item(90, 9), communityScore: 1 }] }, { algorithmVersion: 3 });
@@ -197,13 +270,14 @@ describe('сортировка вставками', () => {
     expect(engine.getView().inferredComparisonCount).toBe(1);
   });
 
-  it('пропускает пару без исключения тайтлов и точно возвращает пару через undo и JSON', () => {
-    const engine = new PairwiseSorterEngine({ known: [], pending: [3, 1, 2].map(value => item(value)) });
+  it('откладывает после пропуска единственной опоры и восстанавливает очередь через undo и JSON', () => {
+    const engine = new PairwiseSorterEngine({ known: [], pending: [3, 1, 2].map(value => item(value)) }, { random: () => .99 });
     const before = engine.getState().progress;
     const upper = engine.getView().comparisonUpperBound;
+    expect(before.current).toEqual({ leftId: '1', rightId: '3' });
     expect(engine.getView().canSkip).toBe(true);
     expect(engine.answer('skip').ok).toBe(true);
-    expect(engine.getView().current).not.toEqual(before.current);
+    expect(engine.getView().current).toEqual({ leftId: '2', rightId: '3' });
     expect(new Set([...engine.getView().orderedGroups.flat(), ...engine.getView().pendingIds])).toEqual(new Set(['1', '2', '3']));
     expect(engine.getView().comparisonCount).toBe(0);
     engine.undo();
@@ -222,14 +296,14 @@ describe('сортировка вставками', () => {
 
   it('после полного круга пропусков возвращает нужную пару, а транзитивные ответы считает без повторного чтения прямых', () => {
     const input = { known: [], pending: [3, 1, 2].map(value => item(value)) };
-    const cycle = new PairwiseSorterEngine(input, { random: () => .99 });
+    const cycle = new PairwiseSorterEngine(input, { random: () => .99, algorithmVersion: 4 });
     const first = cycle.getView().current;
     cycle.answer('skip'); cycle.answer('skip'); cycle.answer('skip');
     expect(cycle.getView().current).toEqual(first);
     expect(cycle.getView().comparisonCount).toBe(0);
     expect(PairwiseSorterEngine.restore(cycle.getState()).getState()).toEqual(cycle.getState());
 
-    const engine = new PairwiseSorterEngine(input, { random: () => .99 });
+    const engine = new PairwiseSorterEngine(input, { random: () => .99, algorithmVersion: 4 });
     engine.answer('skip');
     engine.answer(response(engine));
     engine.answer(response(engine));
@@ -242,6 +316,69 @@ describe('сортировка вставками', () => {
     expect(engine.getView().inferredComparisonCount).toBe(0);
     engine.answer(response(engine));
     expect(engine.getView().inferredComparisonCount).toBe(1);
+  });
+
+  it('после трёх пропусков с соседними опорами вставляет следующий тайтл и восстанавливает очередь из JSON', () => {
+    const engine = new PairwiseSorterEngine({
+      known: [10, 20, 30, 40, 50].map(value => [item(value)]),
+      pending: [item(35), item(32)],
+      initialOpponents: { '35': '30' },
+    }, { random: () => .99 });
+    for (const opponent of ['30', '20', '40']) {
+      expect(engine.getView().current).toEqual({ leftId: '35', rightId: opponent });
+      expect(engine.answer('skip').ok).toBe(true);
+    }
+    expect(engine.getView().current?.leftId).toBe('32');
+    const saved = engine.getState(2);
+    const restored = PairwiseSorterEngine.restore(JSON.parse(JSON.stringify(storedSortingSession(saved))));
+    expect(restored.getView().current).toEqual(engine.getView().current);
+    expect(restored.undo().ok).toBe(true);
+    expect(restored.getView().current).toEqual({ leftId: '35', rightId: '40' });
+    expect(restored.answer('skip').ok).toBe(true);
+    complete(restored);
+    expect(restored.getView().orderedGroups.flat()).toEqual(['10', '20', '30', '32', '35', '40', '50']);
+  });
+
+  it('откладывает после второго пропуска, если опоры закончились, и продолжает внутри доказанных границ', () => {
+    let engine = new PairwiseSorterEngine({
+      known: [10, 20, 30, 40, 50, 60, 70].map(value => [item(value)]),
+      pending: [item(45), item(43)],
+      initialOpponents: { '45': '20' },
+    }, { random: () => .99 });
+    expect(engine.getView().current?.rightId).toBe('20');
+    expect(engine.answer('right').ok).toBe(true);
+    expect(engine.getView().current?.rightId).toBe('50');
+    expect(engine.answer('left').ok).toBe(true);
+    for (const opponent of ['40', '30']) {
+      expect(engine.getView().current).toEqual({ leftId: '45', rightId: opponent });
+      expect(engine.answer('skip').ok).toBe(true);
+    }
+    expect(engine.getView().current?.leftId).toBe('43');
+    engine = PairwiseSorterEngine.restore(storedSortingSession(engine.getState(1)));
+    for (let step = 0; engine.getView().current?.leftId === '43' && step < 7; step++) {
+      expect(engine.answer(response(engine)).ok).toBe(true);
+    }
+    const progress = engine.getState().progress;
+    expect(progress.current?.leftId).toBe('45');
+    expect(progress.orderedIds.slice(progress.position.lower, progress.position.upper)).toEqual(['30', '40', '43']);
+    complete(engine);
+    expect(engine.getView().orderedGroups.flat()).toEqual(['10', '20', '30', '40', '43', '45', '50', '60', '70']);
+  });
+
+  it('после трёх пропусков последнего тайтла продолжает показывать его с доступными опорами', () => {
+    const engine = new PairwiseSorterEngine({
+      known: [10, 20, 30, 40].map(value => [item(value)]),
+      pending: [item(25)],
+      initialOpponents: { '25': '20' },
+    });
+    for (const opponent of ['20', '10', '30']) {
+      expect(engine.getView().current).toEqual({ leftId: '25', rightId: opponent });
+      expect(engine.answer('skip').ok).toBe(true);
+    }
+    expect(engine.getView().current).toEqual({ leftId: '25', rightId: '40' });
+    expect(engine.getView().canSkip).toBe(false);
+    expect(engine.answer('skip').ok).toBe(false);
+    complete(engine);
   });
 
   it('не записывает бессмысленный пропуск единственной неизвестной пары', () => {

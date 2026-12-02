@@ -155,7 +155,9 @@ describe('сравнение реальной коллекции', () => {
     const slideIds = [...group.querySelectorAll<HTMLElement>('[data-carousel-work]')].map(card => card.dataset.carouselWork);
     const dates = slideIds.map(id => Date.parse(DEMO_SNAPSHOT.animes.find(work => work.id === id)!.releaseDate!));
     expect(dates[0]).toBeLessThan(dates[1]!);
-    const firstWork = slideIds[0];
+    const firstWork = group.getAttribute(onLeft ? 'data-comparison-left' : 'data-comparison-right')!;
+    const firstIndex = slideIds.indexOf(firstWork);
+    const nextIndex = (firstIndex + 1) % slideIds.length;
     button('[data-panel-group="settings"]').click();
     expect(root.querySelector<HTMLOptionElement>('select[name="comparison-group-display"] option[selected]')?.value).toBe('carousel');
     expect(group.querySelector('.comparison-carousel-pause')).not.toBeNull();
@@ -183,14 +185,14 @@ describe('сравнение реальной коллекции', () => {
       expect(visibleWork()).toBe(firstWork);
       expect(carousel.querySelector('[data-carousel-slide][hidden] img')?.getAttribute('loading')).toBe('eager');
       const counter = carousel.querySelector('.comparison-carousel-counter')!;
-      expect(counter.querySelector('.comparison-carousel-position')?.textContent).toBe('1');
+      expect(counter.querySelector('.comparison-carousel-position')?.textContent).toBe(String(firstIndex + 1));
       expect(counter.querySelector('strong')?.textContent).toBe('2');
       vi.advanceTimersByTime(2499);
       expect(visibleWork()).toBe(firstWork);
       vi.advanceTimersByTime(1);
       const second = visibleWork();
-      expect(second).toBe(slideIds[1]);
-      expect(counter.querySelector('.comparison-carousel-position')?.textContent).toBe('2');
+      expect(second).toBe(slideIds[nextIndex]);
+      expect(counter.querySelector('.comparison-carousel-position')?.textContent).toBe(String(nextIndex + 1));
       expect(counter.querySelector('strong')?.textContent).toBe('2');
 
       const pause = carousel.querySelector<HTMLButtonElement>('.comparison-carousel-pause')!;
@@ -214,14 +216,14 @@ describe('сравнение реальной коллекции', () => {
       expect(visibleWork()).toBe(firstWork);
       vi.advanceTimersByTime(1000);
       point('pointerenter', 250);
-      expect(visibleWork()).toBe(second);
+      expect(visibleWork()).toBe(slideIds[1]);
       expect(carousel.classList.contains('is-cover-hovered')).toBe(true);
       vi.advanceTimersByTime(5000);
-      expect(visibleWork()).toBe(second);
+      expect(visibleWork()).toBe(slideIds[1]);
       point('pointermove', 105, 'mouse', 235);
-      expect(visibleWork()).toBe(second);
+      expect(visibleWork()).toBe(slideIds[1]);
       point('pointermove', 105, 'mouse', 195);
-      expect(visibleWork()).toBe(firstWork);
+      expect(visibleWork()).toBe(slideIds[0]);
       expect(carousel.classList.contains('is-cover-hovered')).toBe(false);
       point('pointermove', 250);
       expect(counter.querySelector('.comparison-carousel-position')?.textContent).toBe('2');
@@ -229,9 +231,9 @@ describe('сравнение реальной коллекции', () => {
       point('pointerleave', 270);
       expect(carousel.classList.contains('is-cover-hovered')).toBe(false);
       vi.advanceTimersByTime(2499);
-      expect(visibleWork()).toBe(second);
+      expect(visibleWork()).toBe(slideIds[1]);
       vi.advanceTimersByTime(1);
-      expect(visibleWork()).toBe(firstWork);
+      expect(visibleWork()).toBe(slideIds[0]);
 
       root.querySelector<HTMLElement>('.comparison-section h1')!.focus();
       expect(pressKey(onLeft ? 'ArrowLeft' : 'ArrowRight')).toBe(true);
@@ -405,7 +407,7 @@ describe('сравнение реальной коллекции', () => {
     const snapshot = await source.load('public-user');
     const ids = snapshot.animes.map(work => work.id);
     const collection = createCollection(snapshot, ids, 'shikimori:42');
-    const engine = new PairwiseSorterEngine({ known: [], pending: ids, queue: ids });
+    const engine = new PairwiseSorterEngine({ known: [], pending: ids, queue: ids }, { algorithmVersion: 4 });
     for (let attempt = 0; attempt < 3; attempt++) expect(engine.answer('skip').ok).toBe(true);
     collection.session = engine.getState();
     collection.orderedIds = collection.session.progress.orderedIds;

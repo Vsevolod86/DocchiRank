@@ -55,6 +55,10 @@
     pointer-events: none;
 }
 
+label.anime-choice .choice-titles .card-title {
+    cursor: inherit;
+}
+
 .comparison-choice .choice-titles .card-title {
     -webkit-user-select: none;
     user-select: none;
@@ -71,7 +75,6 @@
     label.anime-choice .choice-titles .card-title {
         -webkit-user-select: none;
         user-select: none;
-        cursor: inherit;
     }
 }
 

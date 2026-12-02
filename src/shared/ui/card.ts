@@ -16,11 +16,11 @@ export function renderCard({ tag = 'section', padded = true, className, attribut
   return `<${tag}${attrs}>${contentMarkup}</${tag}>`;
 }
 
-/** Не активирует связанный флажок или переключатель при выделении названия. */
+/** Пропускает обычный клик по названию и отменяет активацию метки при выделении текста. */
 export function preventLabelActivationOnCardTitle(event: MouseEvent): void {
   if (!(event.target instanceof Element)) return;
   const title = event.target.closest('label .card-title');
   if (!title) return;
-  const style = title.ownerDocument.defaultView?.getComputedStyle(title);
-  if (style?.userSelect !== 'none' && style?.webkitUserSelect !== 'none') event.preventDefault();
+  const selection = title.ownerDocument.getSelection();
+  if (selection && !selection.isCollapsed && selection.containsNode(title, true)) event.preventDefault();
 }

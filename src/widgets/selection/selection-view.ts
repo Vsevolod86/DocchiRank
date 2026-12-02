@@ -1,6 +1,7 @@
 import { cardLink, renderAnimeCard, statusLabels, title } from '../../entities/anime/anime-card';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
 import type { Collection, ListEntry, ListMedia, Work, WorkGenre } from '../../entities/collection/model';
+import { COMPARISON_MINIMUM_HINT } from '../../entities/collection/comparison';
 import { genreOptions } from '../../entities/collection/genres';
 import { listMedia } from '../../entities/collection/model';
 import { COMPARISON_SCENARIOS } from '../../features/collection/comparison-scenarios';
@@ -82,10 +83,8 @@ function scenarioCards(collection: Collection, state: SelectionViewOptions, canC
     <h2 id="scenario-heading">Что хочешь сделать с рейтингом?</h2>
     <div class="scenario-grid">${COMPARISON_SCENARIOS.filter(scenario => scenario.key !== 'resume' || collection.session).map(scenario => {
         const active = state.scenario === scenario.key;
-        const useGenre = scenario.key === 'genre' || scenario.key === 'resume' && collection.genreRanking;
-        const selectionHint = useGenre
-            ? collection.genreRanking ? 'Отметь хотя бы два тайтла.' : 'Сначала выбери жанр.'
-            : 'Выбери хотя бы один тайтл.';
+        const selectionHint = scenario.key === 'genre' && !collection.genreRanking
+            ? 'Сначала выбери жанр.' : COMPARISON_MINIMUM_HINT;
         const genreOpen = scenario.key === 'genre' && state.genrePickerOpen;
         return renderCard({ tag: 'article', padded: false, className: `scenario-card${active ? ' active' : ''}${genreOpen ? ' genre-open' : ''}`, contentMarkup: `
         <label class="scenario-option">${renderInput({
@@ -94,12 +93,13 @@ function scenarioCards(collection: Collection, state: SelectionViewOptions, canC
           <span><strong class="card-title">${scenario.title}</strong><span class="scenario-description">${scenario.description}</span></span></label>
         <div class="scenario-footer">
           ${scenario.key === 'genre' ? genrePicker(collection, state) : ''}
-          ${active ? `<div class="scenario-action">${renderButton({
+          ${active ? `<div class="scenario-action">
+            <p id="selection-hint" class="muted small" ${canCompare ? 'hidden' : ''}>${selectionHint}</p>
+            ${renderButton({
               label: scenario.key === 'resume' ? 'Продолжить'
                   : scenario.key === 'genre' && collection.session && !state.comparisonComplete ? 'Продолжить сравнение' : 'Перейти к сравнению',
               variant: 'primary', disabled: !canCompare || state.import.loading, attributes: { 'data-action': 'start-comparison' },
-          })}
-            <p id="selection-hint" class="muted small" ${canCompare ? 'hidden' : ''}>${selectionHint}</p></div>` : ''}
+          })}</div>` : ''}
         </div>
         ` });
     }).join('')}</div>

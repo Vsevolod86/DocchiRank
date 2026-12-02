@@ -243,7 +243,7 @@ svg {
     height: 14rem;
     display: flex;
     flex-direction: column;
-    padding: 1rem .5rem;
+    padding: .8rem .5rem;
     border: 1px solid color-mix(in srgb, var(--control-line), var(--text) 25%);
     border-radius: 12px;
     background: var(--surface);
@@ -298,9 +298,9 @@ svg {
 
 .scenario-description {
     display: block;
-    margin: .5rem 0 1rem;
+    margin: .4rem 0 .25rem;
     font-size: .8rem;
-    line-height: 1.6;
+    line-height: 1.5;
     color: var(--text-secondary);
 }
 
@@ -413,8 +413,8 @@ svg {
 }
 
 .scenario-action p {
-    margin: .6rem 0 0;
-    line-height: 1.5;
+    margin: 0 0 .3rem;
+    line-height: 1.35;
     font-size: .8rem;
 }
 
@@ -1117,6 +1117,10 @@ svg {
 
 .anime-table tbody tr:last-child>* {
     border-bottom: 0;
+}
+
+.anime-row:has(input:enabled) {
+    cursor: pointer;
 }
 
 .anime-row:nth-child(even) {

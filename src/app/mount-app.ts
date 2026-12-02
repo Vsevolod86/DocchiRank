@@ -70,7 +70,11 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   async function handleClick(event: MouseEvent): Promise<void> {
     if (!(event.target instanceof Element)) return;
     const target = event.target.closest<HTMLElement>('[data-screen], [data-action]');
-    if (!target || target.matches(':disabled')) return;
+    if (!target) {
+      if (navigation.screen === 'selection') activateSelectionRow(event, event.target);
+      return;
+    }
+    if (target.matches(':disabled')) return;
     if (target.dataset.action === 'score-track' && target !== event.target) return;
     event.preventDefault();
     if (target.dataset.action === 'open-statistics') {
@@ -644,6 +648,16 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     placeholder.setAttribute('aria-label', 'Нет обложки');
     placeholder.textContent = 'Нет обложки';
     event.target.replaceWith(placeholder);
+  }
+
+  /** Передаёт нажатие по свободной области строки её нативному флажку. */
+  function activateSelectionRow(event: MouseEvent, target: Element): void {
+    if (event.defaultPrevented || event.button !== 0 || target.closest('a, label, input, button')) return;
+    const row = target.closest('.anime-row');
+    if (!row) return;
+    const selection = row.ownerDocument.getSelection();
+    if (selection && !selection.isCollapsed && selection.containsNode(row, true)) return;
+    row.querySelector<HTMLInputElement>('input[name="anime"]')?.click();
   }
 
   /** Обновляет выбор без пересоздания карточек и потери фокуса. */

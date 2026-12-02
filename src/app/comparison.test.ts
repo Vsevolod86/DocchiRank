@@ -615,15 +615,20 @@ describe('сравнение реальной коллекции', () => {
     }));
   });
 
-  it('сразу открывает результат для единственного выбранного тайтла', async () => {
+  it('блокирует продолжение набора с одним тайтлом и открывает сравнение с двумя', async () => {
     await importAndStart();
-    button('[data-screen="selection"]').click();
+    button('[data-action="edit-selection"]').click();
     button('[data-action="select-all"]').click();
-    root.querySelector<HTMLInputElement>('[name="anime"]')!.click();
+    const [first, second] = root.querySelectorAll<HTMLInputElement>('[name="anime"]');
+    first!.click();
+    expect(button('[data-action="start-comparison"]').disabled).toBe(true);
+    expect(button('nav [data-screen="comparison"]').disabled).toBe(true);
+    expect(root.querySelector<HTMLElement>('#selection-hint')!.hidden).toBe(false);
+
+    second!.click();
     button('[data-action="start-comparison"]').click();
-    expect(root.querySelector('[aria-current="step"]')!.getAttribute('data-screen')).toBe('result');
-    expect(root.querySelectorAll('[data-ordered-id]')).toHaveLength(1);
-    expect(root.querySelector('[data-action="answer"]')).toBeNull();
+    expect(root.querySelector('[aria-current="step"]')!.getAttribute('data-screen')).toBe('comparison');
+    expect(store.get('shikimori:42')!.session!.input.pending).toHaveLength(2);
   });
 
   it('восстанавливает промежуточный JSON отдельной коллекцией и отклоняет повреждённый файл без потери данных', async () => {

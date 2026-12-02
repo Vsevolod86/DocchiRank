@@ -36,20 +36,28 @@ describe('сценарии коллекции', () => {
     expect(original.orderedIds).toEqual(['1', '2', '3', '4']);
   });
 
-  it('принимает один тайтл в общем рейтинге, требуя два для жанрового', () => {
+  it.each(['new', 'genre'] as const)('для сценария %s требует пару при запуске и продолжении', scenario => {
     const original = collection();
+    if (scenario === 'genre') {
+      const genre = { id: '8', name: 'Драма' };
+      original.animes[0]!.genres = [genre];
+      original.animes[1]!.genres = [genre];
+      original.genreRanking = { sourceCollectionId: 'general', genre };
+    }
+
     original.selectedIds = ['1'];
-    const single = beginComparison(original, 'new');
-    expect(single.session!.progress.current).toBeNull();
-    expect(single.orderedIds).toEqual(['1']);
-    const genre = { id: '8', name: 'Драма' };
-    original.animes[0]!.genres = [genre];
-    original.genreRanking = { sourceCollectionId: 'general', genre };
-    expect(canStartComparison(original, 'genre')).toBe(false);
-    expect(() => beginComparison(original, 'new')).toThrow('Отметь хотя бы два тайтла выбранного жанра.');
-    original.selectedIds = [];
-    expect(canStartComparison(original, 'new')).toBe(false);
-    expect(() => beginComparison(original, 'new')).toThrow();
+    expect(canStartComparison(original, scenario)).toBe(false);
+    expect(() => beginComparison(original, 'new')).toThrow('Отметь хотя бы 2 тайтла.');
+
+    original.selectedIds = ['1', '2'];
+    expect(canStartComparison(original, scenario)).toBe(true);
+    const started = beginComparison(original, 'new');
+    expect(started.session!.progress.current).not.toBeNull();
+    expect(canStartComparison(started, 'resume')).toBe(true);
+
+    started.selectedIds = ['1'];
+    expect(canStartComparison(started, 'resume')).toBe(false);
+    expect(() => updateComparisonSelection(started)).toThrow('Отметь хотя бы 2 тайтла.');
   });
 
   it('сохраняет оценки и последний применённый набор при пересмотре одного места', () => {

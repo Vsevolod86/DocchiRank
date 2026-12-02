@@ -1,3 +1,6 @@
+/** Минимальный размер набора для сравнения. */
+export const MIN_COMPARISON_TITLES = 2;
+
 /** Рекомендуемый верхний размер набора для первого сравнения. */
 export const FIRST_SELECTION_RECOMMENDED_SIZE = 50;
 

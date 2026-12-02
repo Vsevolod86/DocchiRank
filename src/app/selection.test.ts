@@ -428,6 +428,34 @@ describe('выбор групп и карточек', () => {
     expect(root.querySelectorAll('input[name="anime"]:checked')).toHaveLength(6);
   });
 
+  it('переключает отметку нажатием на русское и оригинальное название карточки', () => {
+    const card = root.querySelector<HTMLElement>('[data-anime="5114"]')!;
+    card.querySelector<HTMLElement>('.card-title[data-card-field="russianTitle"]')!.click();
+    expect(store.get('demo')!.selectedIds).not.toContain('5114');
+
+    card.querySelector<HTMLElement>('.card-title[data-card-field="originalTitle"]')!.click();
+    expect(store.get('demo')!.selectedIds).toContain('5114');
+  });
+
+  it('выбирает строку по ячейке или названию и оставляет ссылку независимой', () => {
+    button('[data-layout="list"]').click();
+    const row = root.querySelector<HTMLElement>('.anime-row[data-anime="5114"]')!;
+    row.querySelector<HTMLElement>('[data-card-field="userScore"]')!.click();
+    expect(store.get('demo')!.selectedIds).not.toContain('5114');
+
+    row.querySelector<HTMLElement>('[data-card-field="russianTitle"]')!.click();
+    expect(store.get('demo')!.selectedIds).toContain('5114');
+
+    let linkBlocked: boolean | undefined;
+    document.addEventListener('click', event => {
+      linkBlocked = event.defaultPrevented;
+      event.preventDefault();
+    }, { once: true });
+    row.querySelector('a svg')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(linkBlocked).toBe(false);
+    expect(store.get('demo')!.selectedIds).toContain('5114');
+  });
+
   it('ПКМ и движение не меняют выбор и не блокируют меню, обычный клик отмечает карточку', () => {
     button('[data-action="select-all"]').click();
     for (const target of [button('[data-filter-value="completed"]'), root.querySelector<HTMLElement>('[data-anime="5114"]')!]) {

@@ -3,14 +3,16 @@ import { genreTitleIds, selectedGenreIds } from './genres';
 import { ratingAssignments } from './ratings';
 import { PairwiseSorterEngine } from '../sorting/engine';
 import type { EngineView, Item, SortingSession } from '../sorting/session';
+import { MIN_COMPARISON_TITLES } from '../../config/selection';
 import { SORTING_SETTINGS } from '../../config/sorting';
+
+export const COMPARISON_MINIMUM_HINT = `Отметь хотя бы ${MIN_COMPARISON_TITLES} тайтла.`;
 
 /** Проверяет доступность сценария и минимальный размер его набора. */
 export function canStartComparison(collection: Collection, scenario: 'new' | 'genre' | 'resume'): boolean {
   if (scenario === 'resume' && !collection.session) return false;
-  if (scenario === 'new') return !collection.genreRanking && collection.selectedIds.length > 0;
-  if (collection.genreRanking) return selectedGenreIds(collection).length >= 2;
-  return scenario === 'resume' && collection.selectedIds.length > 0;
+  if (scenario === 'new' && collection.genreRanking || scenario === 'genre' && !collection.genreRanking) return false;
+  return selectedGenreIds(collection).length >= MIN_COMPARISON_TITLES;
 }
 
 /** Восстанавливает набор для экспорта в сохранениях, созданных до явного снимка. */
@@ -25,9 +27,10 @@ export function appliedRatingSetIds(collection: Collection): readonly string[] {
 export function beginComparison(collection: Collection, scenario: 'new' | 'review',
   chosenIds = selectedGenreIds(collection)): Collection {
   const listed = new Set(collection.entries.map(entry => entry.animeId));
-  if (chosenIds.length === 0 || new Set(chosenIds).size !== chosenIds.length || chosenIds.some(id => !listed.has(id))) {
-    throw new Error('Выбери хотя бы одно произведение из списка.');
+  if (new Set(chosenIds).size !== chosenIds.length || chosenIds.some(id => !listed.has(id))) {
+    throw new Error('Отметь разные тайтлы из своего списка.');
   }
+  if (scenario === 'new' && chosenIds.length < MIN_COMPARISON_TITLES) throw new Error(COMPARISON_MINIMUM_HINT);
   const previousGroups = collection.session
     ? comparisonView(PairwiseSorterEngine.restore(collection.session)).orderedGroups
     : collection.orderedIds.map(id => [id]);
@@ -36,9 +39,7 @@ export function beginComparison(collection: Collection, scenario: 'new' | 'revie
   }
   if (scenario === 'new' && collection.genreRanking) {
     const eligible = genreTitleIds(collection, collection.genreRanking.genre.id);
-    if (chosenIds.length < 2 || chosenIds.some(id => !eligible.has(id))) {
-      throw new Error('Отметь хотя бы два тайтла выбранного жанра.');
-    }
+    if (chosenIds.some(id => !eligible.has(id))) throw new Error('Отметь тайтлы выбранного жанра.');
   }
   const pendingIds = chosenIds;
   const pendingSet = new Set(pendingIds);
@@ -91,9 +92,8 @@ export function updateComparisonSelection(collection: Collection): Collection {
   const previousSelection = comparisonSelection(collection);
   const before = new Set(previousSelection.ids);
   const selected = new Set(selectedGenreIds(collection));
+  if (selected.size < MIN_COMPARISON_TITLES) throw new Error(COMPARISON_MINIMUM_HINT);
   if (before.size === selected.size && [...before].every(id => selected.has(id))) return collection;
-  if (selected.size === 0) throw new Error('Выбери хотя бы один тайтл.');
-  if (collection.genreRanking && selected.size < 2) throw new Error('Отметь хотя бы два тайтла выбранного жанра.');
 
   const storedKnown = session.input.known.flat();
   const known = new Set(storedKnown.filter(id => selected.has(id)));

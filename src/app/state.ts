@@ -1,5 +1,5 @@
 import type { AnimeDisplayFields } from '../entities/anime/anime-card';
-import type { WorkGenre } from '../entities/collection/model';
+import type { TagRanking } from '../entities/collection/genres';
 import type { BackupPreview } from '../features/backup/collection-backups';
 import type { CollectionView } from '../features/collection/collection-commands';
 import type { SelectionPersistence } from '../features/selection/selection-persistence';
@@ -20,13 +20,14 @@ export interface ScreenPreferences {
   collapsedGroups: Record<PanelGroup, boolean>;
   selectionSettingsCollapsed: boolean;
   scenario: ComparisonScenario;
-  genrePickerOpen: boolean;
+  tagPickerOpen: boolean;
   importMode: ImportMethod;
 }
 
 /** Состояние, подготовленное для отображения одного экрана. */
 export interface ViewState extends ScreenPreferences, CollectionView {
-  selectedGenre: WorkGenre | null;
+  selectedTag: Pick<TagRanking, 'kind' | 'tag'> | null;
+  canResumeSelection: boolean;
   saveError: string | null;
   backup: Readonly<BackupPreview>;
   collections: ReturnType<SelectionPersistence['summary']>['collections'];

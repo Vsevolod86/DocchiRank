@@ -26,8 +26,10 @@ export interface Profile {
     source: 'shikimori' | 'shikimori-json' | 'saved-selection' | 'demo';
 }
 
-/** Жанр из каталога Shikimori с названием для интерфейса. */
-export interface WorkGenre {
+export type WorkTagKind = 'genre' | 'theme';
+
+/** Жанр или тема из каталога Shikimori. */
+export interface WorkTag {
     id: string;
     name: string;
 }
@@ -40,7 +42,8 @@ export interface Work {
     coverUrl: string | null;
     communityScore: number | null;
     kind?: WorkKind | null;
-    genres?: WorkGenre[];
+    genres?: WorkTag[];
+    themes?: WorkTag[];
     /** Ключ серии в каталоге Shikimori; null означает отсутствие серии. */
     franchise?: string | null;
     /** Дата начала выпуска в формате YYYY, YYYY-MM или YYYY-MM-DD. */
@@ -100,8 +103,9 @@ export interface Collection extends SourceSnapshot {
     comparisonSelection: { ids: WorkId[]; scenario: 'new' | 'review' } | null;
     /** Набор, по которому назначены экспортируемые оценки. */
     ratingSetIds: WorkId[];
-    /** Граница между общим рейтингом и отдельной коллекцией выбранного жанра. */
-    genreRanking?: { sourceCollectionId: string; genre: WorkGenre };
+    /** Связывает отдельный рейтинг жанра или темы с общей коллекцией. */
+    genreRanking?: { sourceCollectionId: string; genre: WorkTag };
+    themeRanking?: { sourceCollectionId: string; theme: WorkTag };
     archivedSessions?: SortingSession[];
     ratings: RatingScale;
     ratingTransition?: RatingTransition;

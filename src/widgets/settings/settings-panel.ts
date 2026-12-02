@@ -1,6 +1,6 @@
 import { statusLabels } from '../../entities/anime/anime-card';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
-import { genreOptions } from '../../entities/collection/genres';
+import { tagOptions } from '../../entities/collection/genres';
 import { LIST_STATUSES } from '../../entities/collection/model';
 import type { Collection } from '../../entities/collection/model';
 import { GROUP_DISPLAYS } from '../../features/collection/group-display';
@@ -73,7 +73,8 @@ function groupDisplayOptions(selected: GroupDisplay, disabled: boolean): string 
 function filterControls(state: SettingsOptions, collection: Pick<Collection, 'media' | 'works'>): string {
     const media = collection.media;
     const statuses = statusLabels(media);
-    const genres = genreOptions(collection.works);
+    const genres = tagOptions(collection.works, 'genre');
+    const themes = tagOptions(collection.works, 'theme');
     return `<section class="settings-subgroup filter-section ${state.collapsedGroups.filters ? 'is-collapsed' : ''}" aria-labelledby="filter-panel-heading">
     <div class="panel-section-heading"><h3 id="filter-panel-heading">${panelGroupToggle('filters', 'Фильтры', state.collapsedGroups.filters)}</h3>
       ${renderButton({ label: 'Сбросить', variant: 'text', disabled: state.loading, attributes: { 'data-action': 'reset-filters' } })}</div>
@@ -82,6 +83,7 @@ function filterControls(state: SettingsOptions, collection: Pick<Collection, 'me
     ${filterGroup('status', 'Статус', LIST_STATUSES.map(value => [value, statuses[value]]), state)}
     ${filterGroup('kind', 'Тип произведения', kindFilters(media).map(value => [value, KIND_LABELS[value]]), state)}
     ${filterGroup('genre', 'Жанры', genres.map(({ id, name }) => [id, name]), state)}
+    ${filterGroup('theme', 'Темы', themes.map(({ id, name }) => [id, name]), state)}
     ${scoreFilter(state.filters.score, state.collapsedGroups.score, state.loading)}
     </div></section>`;
 }
@@ -118,7 +120,7 @@ function filterGroup(group: BinaryFilterGroup, label: string, options: [string, 
     <div id="panel-${group}-options" class="filter-options" ${state.collapsedGroups[group] ? 'hidden' : ''}>${options.length
         ? options.map(([value, caption]) => filterOption(group, value, caption, `${label}: ${caption}`,
             !active ? 'neutral' : conditions[value] ? 'include' : 'exclude', state.loading)).join('')
-        : '<p class="muted small">Жанры пока недоступны.</p>'}</div>
+        : `<p class="muted small">${label} пока недоступны.</p>`}</div>
   </section>`;
 }
 

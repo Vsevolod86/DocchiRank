@@ -16,11 +16,14 @@ describe('сценарии коллекции', () => {
     original.comparisonSelection = { ids: ['1', '2', '3'], scenario: 'new' };
     original.ratingSetIds = ['1', '2', '3'];
     original.selectedIds = ['1', '4'];
+    original.works[0]!.genres = [{ id: '8', name: 'Драма' }];
+    original.works[0]!.themes = [{ id: '23', name: 'Школа' }];
     const before = structuredClone(original);
     const next = beginComparison(original, 'new');
     expect(original).toEqual(before);
     expect(next.session!.input).toMatchObject({ known: [], pending: ['1', '4'] });
     expect(next.ratingSetIds).toEqual(['1', '4']);
+    expect(next.session!.input.hints['1']?.[2]).toEqual(['8', 'theme:23']);
     expect(next.archivedSessions).toEqual([older, prior.getState()]);
     next.archivedSessions![0]!.input.known[0]![0] = 'changed';
     expect(original.archivedSessions[0]!.input.known[0]![0]).toBe('4');
@@ -38,9 +41,9 @@ describe('сценарии коллекции', () => {
     expect(original.orderedIds).toEqual(['1', '2', '3', '4']);
   });
 
-  it.each(['new', 'genre'] as const)('для сценария %s требует пару при запуске и продолжении', scenario => {
+  it.each(['new', 'tag'] as const)('для сценария %s требует пару при запуске и продолжении', scenario => {
     const original = collection();
-    if (scenario === 'genre') {
+    if (scenario === 'tag') {
       const genre = { id: '8', name: 'Драма' };
       original.works[0]!.genres = [genre];
       original.works[1]!.genres = [genre];

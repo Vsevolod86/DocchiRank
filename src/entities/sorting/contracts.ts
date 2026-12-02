@@ -47,7 +47,7 @@ export function validateInput(value: unknown): asserts value is EngineInput {
       || !validCommunityScore(item.communityScore) || item.franchise !== undefined && !validFranchise(item.franchise)) {
       throw new Error('Повторный или неверный ID, пустое название либо неверная оценка.');
     }
-    if (item.genreIds !== undefined && !validGenreIds(item.genreIds)) throw new Error('Неверные ID жанров.');
+    if (item.tagIds !== undefined && !validTagIds(item.tagIds)) throw new Error('Неверные ID тегов.');
     ids.add(item.id);
   };
   for (const group of input.known) {
@@ -72,7 +72,7 @@ function validateHints(value: unknown, ids: ReadonlySet<string>): void {
     || Object.entries(value).some(([id, hint]) => !ids.has(id) || !Array.isArray(hint)
       || hint.length < 2 || hint.length > 3
       || !validCommunityScore(hint[0]) || !validFranchise(hint[1])
-      || hint.length === 3 && (!validGenreIds(hint[2]) || !hint[2].length || new Set(hint[2]).size !== hint[2].length))) {
+      || hint.length === 3 && (!validTagIds(hint[2]) || !hint[2].length || new Set(hint[2]).size !== hint[2].length))) {
     throw new Error('Неверные подсказки сравнения.');
   }
 }
@@ -87,8 +87,8 @@ function validFranchise(value: unknown): boolean {
   return value === null || typeof value === 'string' && value.trim().length > 0;
 }
 
-/** Проверяет список непустых ID жанров, включая отсутствие пропусков в массиве. */
-function validGenreIds(value: unknown): value is string[] {
+/** Проверяет список непустых ID тегов, включая отсутствие пропусков в массиве. */
+function validTagIds(value: unknown): value is string[] {
   return Array.isArray(value) && [...value].every(id => typeof id === 'string' && id.trim().length > 0);
 }
 
@@ -119,14 +119,14 @@ export function insertionQueue(items: readonly Item[], random = Math.random): st
   return [...anchors, ...tail].map(item => item.id);
 }
 
-/** Замораживает оценку для поиска, ключ франшизы и уникальные ID жанров. */
+/** Замораживает оценку для поиска, ключ франшизы и уникальные ID тегов. */
 export function comparisonHints(items: readonly Item[]): Record<string, ItemHint> {
   const hints: [string, ItemHint][] = [];
   for (const item of items) {
     const score = weightedHintScore(item);
     const franchise = item.franchise ?? null;
-    const genres = item.genreIds?.length ? [...new Set(item.genreIds)] : [];
-    if (genres.length) hints.push([item.id, [score, franchise, genres]]);
+    const tags = item.tagIds?.length ? [...new Set(item.tagIds)] : [];
+    if (tags.length) hints.push([item.id, [score, franchise, tags]]);
     else if (score !== null || franchise !== null) hints.push([item.id, [score, franchise]]);
   }
   return Object.fromEntries(hints);
@@ -141,32 +141,32 @@ function weightedHintScore({ userScore, communityScore }: Item): number | null {
 }
 
 /** Возвращает число позиций в симметричном окне или ноль, если интервал слишком мал. */
-export function genreWindowWidth(size: number): number {
-  if (size < INSERTION_SETTINGS.genreProbeMinInterval) return 0;
+export function tagWindowWidth(size: number): number {
+  if (size < INSERTION_SETTINGS.tagProbeMinInterval) return 0;
   const root = Math.floor(Math.sqrt(size));
   return root % 2 === size % 2 ? root : root - 1;
 }
 
 /** Даёт верхнюю оценку числа сравнений с учётом подсказок в двоичном поиске. */
-export function insertionUpperBound(knownGroups: number, pending: number, preferFranchise = false, preferGenres = false): number {
+export function insertionUpperBound(knownGroups: number, pending: number, preferFranchise = false, preferTags = false): number {
   if (!Number.isSafeInteger(knownGroups) || knownGroups < 0 || !Number.isSafeInteger(pending) || pending < 0 || !Number.isSafeInteger(knownGroups + pending)) throw new Error('Размеры должны быть целыми неотрицательными.');
   // Одна смещённая проба может оставить интервал, для которого нужен лишний двоичный шаг.
   let bound = 0;
   for (let index = 0; index < pending; index++) {
     const size = knownGroups + index;
     if (!size) continue;
-    const useGenres = preferGenres && genreWindowWidth(size) > 0;
-    const searchSteps = useGenres ? genreSearchBound(size) : Math.ceil(Math.log2(size));
+    const useTags = preferTags && tagWindowWidth(size) > 0;
+    const searchSteps = useTags ? tagSearchBound(size) : Math.ceil(Math.log2(size));
     bound += Math.min(size, 2 + (preferFranchise ? 2 : 1) * searchSteps);
   }
   return bound;
 }
 
 /** Считает шаги, каждый раз оставляя наибольший интервал после центральной пробы. */
-function genreSearchBound(size: number): number {
+function tagSearchBound(size: number): number {
   let steps = 0;
   while (size > 0) {
-    const width = genreWindowWidth(size);
+    const width = tagWindowWidth(size);
     size = width ? (size + width) / 2 - 1 : Math.floor(size / 2);
     steps += 1;
   }

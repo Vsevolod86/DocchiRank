@@ -5,7 +5,7 @@ import { RATING_THRESHOLDS, scaleToCutoffs } from '../entities/collection/rating
 import { PairwiseSorterEngine } from '../entities/sorting/engine';
 import { storedSortingSession } from '../entities/sorting/session';
 import type { SortingSession, StoredSortingSession } from '../entities/sorting/session';
-import { cacheSnapshot, validGenre, validSnapshot } from './snapshot';
+import { cacheSnapshot, validWorkTag, validSnapshot } from './snapshot';
 import { BACKUP_SCHEMA_VERSION } from './backup';
 import type { BackupFile } from './backup';
 
@@ -90,11 +90,11 @@ function validateCollection(value: unknown, stored = false): Collection {
   if (!Array.isArray(ratingSetIds) || !validIds(ratingSetIds, listed)) {
     throw new Error('Неверный набор для экспорта оценок.');
   }
-  const genreRanking = data.genreRanking;
-  if (genreRanking !== undefined && (!genreRanking || typeof genreRanking !== 'object'
-    || typeof genreRanking.sourceCollectionId !== 'string' || !genreRanking.sourceCollectionId.trim()
-    || genreRanking.sourceCollectionId === data.id || !validGenre(genreRanking.genre))) {
-    throw new Error('Неверный жанровый рейтинг.');
+  const { genreRanking, themeRanking } = data;
+  if (genreRanking !== undefined && themeRanking !== undefined
+    || genreRanking !== undefined && !validTagRanking(genreRanking, genreRanking?.genre, data.id)
+    || themeRanking !== undefined && !validTagRanking(themeRanking, themeRanking?.theme, data.id)) {
+    throw new Error('Неверный рейтинг по жанру или теме.');
   }
   const ratings = readRatings(data.ratings, listed);
   const ratingTransition = data.ratingTransition === undefined ? undefined : readRatingTransition(data.ratingTransition, listed);
@@ -105,6 +105,7 @@ function validateCollection(value: unknown, stored = false): Collection {
     ...collection, name: data.name, orderedIds: [...orderedIds], session, ratings,
     comparisonSelection, ratingSetIds: [...ratingSetIds],
     ...(genreRanking ? { genreRanking: structuredClone(genreRanking) } : {}),
+    ...(themeRanking ? { themeRanking: structuredClone(themeRanking) } : {}),
     ...(archivedSessions ? { archivedSessions } : {}),
     ...(ratingTransition ? { ratingTransition } : {}),
   };
@@ -123,6 +124,12 @@ function readSession(value: unknown, listed: Set<string>, stored: boolean): Sort
   const ids = [...session.input.known.flat(), ...session.input.pending];
   if (ids.some(id => !listed.has(id))) throw new Error('Сессия ссылается на отсутствующее произведение.');
   return session;
+}
+
+/** Проверяет связь отдельного рейтинга с общим набором. */
+function validTagRanking(value: { sourceCollectionId: string } | null, tag: unknown, currentId: string): boolean {
+  return Boolean(value && typeof value === 'object' && typeof value.sourceCollectionId === 'string'
+    && value.sourceCollectionId.trim() && value.sourceCollectionId !== currentId && validWorkTag(tag));
 }
 
 /** Проверяет отметки, с которыми началось или было продолжено сравнение. */

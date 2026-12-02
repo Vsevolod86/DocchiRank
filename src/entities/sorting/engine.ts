@@ -42,9 +42,9 @@ export class PairwiseSorterEngine {
       throw new Error('Некорректный идентификатор сессии.');
     }
     const preferFranchise = this.input.pending.some(id => this.hints.get(id)?.[1] != null);
-    const preferGenres = this.input.pending.some(id => this.hints.get(id)?.[2]?.length);
+    const preferTags = this.input.pending.some(id => this.hints.get(id)?.[2]?.length);
     this.comparisonUpperBound = insertionUpperBound(this.input.known.length, this.input.pending.length,
-      preferFranchise, preferGenres);
+      preferFranchise, preferTags);
     this.sessionId = options.sessionId ?? crypto.randomUUID();
     const knownIds = this.input.known.flat();
     this.ids = [...knownIds, ...this.input.pending];

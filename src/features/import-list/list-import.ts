@@ -162,14 +162,14 @@ export class ListImport {
   }
 
   /** Дополняет импортированный или восстановленный список, сохраняя успешно загруженные пакеты. */
-  async enrichCollection(onlyMissingGenres = false): Promise<void> {
+  async enrichCollection(onlyMissingTags = false): Promise<void> {
     const current = this.callbacks.currentCollection();
     if (!current || current.profile.source === 'demo' || this.state.loading) return;
 
-    const works = onlyMissingGenres ? current.works.filter(work => work.genres === undefined) : current.works;
+    const works = onlyMissingTags ? current.works.filter(work => work.genres === undefined || work.themes === undefined) : current.works;
     if (works.length === 0) return;
     const ids = new Set(works.map(work => work.id));
-    const input = onlyMissingGenres ? { ...current, works, entries: current.entries.filter(entry => ids.has(entry.workId)) } : current;
+    const input = onlyMissingTags ? { ...current, works, entries: current.entries.filter(entry => ids.has(entry.workId)) } : current;
     const options = this.start('metadata', 'Подгружаю сведения о тайтлах…', true);
     try {
       const result = await this.sources.shikimori.enrich(input, options);

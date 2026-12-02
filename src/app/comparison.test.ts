@@ -722,31 +722,35 @@ describe('сравнение реальной коллекции', () => {
     expect(store.get(original.id)!.archivedSessions).toContainEqual(original.session);
   });
 
-  it('подгружает жанры для сохранённого списка и восстанавливает отдельную жанровую сессию', async () => {
+  it.each(['genre', 'theme'] as const)('подгружает метаданные и восстанавливает отдельную сессию %s', async kind => {
     await importAndStart();
     const generalId = 'shikimori:42';
     const original = store.get(generalId)!;
     const drama = { id: '8', name: 'Драма' };
+    const school = { id: '23', name: 'Школа' };
+    const tag = kind === 'genre' ? drama : school;
     vi.mocked(source.enrich).mockImplementationOnce(async snapshot => ({
-      snapshot: { ...snapshot, works: snapshot.works.map((work, index) => ({ ...work, genres: index < 3 ? [drama] : [] })) },
+      snapshot: { ...snapshot, works: snapshot.works.map((work, index) => ({ ...work, genres: index < 3 ? [drama] : [], themes: index < 3 ? [school] : [] })) },
       matched: snapshot.works.length, error: null,
     }));
     button('nav [data-screen="selection"]').click();
-    button('[data-action="toggle-genre-picker"]').click();
-    await vi.waitFor(() => expect(button('[data-genre-id="8"]').disabled).toBe(false));
-    expect(button('[data-genre-id="8"]').textContent).toBe('Драма (3)');
-    button('[data-genre-id="8"]').click();
+    button('[data-action="toggle-tag-picker"]').click();
+    const option = `[data-tag-kind="${kind}"][data-tag-id="${tag.id}"]`;
+    await vi.waitFor(() => expect(button(option).disabled).toBe(false));
+    expect(button(option).textContent).toBe(`${tag.name} (3)`);
+    button(option).click();
     button('[data-action="start-comparison"]').click();
     button('[data-action="answer"][data-answer="tie"]').click();
     await persisted;
 
-    const id = 'genre:8:shikimori:42';
+    const id = `${kind}:${tag.id}:${generalId}`;
     const genre = store.get(id)!;
     expect(genre.session?.progress.comparisonCount).toBe(1);
     expect(genre.ratingSetIds).toEqual(['5114', '9253', '1']);
     expect(store.get(generalId)?.session).toEqual(original.session);
-    expect(parseCollectionBackup(serializeCollectionBackup(genre)).genreRanking).toEqual({
-      sourceCollectionId: generalId, genre: drama,
+    const restored = parseCollectionBackup(serializeCollectionBackup(genre));
+    expect(kind === 'genre' ? restored.genreRanking : restored.themeRanking).toEqual({
+      sourceCollectionId: generalId, [kind]: tag,
     });
 
     await startApp();

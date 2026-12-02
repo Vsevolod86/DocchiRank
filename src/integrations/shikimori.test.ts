@@ -37,6 +37,7 @@ describe('импорт Shikimori', () => {
       coverUrl: 'https://shikimori.io/posters/1.jpg', franchise: 'example-series',
       releaseDate: media === 'manga' ? '2005-02' : '2005-02-06',
       genres: [{ id: '8', name: 'Драма' }],
+      themes: [{ id: '40', name: 'Психологическое' }],
     });
     expect(result.works[1]!.coverUrl).toBeNull();
     expect(fetcher).toHaveBeenCalledTimes(4);
@@ -158,6 +159,7 @@ function rate(id: number, media: ListMedia = 'anime'): unknown {
         genres: [
           { id: '8', name: 'Drama', russian: 'Драма', kind: 'genre' },
           { id: '40', name: 'Psychological', russian: 'Психологическое', kind: 'theme' },
+          { id: '27', name: 'Shounen', russian: 'Сёнен', kind: 'demographic' },
         ] }
     : { poster: null };
   const catalog = media === 'manga' && id === 1 ? 'ranobe' : `${media}s`;

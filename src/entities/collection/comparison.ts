@@ -1,5 +1,5 @@
 import type { Collection } from './model';
-import { genreTitleIds, selectedGenreIds } from './genres';
+import { taggedTitleIds, selectedRankingIds, tagRanking } from './genres';
 import { ratingAssignments } from './ratings';
 import { PairwiseSorterEngine } from '../sorting/engine';
 import type { EngineView, Item, SortingSession } from '../sorting/session';
@@ -9,15 +9,16 @@ import { SORTING_SETTINGS } from '../../config/sorting';
 export const COMPARISON_MINIMUM_HINT = `Отметь хотя бы ${MIN_COMPARISON_TITLES} тайтла.`;
 
 /** Проверяет доступность сценария и минимальный размер его набора. */
-export function canStartComparison(collection: Collection, scenario: 'new' | 'genre' | 'resume'): boolean {
+export function canStartComparison(collection: Collection, scenario: 'new' | 'tag' | 'resume'): boolean {
   if (scenario === 'resume' && !collection.session) return false;
-  if (scenario === 'new' && collection.genreRanking || scenario === 'genre' && !collection.genreRanking) return false;
-  return selectedGenreIds(collection).length >= MIN_COMPARISON_TITLES;
+  const rankedByTag = tagRanking(collection) !== null;
+  if (scenario === 'new' && rankedByTag || scenario === 'tag' && !rankedByTag) return false;
+  return selectedRankingIds(collection).length >= MIN_COMPARISON_TITLES;
 }
 
 /** Начинает новый цикл сравнения, сохраняя готовую базу. */
 export function beginComparison(collection: Collection, scenario: 'new' | 'review',
-  chosenIds = selectedGenreIds(collection)): Collection {
+  chosenIds = selectedRankingIds(collection)): Collection {
   const listed = new Set(collection.entries.map(entry => entry.workId));
   if (new Set(chosenIds).size !== chosenIds.length || chosenIds.some(id => !listed.has(id))) {
     throw new Error('Отметь разные тайтлы из своего списка.');
@@ -29,9 +30,10 @@ export function beginComparison(collection: Collection, scenario: 'new' | 'revie
   if (scenario === 'review' && (chosenIds.length !== 1 || !previousGroups.some(group => group.includes(chosenIds[0]!)))) {
     throw new Error('Для пересмотра выбери один тайтл из рейтинга.');
   }
-  if (scenario === 'new' && collection.genreRanking) {
-    const eligible = genreTitleIds(collection, collection.genreRanking.genre.id);
-    if (chosenIds.some(id => !eligible.has(id))) throw new Error('Отметь тайтлы выбранного жанра.');
+  const ranking = tagRanking(collection);
+  if (scenario === 'new' && ranking) {
+    const eligible = taggedTitleIds(collection, ranking);
+    if (chosenIds.some(id => !eligible.has(id))) throw new Error('Отметь тайтлы выбранного жанра или темы.');
   }
   const pendingIds = chosenIds;
   const pendingSet = new Set(pendingIds);
@@ -53,7 +55,7 @@ export function beginComparison(collection: Collection, scenario: 'new' | 'revie
   return {
     ...structuredClone(collection),
     session, orderedIds: engine.getView().orderedGroups.flat(),
-    comparisonSelection: { ids: [...(scenario === 'new' ? pendingIds : selectedGenreIds(collection))], scenario },
+    comparisonSelection: { ids: [...(scenario === 'new' ? pendingIds : selectedRankingIds(collection))], scenario },
     ratingSetIds: [...(scenario === 'new' ? pendingIds : collection.ratingSetIds)],
     archivedSessions: trimComparisonArchive(
       [...(collection.archivedSessions ?? []), ...(collection.session ? [collection.session] : [])],
@@ -76,7 +78,7 @@ export function updateComparisonSelection(collection: Collection): Collection {
   const previousSelection = collection.comparisonSelection;
   if (!session || !previousSelection) return collection;
   const before = new Set(previousSelection.ids);
-  const selected = new Set(selectedGenreIds(collection));
+  const selected = new Set(selectedRankingIds(collection));
   if (selected.size < MIN_COMPARISON_TITLES) throw new Error(COMPARISON_MINIMUM_HINT);
   if (before.size === selected.size && [...before].every(id => selected.has(id))) return collection;
 
@@ -150,10 +152,14 @@ function comparisonItemLookup(collection: Collection): (id: string) => Item {
     const anime = items.get(id);
     const entry = entries.get(id);
     if (!anime || !entry) throw new Error('В коллекции отсутствуют данные произведения.');
+    const tagIds = [
+      ...(anime.genres ?? []).map(genre => genre.id),
+      ...(anime.themes ?? []).map(theme => 'theme:' + theme.id),
+    ];
     return {
       id, title: anime.russian || anime.name, userScore: entry.originalScore, communityScore: anime.communityScore,
       franchise: anime.franchise ?? null,
-      ...(anime.genres?.length ? { genreIds: anime.genres.map(genre => genre.id) } : {}),
+      ...(tagIds.length ? { tagIds } : {}),
     };
   };
 }

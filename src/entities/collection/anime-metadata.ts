@@ -15,6 +15,7 @@ export function mergeAnimeMetadata(source: SourceSnapshot, metadata: readonly Wo
       ...(details.franchise !== undefined ? { franchise: details.franchise } : {}),
       ...(details.releaseDate !== undefined ? { releaseDate: details.releaseDate } : {}),
       ...(details.genres !== undefined ? { genres: structuredClone(details.genres) } : {}),
+      ...(details.themes !== undefined ? { themes: structuredClone(details.themes) } : {}),
     } : anime;
   });
   return result;

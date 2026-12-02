@@ -1,5 +1,5 @@
 import { INSERTION_SETTINGS, SKIP_SETTINGS } from '../../config/sorting';
-import { genreWindowWidth } from './contracts';
+import { tagWindowWidth } from './contracts';
 import type { AlgorithmPosition, Answer, ItemHint } from './session';
 import type { Relation } from './relations';
 
@@ -39,7 +39,7 @@ export function* insertion(known: string[][], pending: string[][], stable: Stabl
   return ordered;
 }
 
-/** Сужает интервал, уточняя базовую опору по жанрам. */
+/** Сужает интервал, уточняя базовую опору по жанрам и темам. */
 function* insertionPosition(ordered: string[][], candidateId: string, start: Probe, hints: ReadonlyMap<string, ItemHint>,
   compare: ComparePair, canDefer: boolean,
   resumed: boolean): Generator<ComparisonRequest, InsertionSpot | null, Answer> {
@@ -181,11 +181,11 @@ function franchiseProbe(ordered: string[][], candidateId: string, lower: number,
 /** Второй этап выбора опоры: максимизирует сходство Жаккара в окрестности уже выбранной позиции. */
 function refineProbe(base: Probe, ordered: string[][], candidateId: string, lower: number, upper: number,
   hints: ReadonlyMap<string, ItemHint>, compare: ComparePair, skipped?: ReadonlySet<number>): Probe {
-  const width = genreWindowWidth(upper - lower);
-  const genreIds = hints.get(candidateId)?.[2];
-  if (!width || !genreIds?.length) return base;
+  const width = tagWindowWidth(upper - lower);
+  const tagIds = hints.get(candidateId)?.[2];
+  if (!width || !tagIds?.length) return base;
 
-  const target = new Set(genreIds);
+  const target = new Set(tagIds);
   // Для чётного окна базовая опора — правая из двух центральных позиций.
   const start = base.index - Math.floor(width / 2);
   const end = Math.min(upper, start + width);
@@ -196,12 +196,12 @@ function refineProbe(base: Probe, ordered: string[][], candidateId: string, lowe
     if (skipped?.has(index)) continue;
     const distance = Math.abs(index - base.index);
     for (const id of ordered[index]!) {
-      const genres = hints.get(id)?.[2];
-      if (!genres) continue;
-      const common = genres.filter(genre => target.has(genre)).length;
+      const tags = hints.get(id)?.[2];
+      if (!tags) continue;
+      const common = tags.filter(tag => target.has(tag)).length;
       if (!common) continue;
 
-      const similarity = common / (target.size + genres.length - common);
+      const similarity = common / (target.size + tags.length - common);
       if (similarity < bestSimilarity || similarity === bestSimilarity && distance >= bestDistance) continue;
       if (compare(candidateId, id) !== null) continue;
       best = { index, id };

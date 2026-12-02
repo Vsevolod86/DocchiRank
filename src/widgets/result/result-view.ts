@@ -1,3 +1,4 @@
+import { tagRanking } from '../../entities/collection/genres';
 import type { Collection } from '../../entities/collection/model';
 import type { CollectionView } from '../../features/collection/collection-commands';
 import { comparisonFeedback, editSelectionButton } from '../../features/collection/comparison-controls';
@@ -8,8 +9,9 @@ import { escapeHtml } from '../../shared/lib/escape-html';
 export function resultView(collection: Collection, state: Pick<CollectionView, 'sorting' | 'comparisonError' | 'comparisonConflict'>,
     complete: boolean): string {
     const showShikimoriExport = collection.profile.source !== 'demo';
+    const ranking = tagRanking(collection);
     return `<section><div class="section-heading"><div><h1 tabindex="-1">${complete ? 'Твой личный рейтинг' : 'Промежуточный рейтинг'}</h1>
-    ${collection.genreRanking ? `<p class="small muted">Жанр: ${escapeHtml(collection.genreRanking.genre.name)}</p>` : ''}
+    ${ranking ? `<p class="small muted">${ranking.kind === 'theme' ? 'Тема' : 'Жанр'}: ${escapeHtml(ranking.tag.name)}</p>` : ''}
     <p class="lead">${complete ? 'Оценки можно менять. Места в рейтинге сохранятся.' : 'Некоторые тайтлы ещё предстоит сравнить.'}</p></div></div>
     ${showShikimoriExport ? '<div id="result-shikimori-export"></div>' : ''}
     ${comparisonFeedback(collection, state)}

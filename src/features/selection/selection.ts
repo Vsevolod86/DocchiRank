@@ -1,4 +1,4 @@
-import { genreTitleIds } from '../../entities/collection/genres';
+import { taggedTitleIds, tagRanking } from '../../entities/collection/genres';
 import type { Collection } from '../../entities/collection/model';
 import type { ComparisonScenario } from '../collection/comparison-scenarios';
 import { visibleEntries } from './filters';
@@ -7,9 +7,8 @@ import type { DisplayFilters } from './filters';
 /** Готовит видимые записи и состояние выборки для счётчика и массового действия. */
 export function selectionDetails(collection: Collection, filters: DisplayFilters, scenario: ComparisonScenario) {
   const visible = visibleEntries(collection, filters);
-  const genre = collection.genreRanking?.genre;
-  const useGenre = scenario === 'genre' || scenario === 'resume' && genre !== undefined;
-  const candidates = useGenre ? genre ? genreTitleIds(collection, genre.id) : new Set<string>() : null;
+  const ranking = tagRanking(collection);
+  const candidates = ranking ? taggedTitleIds(collection, ranking) : scenario === 'tag' ? new Set<string>() : null;
   const entries = candidates ? visible.filter(entry => candidates.has(entry.workId)) : visible;
   const eligibleCount = candidates?.size ?? collection.entries.length;
   const selected = new Set(collection.selectedIds);

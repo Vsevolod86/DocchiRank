@@ -43,7 +43,8 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
   if (screen === 'selection') {
     return selectionPage(collection, {
       cardLayout: state.cardLayout, displayFields, filters, listSort,
-      scenario: state.scenario, genrePickerOpen: state.genrePickerOpen, selectedGenre: state.selectedGenre,
+      scenario: state.scenario, tagPickerOpen: state.tagPickerOpen, selectedTag: state.selectedTag,
+      canResumeSelection: state.canResumeSelection,
       import: state.import, comparisonError, comparisonComplete: sorting?.status === 'complete',
     }, {
       ...settings,

@@ -18,6 +18,7 @@ export const SCREEN_DEFAULTS = {
         status: false,
         kind: true, // Тип произведения.
         genre: true, // Фильтр жанров.
+        theme: true, // Фильтр тем.
         score: true, // Фильтр личной оценки.
         sort: false,
         settings: true, // Общая панель настроек на сравнении и в результате.
@@ -28,8 +29,8 @@ export const SCREEN_DEFAULTS = {
         statistics: false, // Изменения оценок на экране результата.
     },
     selectionSettingsCollapsed: false, // Состояние общей панели настроек на экране набора.
-    scenario: 'new', // new — с нуля, genre — по жанрам.
-    genrePickerOpen: false, // Список жанров в карточке сценария.
+    scenario: 'new', // new — с нуля, tag — по жанру или теме.
+    tagPickerOpen: false, // Список жанров и тем в карточке сценария.
     importMode: 'profile', // profile — по нику или ссылке, file — из JSON.
 } as const;
 

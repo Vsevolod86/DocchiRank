@@ -1,36 +1,41 @@
 import { createCollection } from '../../entities/collection/collection';
-import { genreOptions } from '../../entities/collection/genres';
+import { tagOptions, tagRanking } from '../../entities/collection/genres';
 import { mergeImportedList } from '../../entities/collection/reimport';
-import type { Collection, SourceSnapshot } from '../../entities/collection/model';
+import type { Collection, SourceSnapshot, WorkTagKind } from '../../entities/collection/model';
 import type { CollectionStore } from '../../storage/collection-store';
 
-/** Открывает существующий рейтинг жанра или создаёт его из текущего списка. */
-export function openGenreRanking(store: CollectionStore, current: Collection, genreId: string,
+/** Открывает существующий рейтинг жанра или темы либо создаёт его из текущего списка. */
+export function openTagRanking(store: CollectionStore, current: Collection, kind: WorkTagKind, tagId: string,
   preferredRankingId?: string): Collection | null {
-  if (current.genreRanking?.genre.id === genreId) return current;
-  const sourceCollectionId = current.genreRanking?.sourceCollectionId ?? current.id;
-  const genre = genreOptions(current.works).find(option => option.id === genreId);
-  if (!genre) return null;
+  const active = tagRanking(current);
+  if (active?.kind === kind && active.tag.id === tagId) return current;
+  const sourceCollectionId = active?.sourceCollectionId ?? current.id;
+  const option = tagOptions(current.works, kind).find(tag => tag.id === tagId);
+  if (!option) return null;
 
-  const id = `genre:${genreId}:${sourceCollectionId}`;
+  const id = `${kind}:${tagId}:${sourceCollectionId}`;
   const saved = (preferredRankingId ? store.get(preferredRankingId) : null) ?? store.get(id);
-  if (saved && saved.genreRanking?.sourceCollectionId === sourceCollectionId
-    && saved.genreRanking.genre.id === genreId && sameList(saved, current)) {
-    return current.genreRanking ? saved : mergeImportedList(saved, current);
+  const savedTag = saved && tagRanking(saved);
+  if (saved && savedTag?.sourceCollectionId === sourceCollectionId
+    && savedTag.kind === kind && savedTag.tag.id === tagId && sameList(saved, current)) {
+    return active ? saved : mergeImportedList(saved, current);
   }
 
   const ranking = createCollection(sourceSnapshot(current), current.selectedIds, saved ? `collection:${crypto.randomUUID()}` : id);
-  ranking.name = `${store.get(sourceCollectionId)?.name ?? current.profile.nickname} · ${genre.name}`;
-  ranking.genreRanking = { sourceCollectionId, genre: { id: genre.id, name: genre.name } };
+  ranking.name = `${store.get(sourceCollectionId)?.name ?? current.profile.nickname} · ${option.name}`;
+  const tag = { id: option.id, name: option.name };
+  if (kind === 'genre') ranking.genreRanking = { sourceCollectionId, genre: tag };
+  else ranking.themeRanking = { sourceCollectionId, theme: tag };
   return ranking;
 }
 
-/** Возвращает общий рейтинг или создаёт его из данных отдельно восстановленной копии жанра. */
+/** Возвращает общий рейтинг или создаёт его при открытии отдельной копии. */
 export function openGeneralRanking(store: CollectionStore, current: Collection): Collection {
-  if (!current.genreRanking) return current;
-  const { sourceCollectionId } = current.genreRanking;
+  const active = tagRanking(current);
+  if (!active) return current;
+  const { sourceCollectionId } = active;
   const saved = store.get(sourceCollectionId);
-  if (saved && !saved.genreRanking && sameList(saved, current)) return saved;
+  if (saved && !tagRanking(saved) && sameList(saved, current)) return saved;
 
   return createCollection(sourceSnapshot(current), current.selectedIds, saved ? `collection:${crypto.randomUUID()}` : sourceCollectionId);
 }

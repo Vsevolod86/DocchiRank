@@ -126,9 +126,9 @@ describe('сортировка вставками', () => {
     { size: 25, knownCount: 64, edgeId: 12, expectedId: '12' },
   ])('выбирает опору внутри симметричного окна при интервале $size', ({ size, knownCount, edgeId, expectedId }) => {
     const known = Array.from({ length: knownCount }, (_, index) => [item(index + 1)]);
-    known[edgeId - 1]![0]!.genreIds = ['action', 'drama', 'other'];
-    known[edgeId - 2]![0]!.genreIds = ['action', 'drama'];
-    const pending = [{ ...item(90), genreIds: ['action', 'drama'] }];
+    known[edgeId - 1]![0]!.tagIds = ['action', 'drama', 'other'];
+    known[edgeId - 2]![0]!.tagIds = ['action', 'drama'];
+    const pending = [{ ...item(90), tagIds: ['action', 'drama'] }];
     const engine = new PairwiseSorterEngine({ known, pending, initialOpponents: { '90': '1' } });
 
     expect(engine.getView().current?.rightId).toBe('1');
@@ -141,9 +141,9 @@ describe('сортировка вставками', () => {
   it('выбирает участника группы по доле совпавших жанров и восстанавливает этот выбор', () => {
     const known = Array.from({ length: 27 }, (_, index) => [item(index + 1)]);
     const genres = ['action'];
-    known[5]!.push({ ...item(100), genreIds: genres });
-    known[6]![0]!.genreIds = ['action', 'drama', 'other', 'sports', 'music'];
-    const pending = [{ ...item(90), genreIds: ['action', 'drama', 'action'] }];
+    known[5]!.push({ ...item(100), tagIds: genres });
+    known[6]![0]!.tagIds = ['action', 'drama', 'other', 'sports', 'music'];
+    const pending = [{ ...item(90), tagIds: ['action', 'drama', 'action'] }];
     const input = { known, pending, initialOpponents: { '90': '1' } };
     const engine = new PairwiseSorterEngine(input);
 
@@ -159,12 +159,12 @@ describe('сортировка вставками', () => {
     expect(engine.getView().orderedGroups[5]).toEqual(['6', '100', '90']);
   });
 
-  it('по жанрам уточняет и первую опору по оценке, и смещённую 40%-ную пробу', () => {
+  it('по общей теме уточняет и первую опору по оценке, и смещённую 40%-ную пробу', () => {
     const known = Array.from({ length: 64 }, (_, index) => [item(index + 1)]);
     known[19]![0]!.userScore = 9;
-    known[21]![0]!.genreIds = ['action'];
-    known[40]![0]!.genreIds = ['action'];
-    const pending = [{ ...item(90, 9), genreIds: ['action'] }];
+    known[21]![0]!.tagIds = ['theme:23'];
+    known[40]![0]!.tagIds = ['theme:23'];
+    const pending = [{ ...item(90, 9), tagIds: ['action', 'theme:23'] }];
     const engine = new PairwiseSorterEngine({ known, pending });
 
     expect(engine.getView().current?.rightId).toBe('22');
@@ -176,9 +176,9 @@ describe('сортировка вставками', () => {
     const known = Array.from({ length: 64 }, (_, index) => [item(index + 1)]);
     known[19] = [{ ...item(20, 9), franchise: 'series' }];
     known[29] = [{ ...item(30, 6), franchise: 'series' }];
-    known[20]![0]!.genreIds = ['action'];
-    known[28]![0]!.genreIds = ['action'];
-    const pending = [{ ...item(90, 9), franchise: 'series', genreIds: ['action'] }];
+    known[20]![0]!.tagIds = ['action'];
+    known[28]![0]!.tagIds = ['action'];
+    const pending = [{ ...item(90, 9), franchise: 'series', tagIds: ['action'] }];
     const engine = new PairwiseSorterEngine({ known, pending });
 
     expect(engine.getView().current?.rightId).toBe('20');

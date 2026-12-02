@@ -1,8 +1,10 @@
 import { cardLink, renderAnimeCard, statusLabels, title } from '../../entities/anime/anime-card';
+import { MIN_COMPARISON_TITLES } from '../../config/selection';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
-import type { Collection, ListEntry, ListMedia, Work, WorkGenre } from '../../entities/collection/model';
+import type { Collection, ListEntry, ListMedia, Work } from '../../entities/collection/model';
 import { COMPARISON_MINIMUM_HINT } from '../../entities/collection/comparison';
-import { genreOptions } from '../../entities/collection/genres';
+import { tagOptions, tagRanking } from '../../entities/collection/genres';
+import type { TagRanking } from '../../entities/collection/genres';
 import { COMPARISON_SCENARIOS } from '../../features/collection/comparison-scenarios';
 import type { ComparisonScenario } from '../../features/collection/comparison-scenarios';
 import { collectionSummary, importError } from '../../features/import-list/import-feedback';
@@ -23,8 +25,9 @@ export interface SelectionViewOptions {
     filters: DisplayFilters;
     listSort: ListSort;
     scenario: ComparisonScenario;
-    genrePickerOpen: boolean;
-    selectedGenre: WorkGenre | null;
+    tagPickerOpen: boolean;
+    selectedTag: Pick<TagRanking, 'kind' | 'tag'> | null;
+    canResumeSelection: boolean;
     import: Readonly<ImportStatus>;
     comparisonError: string | null;
     comparisonComplete: boolean;
@@ -53,7 +56,7 @@ export function selectionView(collection: Collection, state: SelectionViewOption
     <div class="selection-toolbar"><div><span id="selection-count" role="status">${details.countLabel}</span><span class="filter-count" role="status">Показано: ${entries.length} из ${details.eligibleCount}</span></div>
       <div class="selection-controls"><div class="text-actions"><button data-action="select-all" title="Переключить выбор всех показанных тайтлов" ${state.import.loading || entries.length === 0 ? 'disabled' : ''}>${details.actionLabel}</button></div>
       ${layoutControls(state)}</div></div>
-    ${entries.length === 0 ? `<p class="empty-state">${state.scenario === 'genre' && !collection.genreRanking ? 'Выбери жанр в карточке выше.'
+    ${entries.length === 0 ? `<p class="empty-state">${state.scenario === 'tag' && !tagRanking(collection) ? 'Выбери жанр или тему в карточке выше.'
         : collection.entries.length === 0 ? 'Список пока пуст.' : 'Нет произведений по заданным фильтрам.'}</p>` : ''}
     ${state.cardLayout === 'list' ? selectionTable(collection, entries, state) : `<div id="anime-cards" class="anime-grid ${state.cardLayout}">${entries.map(entry => {
         const anime = works.get(entry.workId)!;
@@ -80,23 +83,23 @@ export function selectionCard(anime: Work, entry: ListEntry, { fields, media = '
 function scenarioCards(collection: Collection, state: SelectionViewOptions, canCompare: boolean): string {
     return `<section class="comparison-scenarios" aria-labelledby="scenario-heading">
     <h2 id="scenario-heading">Что хочешь сделать с рейтингом?</h2>
-    <div class="scenario-grid">${COMPARISON_SCENARIOS.filter(scenario => scenario.key !== 'resume' || collection.session).map(scenario => {
+    <div class="scenario-grid">${COMPARISON_SCENARIOS.filter(scenario => scenario.key !== 'resume' || state.canResumeSelection).map(scenario => {
         const active = state.scenario === scenario.key;
-        const selectionHint = scenario.key === 'genre' && !collection.genreRanking
-            ? 'Сначала выбери жанр.' : COMPARISON_MINIMUM_HINT;
-        const genreOpen = scenario.key === 'genre' && state.genrePickerOpen;
-        return renderCard({ tag: 'article', padded: false, className: `scenario-card${active ? ' active' : ''}${genreOpen ? ' genre-open' : ''}`, contentMarkup: `
+        const selectionHint = scenario.key === 'tag' && !tagRanking(collection)
+            ? 'Сначала выбери жанр или тему.' : COMPARISON_MINIMUM_HINT;
+        const tagOpen = scenario.key === 'tag' && state.tagPickerOpen;
+        return renderCard({ tag: 'article', padded: false, className: `scenario-card${active ? ' active' : ''}${tagOpen ? ' tag-open' : ''}`, contentMarkup: `
         <label class="scenario-option">${renderInput({
             type: 'radio', name: 'comparison-scenario', value: scenario.key, checked: active, disabled: state.import.loading,
         })}
           <span><strong class="card-title">${scenario.title}</strong><span class="scenario-description">${scenario.description}</span></span></label>
         <div class="scenario-footer">
-          ${scenario.key === 'genre' ? genrePicker(collection, state) : ''}
+          ${scenario.key === 'tag' ? tagPicker(collection, state) : ''}
           ${active ? `<div class="scenario-action">
             <p id="selection-hint" class="muted small" ${canCompare ? 'hidden' : ''}>${selectionHint}</p>
             ${renderButton({
               label: scenario.key === 'resume' ? 'Продолжить'
-                  : scenario.key === 'genre' && collection.session && !state.comparisonComplete ? 'Продолжить сравнение' : 'Перейти к сравнению',
+                  : scenario.key === 'tag' && collection.session && !state.comparisonComplete ? 'Продолжить сравнение' : 'Перейти к сравнению',
               variant: 'primary', disabled: !canCompare || state.import.loading, attributes: { 'data-action': 'start-comparison' },
           })}</div>` : ''}
         </div>
@@ -105,20 +108,25 @@ function scenarioCards(collection: Collection, state: SelectionViewOptions, canC
   </section>`;
 }
 
-/** Открывает список всех жанров коллекции и показывает число тайтлов каждого жанра. */
-function genrePicker(collection: Collection, state: SelectionViewOptions): string {
-    const genre = state.selectedGenre;
-    const options = state.genrePickerOpen ? genreOptions(collection.works) : [];
-    return `<div class="scenario-genre-picker">
+/** Показывает жанры и темы коллекции с числом тайтлов в каждом варианте. */
+function tagPicker(collection: Collection, state: SelectionViewOptions): string {
+    const selected = state.selectedTag;
+    const groups = state.tagPickerOpen ? (['genre', 'theme'] as const).map(kind => ({
+        kind, options: tagOptions(collection.works, kind).filter(option => option.count >= MIN_COMPARISON_TITLES),
+    })).filter(group => group.options.length > 0) : [];
+
+    return `<div class="scenario-tag-picker">
       ${renderButton({
-        label: genre?.name ?? 'Выбрать жанр', variant: 'secondary', disabled: state.import.loading,
-        attributes: { 'data-action': 'toggle-genre-picker', 'aria-expanded': String(state.genrePickerOpen), 'aria-controls': 'genre-options' },
+        label: selected?.tag.name ?? 'Выбрать жанр или тему', variant: 'secondary', disabled: state.import.loading,
+        attributes: { 'data-action': 'toggle-tag-picker', 'aria-expanded': String(state.tagPickerOpen), 'aria-controls': 'tag-options' },
     })}
-      <div id="genre-options" ${state.genrePickerOpen ? '' : 'hidden'}>
-        ${options.length ? `<ul class="scenario-genres" aria-label="Жанры">${options.map(option => `<li>
-          <button type="button" class="text-button" data-action="select-genre" data-genre-id="${escapeHtml(option.id)}"
-            aria-pressed="${option.id === genre?.id}" ${state.import.loading ? 'disabled' : ''}><span>${escapeHtml(option.name)}</span> <span class="genre-count">(${option.count})</span></button>
-        </li>`).join('')}</ul>` : `<p class="muted small">${state.import.loading ? 'Загружаю жанры…' : 'В этом списке пока нет жанров.'}</p>`}
+      <div id="tag-options" ${state.tagPickerOpen ? '' : 'hidden'}>
+        ${groups.length ? groups.map(({ kind, options }) => `
+          <div class="tag-category-label" id="tag-category-${kind}">${kind === 'genre' ? 'Жанры' : 'Темы'}</div>
+          <ul class="scenario-tags" aria-labelledby="tag-category-${kind}">${options.map(option => `<li>
+            <button type="button" class="text-button" data-action="select-tag" data-tag-kind="${kind}" data-tag-id="${escapeHtml(option.id)}"
+              aria-pressed="${selected?.kind === kind && selected.tag.id === option.id}" ${state.import.loading ? 'disabled' : ''}><span>${escapeHtml(option.name)}</span> <span class="tag-count">(${option.count})</span></button>
+          </li>`).join('')}</ul>`).join('') : `<p class="muted small">${state.import.loading ? 'Загружаю жанры и темы…' : `Нет жанров или тем с ${MIN_COMPARISON_TITLES} и более тайтлами.`}</p>`}
       </div>
     </div>`;
 }

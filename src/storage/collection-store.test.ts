@@ -185,7 +185,7 @@ describe('постоянные коллекции и резервная копи
     const pending = items();
     pending[1]!.userScore = 4;
     pending[0]!.franchise = 'initial-series';
-    pending[0]!.genreIds = ['8'];
+    pending[0]!.tagIds = ['8', 'theme:40'];
     const engine = new PairwiseSorterEngine({ known: [], pending }, { sessionId: 'current-session', random: () => 0 });
     engine.answer('tie');
     const value = collection('first');
@@ -194,6 +194,7 @@ describe('постоянные коллекции и резервная копи
     value.works[0]!.coverUrl = 'data:image/png;base64,AAAA';
     value.works[0]!.releaseDate = '2008-03';
     value.works[0]!.franchise = 'example-series';
+    value.works[0]!.themes = [{ id: '23', name: 'Школа' }];
     const backup = serializeCollectionBackup(value);
     const saved = JSON.parse(backup).collection;
     expect(saved.orderedIds).toBeUndefined();
@@ -201,12 +202,13 @@ describe('постоянные коллекции и резервная копи
     expect(saved.session.algorithmVersion).toBe(6);
     expect(saved.session.input).toEqual({
       known: [], pending: ['1', '2', '3', '4'], queue: ['2', '3', '4', '1'],
-      hints: { '1': [8.8, 'initial-series', ['8']], '2': [4.8, null], '3': [8.8, null], '4': [8.8, null] },
+      hints: { '1': [8.8, 'initial-series', ['8', 'theme:40']], '2': [4.8, null], '3': [8.8, null], '4': [8.8, null] },
     });
     const restored = parseCollectionBackup(backup);
     expect(restored.works[0]!.coverUrl).toBeNull();
     expect(restored.works[0]!.releaseDate).toBe('2008-03');
     expect(restored.works[0]!.franchise).toBe('example-series');
+    expect(restored.works[0]!.themes).toEqual([{ id: '23', name: 'Школа' }]);
     expect(restored.session).toEqual(engine.getState());
     expect(restored.entries[0]!.originalScore).toBe(2);
 

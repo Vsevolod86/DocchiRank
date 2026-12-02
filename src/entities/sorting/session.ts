@@ -7,7 +7,7 @@ export interface Item {
   userScore: number | null;
   communityScore: number | null;
   franchise?: string | null;
-  genreIds?: readonly string[];
+  tagIds?: readonly string[];
 }
 
 export type Answer = 'left' | 'right' | 'tie' | 'skip';
@@ -19,8 +19,8 @@ export interface EngineInput {
   initialOpponents?: Record<string, string>;
 }
 
-/** Снимок оценки, ключа франшизы и жанров на начало сессии. */
-export type ItemHint = [score: number | null, franchise: string | null, genreIds?: string[]];
+/** Снимок оценки, франшизы и тегов для сравнения на начало сессии. */
+export type ItemHint = [score: number | null, franchise: string | null, tagIds?: string[]];
 
 /** Готовая база, очередь и подсказки, зафиксированные на начало сессии. */
 export interface SessionInput {

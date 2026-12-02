@@ -231,7 +231,7 @@ svg {
 .scenario-card {
     position: relative;
     min-width: 0;
-    height: 14rem;
+    height: 16.8rem;
     display: flex;
     flex-direction: column;
     padding: .8rem .5rem;
@@ -267,7 +267,7 @@ svg {
 /* Элементы управления остаются над зоной нажатия карточки. */
 .scenario-option input,
 .scenario-action .button,
-.scenario-genre-picker {
+.scenario-tag-picker {
     position: relative;
     z-index: 1;
 }
@@ -305,11 +305,11 @@ svg {
     margin-top: auto;
 }
 
-.scenario-card.genre-open :is(.scenario-description, .scenario-action) {
+.scenario-card.tag-open :is(.scenario-description, .scenario-action) {
     display: none;
 }
 
-.scenario-card.genre-open .scenario-footer {
+.scenario-card.tag-open .scenario-footer {
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -317,13 +317,13 @@ svg {
     margin-top: .65rem;
 }
 
-.scenario-genre-picker {
+.scenario-tag-picker {
     display: flex;
     flex-direction: column;
     min-height: 0;
 }
 
-.scenario-genre-picker > .button {
+.scenario-tag-picker > .button {
     width: 100%;
     flex-shrink: 0;
     justify-content: space-between;
@@ -334,7 +334,7 @@ svg {
     font-size: .85rem;
 }
 
-.scenario-genre-picker > .button::after {
+.scenario-tag-picker > .button::after {
     width: .44rem;
     height: .44rem;
     flex-shrink: 0;
@@ -345,11 +345,11 @@ svg {
     content: '';
 }
 
-.scenario-genre-picker > .button[aria-expanded="true"]::after {
+.scenario-tag-picker > .button[aria-expanded="true"]::after {
     transform: translateY(.1rem) rotate(225deg);
 }
 
-#genre-options:not([hidden]) {
+#tag-options:not([hidden]) {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
@@ -359,17 +359,25 @@ svg {
     background: var(--surface);
 }
 
-#genre-options > p {
+#tag-options > p {
     margin: .5rem;
 }
 
-.scenario-genres {
+.tag-category-label {
+    padding: .3rem .65rem;
+    background: var(--table-header-surface);
+    color: var(--text);
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.scenario-tags {
     list-style: none;
     margin: 0;
     padding: .25rem;
 }
 
-.scenario-genres button {
+.scenario-tags button {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -383,16 +391,16 @@ svg {
     font-size: .85rem;
 }
 
-.scenario-genres button:is(:hover, [aria-pressed="true"]) {
+.scenario-tags button:is(:hover, [aria-pressed="true"]) {
     background: var(--accent-surface);
 }
 
-.scenario-genres button[aria-pressed="true"] {
+.scenario-tags button[aria-pressed="true"] {
     color: var(--accent);
     font-weight: 600;
 }
 
-.genre-count {
+.tag-count {
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
 }

@@ -1,5 +1,5 @@
 import { isWorkKind, LIST_STATUSES } from '../entities/collection/model';
-import type { WorkGenre, SourceSnapshot } from '../entities/collection/model';
+import type { WorkTag, SourceSnapshot } from '../entities/collection/model';
 
 /** Копирует текстовые поля снимка, оставляя только сетевые ссылки на изображения. */
 export function cacheSnapshot(source: SourceSnapshot): SourceSnapshot {
@@ -13,6 +13,7 @@ export function cacheSnapshot(source: SourceSnapshot): SourceSnapshot {
       ...(anime.franchise !== undefined ? { franchise: anime.franchise } : {}),
       ...(anime.releaseDate !== undefined ? { releaseDate: anime.releaseDate } : {}),
       ...(anime.genres !== undefined ? { genres: anime.genres.map(genre => ({ ...genre })) } : {}),
+      ...(anime.themes !== undefined ? { themes: anime.themes.map(theme => ({ ...theme })) } : {}),
     })),
     entries: source.entries.map(entry => ({
       id: entry.id, workId: entry.workId, status: entry.status,
@@ -36,8 +37,7 @@ export function validSnapshot(value: unknown): value is SourceSnapshot {
       && (anime.kind === null || isWorkKind(anime.kind, media))
       && (anime.franchise === undefined || anime.franchise === null || typeof anime.franchise === 'string' && !!anime.franchise.trim())
       && (anime.releaseDate === undefined || typeof anime.releaseDate === 'string' && /^\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.test(anime.releaseDate))
-      && (anime.genres === undefined || Array.isArray(anime.genres) && anime.genres.every(validGenre)
-        && new Set(anime.genres.map(genre => genre.id)).size === anime.genres.length)
+      && validWorkTags(anime.genres) && validWorkTags(anime.themes)
       && (anime.communityScore === null || typeof anime.communityScore === 'number' && Number.isFinite(anime.communityScore) && anime.communityScore >= 0 && anime.communityScore <= 10))
     && Array.isArray(entries) && entries.every(entry => entry && typeof entry.id === 'string' && !!entry.id.trim()
       && typeof entry.workId === 'string' && (entry.status === null || LIST_STATUSES.includes(entry.status))
@@ -45,10 +45,16 @@ export function validSnapshot(value: unknown): value is SourceSnapshot {
       && typeof entry.importedAt === 'string' && Number.isFinite(Date.parse(entry.importedAt)));
 }
 
-/** Проверяет ссылку на жанр и название для выбора в наборе. */
-export function validGenre(value: unknown): value is WorkGenre {
+/** Проверяет уникальность жанров или тем, если каталог вернул их список. */
+function validWorkTags(value: unknown): boolean {
+  return value === undefined || Array.isArray(value) && [...value].every(validWorkTag)
+    && new Set(value.map(tag => tag.id)).size === value.length;
+}
+
+/** Проверяет ссылку на тег и его название. */
+export function validWorkTag(value: unknown): value is WorkTag {
   if (!value || typeof value !== 'object') return false;
-  const { id, name } = value as WorkGenre;
+  const { id, name } = value as WorkTag;
   return typeof id === 'string' && /^[1-9]\d*$/.test(id) && typeof name === 'string' && !!name.trim();
 }
 

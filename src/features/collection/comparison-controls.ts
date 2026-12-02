@@ -22,6 +22,12 @@ export function comparisonFeedback(collection: Collection, state: Pick<Collectio
       </div></section>` : ''}`;
 }
 
+/** Показывает переход к набору, когда пересмотр места тайтла завершён или не запущен. */
+export function editSelectionButton(collection: Collection, variant: 'text' | 'secondary'): string {
+    if (collection.comparisonSelection?.scenario === 'review' && collection.session?.progress.current) return '';
+    return renderButton({ label: 'Изменить набор', variant, attributes: { 'data-action': 'edit-selection' } });
+}
+
 /** Показывает общее действие отмены на экранах сравнения и результата. */
 export function undoComparisonButton(disabled: boolean, shortcut?: string): string {
     return renderButton({

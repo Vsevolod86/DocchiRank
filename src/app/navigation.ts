@@ -56,8 +56,8 @@ export function screenFromAttribute(value: string | undefined): Screen | undefin
     return screens.find(step => step.id === value)?.id;
 }
 
-/** Вычисляет доступность шагов и нового сравнения по состоянию коллекции. */
-export function navigationAvailability(collection: Collection | null, scenario: ComparisonScenario, loading: boolean) {
+/** Вычисляет доступность переходов с текущего экрана и готовность выбранного сценария. */
+export function navigationAvailability(screen: Screen, collection: Collection | null, scenario: ComparisonScenario, loading: boolean) {
     const ready = !loading;
     const hasSession = Boolean(collection?.session);
     const canCompare = collection !== null && canStartComparison(collection, scenario);
@@ -66,7 +66,7 @@ export function navigationAvailability(collection: Collection | null, scenario: 
         screens: {
             import: ready,
             selection: ready && collection !== null,
-            comparison: ready && (hasSession || canCompare),
+            comparison: ready && (canCompare || screen !== 'selection' && hasSession),
             result: ready && hasSession,
         },
     };

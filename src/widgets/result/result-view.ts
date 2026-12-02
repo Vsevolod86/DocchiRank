@@ -1,6 +1,6 @@
 import type { Collection } from '../../entities/collection/model';
 import type { CollectionView } from '../../features/collection/collection-commands';
-import { comparisonFeedback } from '../../features/collection/comparison-controls';
+import { comparisonFeedback, editSelectionButton } from '../../features/collection/comparison-controls';
 import { renderButton } from '../../shared/ui/button';
 import { escapeHtml } from '../../shared/lib/escape-html';
 
@@ -15,7 +15,7 @@ export function resultView(collection: Collection, state: Pick<CollectionView, '
     ${comparisonFeedback(collection, state)}
     <div id="result-rating-conflict"></div>
     <div id="result-table-section"></div>
-    <div class="comparison-actions result-actions">${renderButton({ label: 'Изменить набор', variant: 'secondary', attributes: { 'data-action': 'edit-selection' } })}
+    <div class="comparison-actions result-actions">${editSelectionButton(collection, 'secondary')}
       ${!complete ? renderButton({ label: 'Вернуться к сравнению', variant: 'secondary', attributes: { 'data-action': 'resume-comparison' } }) : ''}
       ${showShikimoriExport ? '<div id="result-shikimori-export-bottom"></div>' : ''}</div>
   </section>`;

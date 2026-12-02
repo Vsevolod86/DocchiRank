@@ -7,7 +7,7 @@ import { listMedia } from '../../entities/collection/model';
 import type { EngineView } from '../../entities/sorting/session';
 import { displayedComparison, oppositeAnswer } from '../../features/collection/collection-commands';
 import type { CollectionView } from '../../features/collection/collection-commands';
-import { comparisonFeedback, undoComparisonButton } from '../../features/collection/comparison-controls';
+import { comparisonFeedback, editSelectionButton, undoComparisonButton } from '../../features/collection/comparison-controls';
 import type { GroupDisplay } from '../../features/collection/group-display';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
@@ -74,7 +74,7 @@ export function comparisonView(collection: Collection, state: ComparisonOptions)
     ${revision ? (state.comparisonConflict ? '' : `<div class="comparison-actions comparison-bottom-actions">
         ${renderButton({ label: 'Отменить пересмотр', variant: 'secondary', attributes: { 'data-action': 'cancel-revision' } })}</div>`)
             : `<div class="comparison-actions comparison-bottom-actions">${undoComparisonButton(!view.canUndo || disabled, COMPARISON_KEYS.undo.key)}
-      ${renderButton({ label: 'Изменить набор', variant: 'text', attributes: { 'data-action': 'edit-selection' } })}</div>`}
+      ${editSelectionButton(collection, 'text')}</div>`}
   </section>`;
 }
 

@@ -199,6 +199,25 @@ describe('выбор групп и карточек', () => {
     expect(button('[data-action="start-comparison"]').disabled).toBe(true);
   });
 
+  it('разрешает переход из набора только когда выбранный сценарий готов', () => {
+    const compareStep = () => button('nav [data-screen="comparison"]');
+    button('[data-action="start-comparison"]').click();
+    expect(store.get('demo')!.session).not.toBeNull();
+    button('nav [data-screen="selection"]').click();
+    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="genre"]')!.click();
+    expect(compareStep().disabled).toBe(true);
+
+    button('[data-genre-id="8"]').click();
+    expect(compareStep().disabled).toBe(false);
+    root.querySelector<HTMLInputElement>('input[name="anime"][value="5114"]')!.click();
+    root.querySelector<HTMLInputElement>('input[name="anime"][value="9253"]')!.click();
+    expect(compareStep().disabled).toBe(true);
+    root.querySelector<HTMLInputElement>('input[name="anime"][value="9253"]')!.click();
+    expect(compareStep().disabled).toBe(false);
+    compareStep().click();
+    expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('comparison');
+  });
+
   it('продолжает рейтинг жанра и сохраняет общий рейтинг независимо', () => {
     const original = store.get('demo');
     button('[data-action="toggle-genre-picker"]').click();

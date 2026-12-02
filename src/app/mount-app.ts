@@ -135,7 +135,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const collection = commands.collection;
     const destination = target.dataset.action === 'edit-selection' ? 'selection' : screenFromAttribute(target.dataset.screen);
     if (destination) {
-      const { screens } = navigationAvailability(collection, state.scenario, imports.status.loading);
+      const { screens } = navigationAvailability(navigation.screen, collection, state.scenario, imports.status.loading);
       if (!screens[destination]) return;
       if (destination === 'comparison' && (!collection?.session || navigation.screen === 'selection')) {
         startComparison();
@@ -651,7 +651,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const collection = commands.collection;
     if (!collection) return;
     const { selected, countLabel, actionLabel } = selectionDetails(collection, state.filters, state.scenario);
-    const { screens, canCompare } = navigationAvailability(collection, state.scenario, imports.status.loading);
+    const { screens, canCompare } = navigationAvailability(navigation.screen, collection, state.scenario, imports.status.loading);
     const count = root.querySelector('#selection-count');
     if (count) count.textContent = countLabel;
     const selectAll = root.querySelector<HTMLButtonElement>('[data-action="select-all"]');

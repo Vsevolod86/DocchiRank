@@ -23,7 +23,7 @@ export interface AppView extends PageView {
 
 /** Соединяет выбранную страницу с актуальным состоянием оболочки. */
 export function prepareAppView(screen: Screen, collection: Collection | null, state: ViewState): AppView {
-  const { screens, canCompare } = navigationAvailability(collection, state.scenario, state.import.loading);
+  const { screens, canCompare } = navigationAvailability(screen, collection, state.scenario, state.import.loading);
   const page = preparePage(screen, collection, state, canCompare);
   return {
     ...page,

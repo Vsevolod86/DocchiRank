@@ -545,6 +545,10 @@ describe('границы оценок результата', () => {
     expect(session().input.initialOpponents).toEqual({ [moved]: ids[2] });
     const backup = parseCollectionBackup(serializeCollectionBackup(store.get('ratings')!));
     expect(backup.session!.progress.current).toEqual({ leftId: moved, rightId: ids[2] });
+    expect(root.querySelector('[data-action="edit-selection"]')).toBeNull();
+    button('.comparison-tools [data-screen="result"]').click();
+    expect(root.querySelector('[data-action="edit-selection"]')).toBeNull();
+    button('[data-action="resume-comparison"]').click();
     button('[data-action="answer"][data-answer="left"]').click();
     expect(session().progress.position.phase).toBe('binary');
     expect(session().progress.current).toEqual({ leftId: moved, rightId: ids[0] });
@@ -557,6 +561,7 @@ describe('границы оценок результата', () => {
     expect(PairwiseSorterEngine.restore(store.get('ratings')!.session).getView().status).toBe('complete');
     expect(store.get('ratings')!.ratingTransition).toBeUndefined();
     expect(store.get('ratings')!.orderedIds).toEqual(expectedOrder);
+    expect(root.querySelector('[data-action="edit-selection"]')).not.toBeNull();
     expect(grades()).toEqual({ [ids[0]!]: 9, [moved]: 9, [ids[1]!]: 7, [ids[2]!]: 7 });
     expect(store.get('ratings')!.entries).toEqual(original.entries);
     moveBoundary(7, 1);

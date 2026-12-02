@@ -759,9 +759,10 @@ describe('сравнение реальной коллекции', () => {
     expect(root.querySelector('.comparison-progress-label strong')?.textContent).toBe('1');
   });
 
-  it('сохраняет свежие исходные оценки и прогресс при переключении рейтингов', async () => {
+  it('сохраняет обновлённые оценки и обе сессии после переключения и перезагрузки', async () => {
     await importAndStartWithThemes();
     const generalId = 'shikimori:42';
+    const generalSession = store.get(generalId)!.session;
     const rankingId = 'theme:23:shikimori:42';
     button('[data-action="edit-selection"]').click();
     button('[data-action="toggle-tag-picker"]').click();
@@ -783,19 +784,17 @@ describe('сравнение реальной коллекции', () => {
     const cardScore = () => root.querySelector('[data-anime="5114"] [data-card-field="userScore"]')?.textContent;
     expect(cardScore()).toBe('Моя: 1');
 
-    button('nav [data-screen="import"]').click();
-    const savedRanking = root.querySelector<HTMLSelectElement>('#resume-collection')!;
-    savedRanking.value = generalId;
-    savedRanking.dispatchEvent(new Event('change', { bubbles: true }));
+    await startApp();
     button('[data-action="resume-selection"]').click();
     button('nav [data-screen="selection"]').click();
-    root.querySelector<HTMLInputElement>('input[name="comparison-scenario"][value="tag"]')!.click();
     expect(cardScore()).toBe('Моя: 1');
+    expect(store.get(generalId)!.session).toEqual(generalSession);
 
-    root.querySelector<HTMLInputElement>('input[name="anime"][value="5114"]')!.click();
-    expect(store.get(rankingId)!.entries[0]!.originalScore).toBe(1);
+    button('[data-action="toggle-tag-picker"]').click();
+    button('[data-tag-kind="theme"][data-tag-id="23"]').click();
+    expect(cardScore()).toBe('Моя: 1');
     expect(store.get(rankingId)!.session).toEqual(session);
-    await persisted;
+    expect(store.set).not.toHaveBeenCalled();
   });
 
   it('убирает продолжение из набора после удаления исходного сравнения', async () => {

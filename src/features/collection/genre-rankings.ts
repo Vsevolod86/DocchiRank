@@ -40,23 +40,24 @@ export function openGeneralRanking(store: CollectionStore, current: Collection):
   return createCollection(sourceSnapshot(current), current.selectedIds, saved ? `collection:${crypto.randomUUID()}` : sourceCollectionId);
 }
 
-/** Обновляет исходные записи связанных рейтингов по времени импорта каждого тайтла. */
+/** Объединяет свежие исходные записи связанных рейтингов, возвращая исходный рейтинг при совпадении. */
 export function mergeRankingSource(ranking: Collection, current: Collection): Collection {
   const rankingSourceId = tagRanking(ranking)?.sourceCollectionId ?? ranking.id;
   const currentSourceId = tagRanking(current)?.sourceCollectionId ?? current.id;
   if (ranking.id === current.id || rankingSourceId !== currentSourceId || !sameList(ranking, current)) return ranking;
 
-  const importedAt = new Map(ranking.entries.map(entry => [entry.workId, Date.parse(entry.importedAt)]));
-  const staleIds = new Set(current.entries
-    .filter(entry => Date.parse(entry.importedAt) < (importedAt.get(entry.workId) ?? -Infinity))
-    .map(entry => entry.workId));
-  const works = new Map(ranking.works.map(work => [work.id, work]));
-  return mergeImportedList(ranking, {
-    profile: ranking.profile,
-    media: ranking.media,
-    entries: current.entries.filter(entry => !staleIds.has(entry.workId)),
-    works: current.works.filter(work => !staleIds.has(work.id)).map(work => ({ ...works.get(work.id), ...work })),
-  });
+  const savedEntries = new Map(ranking.entries.map(entry => [entry.workId, entry]));
+  const staleIds = new Set(current.entries.filter(entry => {
+    const saved = savedEntries.get(entry.workId);
+    return saved && Date.parse(entry.importedAt) < Date.parse(saved.importedAt);
+  }).map(entry => entry.workId));
+  const savedWorks = new Map(ranking.works.map(work => [work.id, work]));
+  const entries = current.entries.filter(entry => !staleIds.has(entry.workId));
+  const works = current.works.filter(work => !staleIds.has(work.id)).map(work => ({ ...savedWorks.get(work.id), ...work }));
+  const unchanged = entries.every(entry => JSON.stringify(entry) === JSON.stringify(savedEntries.get(entry.workId)))
+    && works.every(work => JSON.stringify(work) === JSON.stringify(savedWorks.get(work.id)));
+
+  return unchanged ? ranking : mergeImportedList(ranking, { profile: ranking.profile, media: ranking.media, entries, works });
 }
 
 /** Отделяет исходные данные от состояния рейтинга, чтобы у сохранений были свои оценки и журнал. */

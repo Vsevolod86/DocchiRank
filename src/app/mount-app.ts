@@ -293,7 +293,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const collection = previous ? mergeRankingSource(ranking, previous) : ranking;
     const changed = commands.open(collection);
     setRankingScenario(collection, scenario);
-    if (changed) void saveSelection();
+    if (changed || collection !== ranking) void saveSelection();
     else if (collection.session) persistence.rememberOpened(collection);
     render();
   }

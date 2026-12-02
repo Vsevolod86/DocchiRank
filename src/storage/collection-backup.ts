@@ -1,11 +1,10 @@
 import { SORTING_SETTINGS } from '../config/sorting';
-import { trimComparisonArchive } from '../entities/collection/comparison';
 import { createCollection } from '../entities/collection/collection';
 import type { Collection, RatingScale, RatingTransition, Score } from '../entities/collection/model';
-import { scaleToCutoffs } from '../entities/collection/ratings';
+import { RATING_THRESHOLDS, scaleToCutoffs } from '../entities/collection/ratings';
 import { PairwiseSorterEngine } from '../entities/sorting/engine';
 import { storedSortingSession } from '../entities/sorting/session';
-import type { ItemHint, ItemHintLookup, SortingSession } from '../entities/sorting/session';
+import type { SortingSession, StoredSortingSession } from '../entities/sorting/session';
 import { cacheSnapshot, validGenre, validSnapshot } from './snapshot';
 import { BACKUP_SCHEMA_VERSION } from './backup';
 import type { BackupFile } from './backup';
@@ -41,7 +40,7 @@ export function copyCollectionForStorage(collection: Collection): Collection {
 
 /** Готовит проверенную коллекцию к записи, опуская порядок, если его можно восстановить. */
 export function packCollection(collection: Collection): BackupFile {
-  if (comparisonHistorySize(collection) > SORTING_SETTINGS.historyLimit) {
+  if (comparisonHistorySize(collection.session, collection.archivedSessions) > SORTING_SETTINGS.historyLimit) {
     throw new Error('Журнал коллекции превышает допустимый предел.');
   }
   const { session, archivedSessions, orderedIds, ...data } = collection;
@@ -56,9 +55,9 @@ export function packCollection(collection: Collection): BackupFile {
 }
 
 /** Считает записи журнала по текущей и архивным сессиям коллекции. */
-export function comparisonHistorySize({ session, archivedSessions }: Pick<BackupFile['collection'], 'session' | 'archivedSessions'>): number {
+function comparisonHistorySize(session: StoredSortingSession | null, archivedSessions: readonly StoredSortingSession[] = []): number {
   return (session?.history.length ?? 0)
-    + (archivedSessions ?? []).reduce((count, session) => count + session.history.length, 0);
+    + archivedSessions.reduce((count, session) => count + session.history.length, 0);
 }
 
 /** Проверяет модель и выводит порядок из сессии в сокращённой копии. */
@@ -69,14 +68,8 @@ function validateCollection(value: unknown, stored = false): Collection {
     || !Array.isArray(data.selectedIds)) throw new Error('Неверное описание коллекции.');
   const source = cacheSnapshot(data);
   const collection = createCollection(source, data.selectedIds, data.id);
-  const listed = new Set(source.entries.map(entry => entry.animeId));
-  let hints: ReadonlyMap<string, ItemHint> | undefined;
-  const legacyHint: ItemHintLookup = id => {
-    hints ??= new Map(source.animes.filter(work => work.communityScore !== null || work.franchise != null)
-      .map(work => [work.id, [work.communityScore, work.franchise ?? null]]));
-    return hints.get(id);
-  };
-  const session = data.session === null ? null : readSession(data.session, listed, stored, legacyHint);
+  const listed = new Set(source.entries.map(entry => entry.workId));
+  const session = data.session === null ? null : readSession(data.session, listed, stored);
   const sessionOrder = session?.progress.orderedIds;
   if (stored && session && 'orderedIds' in data) throw new Error('В резервной копии с сессией порядок восстанавливается из журнала.');
   const orderedIds = stored && sessionOrder ? sessionOrder : data.orderedIds;
@@ -85,12 +78,16 @@ function validateCollection(value: unknown, stored = false): Collection {
     throw new Error('Порядок коллекции не совпадает с состоянием сравнения.');
   }
   if (data.archivedSessions !== undefined && !Array.isArray(data.archivedSessions)) throw new Error('Неверный архив сессий.');
-  const archivedSessions = data.archivedSessions?.map(value => readSession(value, listed, stored, legacyHint));
+  const archivedSessions = data.archivedSessions?.map(value => readSession(value, listed, stored));
+  if (comparisonHistorySize(session, archivedSessions) > SORTING_SETTINGS.historyLimit) {
+    throw new Error('Журнал коллекции превышает допустимый предел.');
+  }
   const sessionIds = [...(session ? [session] : []), ...(archivedSessions ?? [])].map(value => value.sessionId);
   if (new Set(sessionIds).size !== sessionIds.length) throw new Error('Сессии коллекции содержат повторные идентификаторы.');
-  const comparisonSelection = data.comparisonSelection === undefined ? undefined : readComparisonSelection(data.comparisonSelection, listed);
+  const comparisonSelection = readComparisonSelection(data.comparisonSelection, listed);
+  if ((session === null) !== (comparisonSelection === null)) throw new Error('Снимок набора должен соответствовать сессии.');
   const ratingSetIds = data.ratingSetIds;
-  if (ratingSetIds !== undefined && (!Array.isArray(ratingSetIds) || !validIds(ratingSetIds, listed))) {
+  if (!Array.isArray(ratingSetIds) || !validIds(ratingSetIds, listed)) {
     throw new Error('Неверный набор для экспорта оценок.');
   }
   const genreRanking = data.genreRanking;
@@ -106,32 +103,36 @@ function validateCollection(value: unknown, stored = false): Collection {
   }
   return {
     ...collection, name: data.name, orderedIds: [...orderedIds], session, ratings,
-    ...(comparisonSelection ? { comparisonSelection } : {}),
-    ...(ratingSetIds ? { ratingSetIds: [...ratingSetIds] } : {}),
+    comparisonSelection, ratingSetIds: [...ratingSetIds],
     ...(genreRanking ? { genreRanking: structuredClone(genreRanking) } : {}),
-    ...(archivedSessions ? { archivedSessions: trimComparisonArchive(archivedSessions, session?.history.length ?? 0) } : {}),
+    ...(archivedSessions ? { archivedSessions } : {}),
     ...(ratingTransition ? { ratingTransition } : {}),
   };
 }
 
 /** Восстанавливает сессию через движок и проверяет наличие всех исходных произведений. */
-function readSession(value: unknown, listed: Set<string>, stored: boolean, legacyHint: ItemHintLookup): SortingSession {
+function readSession(value: unknown, listed: Set<string>, stored: boolean): SortingSession {
   if (stored && value && typeof value === 'object' && 'progress' in value) {
     throw new Error('Развёрнутый снимок сравнения в резервной копии не поддерживается.');
   }
-  const session = PairwiseSorterEngine.copyValidatedState(value, legacyHint);
+  const history = (value as { history?: unknown } | null)?.history;
+  if (Array.isArray(history) && history.length > SORTING_SETTINGS.historyLimit) {
+    throw new Error('Журнал коллекции превышает допустимый предел.');
+  }
+  const session = PairwiseSorterEngine.copyValidatedState(value);
   const ids = [...session.input.known.flat(), ...session.input.pending];
   if (ids.some(id => !listed.has(id))) throw new Error('Сессия ссылается на отсутствующее произведение.');
   return session;
 }
 
 /** Проверяет отметки, с которыми началось или было продолжено сравнение. */
-function readComparisonSelection(value: NonNullable<Collection['comparisonSelection']>, listed: Set<string>): NonNullable<Collection['comparisonSelection']> {
+function readComparisonSelection(value: Collection['comparisonSelection'], listed: Set<string>): Collection['comparisonSelection'] {
+  if (value === null) return null;
   if (!value || !Array.isArray(value.ids) || !validIds(value.ids, listed)
-    || value.scenario !== undefined && !['new', 'add', 'review'].includes(value.scenario)) {
+    || (value.scenario !== 'new' && value.scenario !== 'review')) {
     throw new Error('Неверный снимок набора для сравнения.');
   }
-  return { ids: [...value.ids], ...(value.scenario ? { scenario: value.scenario } : {}) };
+  return { ids: [...value.ids], scenario: value.scenario };
 }
 
 /** Проверяет уникальную последовательность ссылок на произведения списка. */
@@ -143,20 +144,18 @@ function validIds(value: unknown[], listed: Set<string>): value is string[] {
 function readRatings(value: unknown, listed: Set<string>): RatingScale {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Неверные данные оценок.');
   const scale = value as RatingScale;
-  if (!(scale.topScore === null || validScore(scale.topScore)) || !Array.isArray(scale.boundaries)
-    || scale.topScore === null && scale.boundaries.length > 0
-    || scale.manualStart !== undefined && (scale.manualStart !== true || scale.topScore !== null)) throw new Error('Неверные данные оценок.');
-  let previousScore = scale.topScore ?? 10;
-  const boundaries = scale.boundaries.map(boundary => {
-    if (!boundary || !validScore(boundary.scoreBelow)) throw new Error('Неверная оценка интервала.');
+  if (!(scale.topScore === null || scale.topScore === 10) || !Array.isArray(scale.boundaries)
+    || scale.boundaries.length !== (scale.topScore === null ? 0 : RATING_THRESHOLDS.length)) {
+    throw new Error('Неверные данные оценок.');
+  }
+  const boundaries = [...scale.boundaries].map((boundary, index) => {
+    if (!boundary || boundary.scoreBelow !== RATING_THRESHOLDS[index]! - 1) throw new Error('Неверная оценка интервала.');
     if (boundary.aboveId !== null && !listed.has(boundary.aboveId)
       || boundary.belowId !== null && !listed.has(boundary.belowId)
-      || boundary.aboveId !== null && boundary.aboveId === boundary.belowId
-      || boundary.scoreBelow > previousScore) throw new Error('Неверные опоры или оценки интервалов.');
-    previousScore = boundary.scoreBelow;
+      || boundary.aboveId !== null && boundary.aboveId === boundary.belowId) throw new Error('Неверные опоры интервала.');
     return { aboveId: boundary.aboveId, belowId: boundary.belowId, scoreBelow: boundary.scoreBelow };
   });
-  return { topScore: scale.topScore, boundaries, ...(scale.manualStart ? { manualStart: true } : {}) };
+  return { topScore: scale.topScore, boundaries };
 }
 
 /** Проверяет снимок оценок до изменения порядка, не теряя неразрешённый выбор на границе. */
@@ -168,12 +167,7 @@ function readRatingTransition(value: unknown, listed: Set<string>): RatingTransi
     || Object.entries(transition.scores).some(([id, score]) => !listed.has(id) || !validScore(score))) {
     throw new Error('Неверные оценки или ссылки при изменении порядка.');
   }
-  if (transition.choices !== undefined && (!transition.choices || typeof transition.choices !== 'object' || Array.isArray(transition.choices)
-    || Object.entries(transition.choices).some(([id, score]) => !listed.has(id) || !validScore(score)))) {
-    throw new Error('Неверный выбор интервала при изменении порядка.');
-  }
   return { scores: { ...transition.scores }, changedIds: [...transition.changedIds],
-    ...(transition.choices ? { choices: { ...transition.choices } } : {}),
   };
 }
 

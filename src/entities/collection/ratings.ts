@@ -22,33 +22,33 @@ export function ratingPositions(groups: readonly (readonly string[])[]): number[
   return positions;
 }
 
-/** Читает разделители по стабильным ID; устаревшая пара опор охватывает вставки перед нижней опорой. */
+/** Читает девять разделителей между соседними тайтлами. */
 export function scaleToCutoffs(groups: readonly (readonly string[])[], scale: RatingScale): RatingCutoffs | null {
-  const positions = ratingPositions(groups);
-  const ids = groups.flat();
   if (scale.topScore === null) {
     if (scale.boundaries.length > 0) throw new Error('Неоценённая шкала не может содержать границы.');
     return null;
   }
-  validateScore(scale.topScore);
-  let score = scale.topScore;
-  let lastPosition = 0;
-  const boundaries = scale.boundaries.map(boundary => {
-    validateScore(boundary.scoreBelow);
-    const position = boundaryPosition(ids, boundary.aboveId, boundary.belowId);
-    if (!positions.includes(position) || position < lastPosition || boundary.scoreBelow > score) {
-      throw new Error('Граница нарушает порядок оценок или разделяет равные произведения.');
-    }
-    lastPosition = position;
-    score = boundary.scoreBelow;
-    return { position, scoreBelow: boundary.scoreBelow };
-  });
-  const cutoffs = emptyCutoffs();
-  for (const threshold of RATING_THRESHOLDS) {
-    if (scale.topScore < threshold) continue;
-    cutoffs[threshold] = boundaries.find(boundary => boundary.scoreBelow < threshold)?.position ?? ids.length;
+  if (scale.topScore !== 10 || scale.boundaries.length !== RATING_THRESHOLDS.length) {
+    throw new Error('Шкала должна содержать все девять границ.');
   }
+  const ids = groups.flat();
+  const cutoffs = emptyCutoffs();
+  for (const [index, threshold] of RATING_THRESHOLDS.entries()) {
+    const { aboveId, belowId, scoreBelow } = scale.boundaries[index]!;
+    if (scoreBelow !== threshold - 1) throw new Error('Неверная оценка интервала.');
+    cutoffs[threshold] = boundaryPosition(ids, aboveId, belowId);
+  }
+  validateCutoffs(groups, cutoffs);
   return cutoffs;
+}
+
+/** Ставит все тайтлы в один интервал перед ручным перемещением границ. */
+export function fixedRatingCutoffs(groups: readonly (readonly string[])[], score: Score): RatingCutoffs {
+  validateScore(score);
+  const titleCount = groups.flat().length;
+  return Object.fromEntries(RATING_THRESHOLDS.map(threshold => [
+    threshold, threshold <= score ? titleCount : 0,
+  ])) as RatingCutoffs;
 }
 
 /** Сохраняет все девять порогов, включая пустые интервалы и границы у концов списка. */
@@ -86,7 +86,7 @@ export function moveRatingCutoff(groups: readonly (readonly string[])[], cutoffs
 }
 
 /** Создаёт равные доли либо ограниченный колокол со средним center, округляя по целым классам. */
-export function presetRatingCutoffs(groups: readonly (readonly string[])[], preset: 'uniform' | 'bell', center: number = RATING_DEFAULTS.formulaCenter): RatingCutoffs {
+export function presetRatingCutoffs(groups: readonly (readonly string[])[], preset: 'uniform' | 'bell', center: number = RATING_DEFAULTS.center): RatingCutoffs {
   if (preset !== 'uniform' && preset !== 'bell') throw new Error('Неизвестный пресет оценок.');
   if (preset === 'bell' && (!Number.isFinite(center) || center < 1 || center > 10)) throw new Error('Центр распределения должен быть от 1 до 10.');
   const positions = ratingPositions(groups);
@@ -110,11 +110,10 @@ export function presetRatingCutoffs(groups: readonly (readonly string[])[], pres
 }
 
 /** Сохраняет оценки базы и на стыке назначает больший из двух соседних баллов. */
-export function reconcileRatings(groups: readonly (readonly string[])[], scale: RatingScale, transition: RatingTransition,
-  choices: Readonly<Record<string, Score>> = transition.choices ?? {}): ReconciledRatings {
+export function reconcileRatings(groups: readonly (readonly string[])[], scale: RatingScale, transition: RatingTransition): ReconciledRatings {
   validateGroups(groups);
   if (new Set(transition.changedIds).size !== transition.changedIds.length) throw new Error('Повторные ID при переносе оценок.');
-  for (const score of [...Object.values(transition.scores), ...Object.values(choices)]) validateScore(score);
+  for (const score of Object.values(transition.scores)) validateScore(score);
   const assignments: Record<string, Score> = {};
   if (groups.length === 0) return { scale: scaleFromCutoffs([], emptyCutoffs()), assignments, conflict: null, affectedIds: [] };
   const changed = new Set(transition.changedIds);
@@ -148,13 +147,7 @@ export function reconcileRatings(groups: readonly (readonly string[])[], scale: 
     if (score === undefined) {
       const above = grades.slice(0, index).reverse().find(values => values.length > 0)?.[0];
       const below = grades.slice(index + 1).find(values => values.length > 0)?.[0];
-      if (above === undefined || below === undefined || above === below) score = above ?? below!;
-      else {
-        const selected = [...new Set(group.map(id => choices[id]).filter((value): value is Score => value !== undefined))];
-        if (selected.length > 1 || selected.some(value => value !== above && value !== below)) return fail('Сохранённый выбор оценки не подходит для нового места.');
-        // Ранее сохранённый выбор нижнего балла ограничивает следующие вставки в том же интервале.
-        score = selected[0] ?? (previousScore === below ? below : above);
-      }
+      score = above ?? below!;
     }
     if (score > previousScore) return fail('Сохранённые оценки не совпадают с новым порядком.');
     for (const id of group) assignments[id] = score;
@@ -207,12 +200,12 @@ function validateCutoffs(groups: readonly (readonly string[])[], cutoffs: Rating
   }
 }
 
-/** Разрешает старые опоры по ID без использования прежних абсолютных позиций. */
+/** Определяет позицию по двум соседним опорам, включая начало и конец рейтинга. */
 function boundaryPosition(ids: readonly string[], aboveId: string | null, belowId: string | null): number {
   if (ids.length > 0 && aboveId === null && belowId === null) throw new Error('У границы в непустом списке должна быть опора.');
   const above = aboveId === null ? -1 : ids.indexOf(aboveId);
   const below = belowId === null ? ids.length : ids.indexOf(belowId);
-  if (aboveId !== null && above < 0 || belowId !== null && below < 0 || above >= below) throw new Error('Опоры границы отсутствуют или расположены в обратном порядке.');
+  if (aboveId !== null && above < 0 || belowId !== null && below < 0 || above + 1 !== below) throw new Error('Опоры границы отсутствуют или не соседствуют.');
   return below;
 }
 

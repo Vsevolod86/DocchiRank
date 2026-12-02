@@ -68,24 +68,6 @@ describe('контракты и оценки вопросов', () => {
     expect(insertionQueue(mixed, shuffle).slice(0, 5)).toEqual(['3', '21', '8', '11', '14']);
   });
 
-  it('восстанавливает стартовые группы сохранённой сессии и сохраняет их при правке набора', () => {
-    const pending = [1, 2, 3, 4, 5].map(id => item(id));
-    const ids = pending.map(work => work.id);
-    const engine = new PairwiseSorterEngine({ known: [], pending: ids, queue: ids, pendingGroups: [['2', '1'], ['4', '3']] });
-    expect(engine.getState().history).toEqual([]);
-    expect(engine.getView().comparisonTotal).toBe(8);
-    expect(engine.getView().remainingEstimate).toBeLessThan(
-      new PairwiseSorterEngine({ known: [], pending }).getView().remainingEstimate,
-    );
-    const adjusted = engine.withPending([item(1), item(3), item(4), item(5)]);
-    expect(adjusted.getState().input.pendingGroups).toEqual([['4', '3']]);
-
-    complete(engine);
-    expect(engine.getView().orderedGroups).toEqual([['1', '2'], ['3', '4'], ['5']]);
-    const restored = PairwiseSorterEngine.restore(engine.getState());
-    expect(restored.getView()).toEqual(engine.getView());
-  });
-
   it('выводит транзитивность, отделяет прямые ответы и отклоняет ничью через строгий путь', () => {
     const graph = new Relations({ known: [], pending: ['1', '2', '3'] });
     graph.add({ leftId: '1', rightId: '2', answer: 'left', eventId: 'a' });
@@ -164,20 +146,15 @@ describe('сортировка вставками', () => {
     const pending = [{ ...item(90), genreIds: ['action', 'drama', 'action'] }];
     const input = { known, pending, initialOpponents: { '90': '1' } };
     const engine = new PairwiseSorterEngine(input);
-    const old = new PairwiseSorterEngine(input, { algorithmVersion: 5 });
 
     genres[0] = 'comedy';
-    for (const sorter of [engine, old]) {
-      expect(sorter.answer('right').ok).toBe(true);
-      expect(sorter.answer('left').ok).toBe(true);
-    }
+    expect(engine.answer('right').ok).toBe(true);
+    expect(engine.answer('left').ok).toBe(true);
     const snapshot = engine.getState();
     expect(snapshot.input.hints?.['90']?.[2]).toEqual(['action', 'drama']);
     expect(engine.getView().current?.rightId).toBe('100');
     expect(engine.getView().currentGroups?.right).toEqual(['6', '100']);
-    expect(old.getView().current?.rightId).toBe('7');
     expect(PairwiseSorterEngine.restore(storedSortingSession(snapshot)).getState()).toEqual(snapshot);
-    expect(PairwiseSorterEngine.restore(storedSortingSession(old.getState())).getView()).toEqual(old.getView());
     expect(engine.answer('tie').ok).toBe(true);
     expect(engine.getView().orderedGroups[5]).toEqual(['6', '100', '90']);
   });
@@ -207,20 +184,6 @@ describe('сортировка вставками', () => {
     expect(engine.getView().current?.rightId).toBe('20');
     expect(engine.answer('right').ok).toBe(true);
     expect(engine.getView().current?.rightId).toBe('30');
-  });
-
-  it('воспроизводит журнал версии 3 с исходной подсказкой и обычной серединой', () => {
-    const known = Array.from({ length: 10 }, (_, index) => [{ ...item(index + 1), communityScore: 10 - index }]);
-    const old = new PairwiseSorterEngine({ known, pending: [{ ...item(90, 9), communityScore: 1 }] }, { algorithmVersion: 3 });
-
-    expect(old.getView().current?.rightId).toBe('10');
-    expect(old.answer('left').ok).toBe(true);
-    const snapshot = old.getState();
-    expect(snapshot.progress.current?.rightId).toBe('5');
-    const restored = PairwiseSorterEngine.restore(storedSortingSession(snapshot));
-    expect(restored.getState()).toEqual(snapshot);
-    expect(restored.undo().ok).toBe(true);
-    expect(restored.getView().current?.rightId).toBe('10');
   });
 
   it('уточняет прогноз после каждых 25 прямых ответов и восстанавливает его из журнала', () => {
@@ -292,30 +255,6 @@ describe('сортировка вставками', () => {
       expect(engine.getView().comparisonUpperBound).toBe(upper);
     }
     expect(engine.getView().orderedGroups.flat()).toEqual(['1', '2', '3']);
-  });
-
-  it('после полного круга пропусков возвращает нужную пару, а транзитивные ответы считает без повторного чтения прямых', () => {
-    const input = { known: [], pending: [3, 1, 2].map(value => item(value)) };
-    const cycle = new PairwiseSorterEngine(input, { random: () => .99, algorithmVersion: 4 });
-    const first = cycle.getView().current;
-    cycle.answer('skip'); cycle.answer('skip'); cycle.answer('skip');
-    expect(cycle.getView().current).toEqual(first);
-    expect(cycle.getView().comparisonCount).toBe(0);
-    expect(PairwiseSorterEngine.restore(cycle.getState()).getState()).toEqual(cycle.getState());
-
-    const engine = new PairwiseSorterEngine(input, { random: () => .99, algorithmVersion: 4 });
-    engine.answer('skip');
-    engine.answer(response(engine));
-    engine.answer(response(engine));
-    expect(engine.getView().status).toBe('complete');
-    expect(engine.getView().comparisonCount).toBe(2);
-    expect(engine.getView().inferredComparisonCount).toBe(1);
-    expect(engine.getView().orderedGroups.flat()).toEqual(['1', '2', '3']);
-    expect(PairwiseSorterEngine.restore(engine.getState()).getView().inferredComparisonCount).toBe(1);
-    engine.undo();
-    expect(engine.getView().inferredComparisonCount).toBe(0);
-    engine.answer(response(engine));
-    expect(engine.getView().inferredComparisonCount).toBe(1);
   });
 
   it('после трёх пропусков с соседними опорами вставляет следующий тайтл и восстанавливает очередь из JSON', () => {

@@ -16,12 +16,12 @@ export interface ListSort {
 }
 
 /** Сортирует копию записей; пустые оценки всегда в конце, равные ключи — по алфавиту. */
-export function sortEntries(source: Pick<SourceSnapshot, 'animes'>, entries: readonly ListEntry[], sort: ListSort): ListEntry[] {
-  const animes = new Map(source.animes.map(anime => [anime.id, anime]));
+export function sortEntries(source: Pick<SourceSnapshot, 'works'>, entries: readonly ListEntry[], sort: ListSort): ListEntry[] {
+  const works = new Map(source.works.map(anime => [anime.id, anime]));
   const direction = sort.reversed ? -1 : 1;
   return [...entries].sort((left, right) => {
-    const leftAnime = animes.get(left.animeId)!;
-    const rightAnime = animes.get(right.animeId)!;
+    const leftAnime = works.get(left.workId)!;
+    const rightAnime = works.get(right.workId)!;
     const byName = compareWorkTitles(leftAnime, rightAnime);
     if (sort.key === 'alphabet') return byName * direction;
     if (sort.key === 'status') {

@@ -19,7 +19,7 @@ export function statusLabels(media: ListMedia): Readonly<Record<ListStatus, stri
 
 /** Находит отображаемое название по постоянному ID, включая записи журнала. */
 export function animeTitle(collection: Collection, id: string | null): string {
-    const anime = collection.animes.find(item => item.id === id);
+    const anime = collection.works.find(item => item.id === id);
     return anime ? title(anime) : id ? `Тайтл #${id}` : '—';
 }
 

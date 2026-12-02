@@ -17,7 +17,7 @@ export function genreOptions(works: readonly Work[]): (WorkGenre & { count: numb
 
 /** Возвращает тайтлы, отнесённые Shikimori к выбранному жанру. */
 export function genreTitleIds(collection: Collection, genreId: string): Set<string> {
-  return new Set(collection.animes.filter(work => work.genres?.some(genre => genre.id === genreId)).map(work => work.id));
+  return new Set(collection.works.filter(work => work.genres?.some(genre => genre.id === genreId)).map(work => work.id));
 }
 
 /** Ограничивает текущие отметки жанром, если коллекция открыта для жанрового рейтинга. */

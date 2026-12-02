@@ -1,10 +1,10 @@
 import { INSERTION_SETTINGS, SKIP_SETTINGS } from '../../config/sorting';
 import { genreWindowWidth } from './contracts';
-import type { AlgorithmPosition, Answer, ItemHint, SortingAlgorithmVersion } from './session';
+import type { AlgorithmPosition, Answer, ItemHint } from './session';
 import type { Relation } from './relations';
 
 /** Точка приостановки алгоритма до получения или вывода отношения. */
-export interface ComparisonRequest { leftId: string; rightId: string; position: AlgorithmPosition; canSkip?: boolean }
+export interface ComparisonRequest { leftId: string; rightId: string; position: AlgorithmPosition; canSkip: boolean }
 export type SortProgram = Generator<ComparisonRequest, string[][], Answer>;
 type StableGroup = (ids: string[]) => string[];
 type ComparePair = (leftId: string, rightId: string) => Relation | null;
@@ -14,7 +14,7 @@ interface SkipOptions { skipped: Set<number>; canDefer: boolean }
 
 /** Вставляет тайтлы в готовый порядок, используя подсказки для выбора пар. */
 export function* insertion(known: string[][], pending: string[][], stable: StableGroup,
-  hints: ReadonlyMap<string, ItemHint>, compare: ComparePair, version: SortingAlgorithmVersion,
+  hints: ReadonlyMap<string, ItemHint>, compare: ComparePair,
   initialOpponents?: Readonly<Record<string, string>>): SortProgram {
   const ordered = known.map(group => [...group]);
   const opponents = new Map(Object.entries(initialOpponents ?? {}));
@@ -27,9 +27,9 @@ export function* insertion(known: string[][], pending: string[][], stable: Stabl
       const opponent = opponents.get(id);
       const index = opponent === undefined ? -1 : ordered.findIndex(group => group.includes(opponent));
       const start = opponent !== undefined && index >= 0
-        ? { id: opponent, index } : initialProbe(ordered, id, hints, version);
+        ? { id: opponent, index } : initialProbe(ordered, id, hints);
       const canDefer = offset + 1 < queue.length || deferred.length > 0;
-      const result = yield* insertionPosition(ordered, id, start, hints, compare, version, canDefer, queue !== pending);
+      const result = yield* insertionPosition(ordered, id, start, hints, compare, canDefer, queue !== pending);
       if (result === null) deferred.push(candidate);
       else if (result.tie) ordered[result.index] = stable([...ordered[result.index]!, ...candidate]);
       else ordered.splice(result.index, 0, candidate);
@@ -41,7 +41,7 @@ export function* insertion(known: string[][], pending: string[][], stable: Stabl
 
 /** Сужает интервал, уточняя базовую опору по жанрам. */
 function* insertionPosition(ordered: string[][], candidateId: string, start: Probe, hints: ReadonlyMap<string, ItemHint>,
-  compare: ComparePair, version: SortingAlgorithmVersion, canDefer: boolean,
+  compare: ComparePair, canDefer: boolean,
   resumed: boolean): Generator<ComparisonRequest, InsertionSpot | null, Answer> {
   let lower = 0;
   let upper = ordered.length;
@@ -57,8 +57,8 @@ function* insertionPosition(ordered: string[][], candidateId: string, start: Pro
 
   const origin = Math.min(upper - 1, Math.max(lower, start.index));
   const first: Probe = origin === start.index ? start : { index: origin, id: ordered[origin]![0]! };
-  const skips = version >= 5 ? { skipped: new Set<number>(), canDefer } : undefined;
-  const firstProbe = version >= 6 && !first.fromFranchise
+  const skips = { skipped: new Set<number>(), canDefer };
+  const firstProbe = !first.fromFranchise
     ? refineProbe(first, ordered, candidateId, lower, upper, hints, compare) : first;
   const initial = yield* askComparison(candidateId, firstProbe,
     position('hint', ordered, candidateId, lower, upper, firstProbe.index), compare, skips);
@@ -66,15 +66,14 @@ function* insertionPosition(ordered: string[][], candidateId: string, start: Pro
   if (initial.answer === 'tie') return { index: initial.index, tie: true };
   if (initial.answer === 'left') upper = initial.index; else lower = initial.index + 1;
 
-  let shiftNextBinaryProbe = version >= 4;
+  let shiftNextBinaryProbe = true;
   let nearLower = initial.answer === 'right';
   while (lower < upper) {
     const franchise = franchiseProbe(ordered, candidateId, lower, upper, hints, compare);
     const index = franchise?.index ?? binaryProbe(lower, upper, shiftNextBinaryProbe, nearLower);
-    const base = franchise ?? { index, id: ordered[index]![0]! };
+    const base = { index, id: ordered[index]![0]! };
     if (!franchise) shiftNextBinaryProbe = false;
-    const probe = version >= 6 && !franchise
-      ? refineProbe(base, ordered, candidateId, lower, upper, hints, compare, skips?.skipped) : base;
+    const probe = franchise ?? refineProbe(base, ordered, candidateId, lower, upper, hints, compare, skips.skipped);
     const result = yield* askComparison(candidateId, probe,
       position('binary', ordered, candidateId, lower, upper, probe.index), compare, skips);
     if (!result) return null;
@@ -86,21 +85,20 @@ function* insertionPosition(ordered: string[][], candidateId: string, start: Pro
 }
 
 /** Оставляет текущий тайтл в паре, пока доступна соседняя опора и не исчерпан предел пропусков. */
-function* askComparison(candidateId: string, probe: Probe, state: AlgorithmPosition, compare: ComparePair, skips?: SkipOptions):
+function* askComparison(candidateId: string, probe: Probe, state: AlgorithmPosition, compare: ComparePair, skips: SkipOptions):
   Generator<ComparisonRequest, { index: number; answer: Relation } | null, Answer> {
   let current = probe;
   const nextNeighbor = (skipped: ReadonlySet<number>) => neighboringProbe(candidateId, state, current.index, compare, skipped);
-  if (skips?.skipped.has(probe.index) && compare(candidateId, probe.id) === null) current = nextNeighbor(skips.skipped) ?? probe;
+  if (skips.skipped.has(probe.index) && compare(candidateId, probe.id) === null) current = nextNeighbor(skips.skipped) ?? probe;
   let consecutive = 0;
   while (true) {
-    const alternative = skips && !skips.canDefer ? nextNeighbor(skips.skipped) : undefined;
+    const alternative = !skips.canDefer ? nextNeighbor(skips.skipped) : undefined;
     const question: ComparisonRequest = {
       leftId: candidateId, rightId: current.id, position: { ...state, probe: current.index },
-      ...(skips ? { canSkip: skips.canDefer || alternative !== undefined } : {}),
+      canSkip: skips.canDefer || alternative !== undefined,
     };
     const answer = yield question;
     if (answer !== 'skip') return { index: current.index, answer };
-    if (!skips) throw new Error('В этой версии поиск сам не выбирает пару после пропуска.');
     skips.skipped.add(current.index);
     consecutive += 1;
     if (skips.canDefer && consecutive >= SKIP_SETTINGS.consecutiveLimit) return null;
@@ -132,8 +130,7 @@ function binaryProbe(lower: number, upper: number, shifted: boolean, nearLower: 
 }
 
 /** Находит ближайшую оценку с приоритетом совпадающей франшизы. */
-function initialProbe(ordered: string[][], candidateId: string, hints: ReadonlyMap<string, ItemHint>,
-  version: SortingAlgorithmVersion): Probe {
+function initialProbe(ordered: string[][], candidateId: string, hints: ReadonlyMap<string, ItemHint>): Probe {
   const [score, franchise] = hints.get(candidateId) ?? [null, null];
   let best: Probe = { index: 0, id: ordered[0]![0]! };
   let bestDistance = Infinity;
@@ -151,7 +148,6 @@ function initialProbe(ordered: string[][], candidateId: string, hints: ReadonlyM
     }
   }
   if (bestInFranchise) return { ...best, fromFranchise: true };
-  if (version === 3) return best;
   return clipProbe(ordered, best);
 }
 

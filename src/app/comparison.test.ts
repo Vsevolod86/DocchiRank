@@ -26,13 +26,13 @@ beforeEach(async () => {
   persisted = undefined;
   storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => { values.set(key, value); } };
   const snapshot = structuredClone(LIST_FIXTURE);
-  snapshot.animes = snapshot.animes.slice(0, 4).map(anime => ({ ...anime, coverUrl: `https://shikimori.io/covers/${anime.id}.jpg` }));
+  snapshot.works = snapshot.works.slice(0, 4).map(anime => ({ ...anime, coverUrl: `https://shikimori.io/covers/${anime.id}.jpg` }));
   snapshot.entries = snapshot.entries.slice(0, 4);
   snapshot.profile = { id: '42', nickname: 'public-user', source: 'shikimori', url: 'https://shikimori.io/public-user' };
   source = {
     load: vi.fn(async () => structuredClone(snapshot)), lookupProfile: vi.fn(async () => snapshot.profile),
     loadExport: vi.fn(),
-    enrich: vi.fn(async data => ({ snapshot: data, matched: data.animes.length, error: null })),
+    enrich: vi.fn(async data => ({ snapshot: data, matched: data.works.length, error: null })),
   };
   await startApp();
 });
@@ -40,13 +40,16 @@ beforeEach(async () => {
 afterEach(() => { document.body.innerHTML = ''; vi.restoreAllMocks(); });
 
 describe('сравнение реальной коллекции', () => {
-  it('продолжает сохранённое сравнение с готовой группой и открывает результат', async () => {
+  it('продолжает сравнение после сохранённого ответа «Одинаково» и открывает результат', async () => {
     const snapshot = await source.load('public-user');
-    const ids = snapshot.animes.map(work => work.id);
+    const ids = snapshot.works.map(work => work.id);
     const group = ids.slice(0, 2);
     const collection = createCollection(snapshot, ids, 'shikimori:42');
-    const engine = new PairwiseSorterEngine({ known: [], pending: ids, queue: ids, pendingGroups: [group] });
+    const engine = new PairwiseSorterEngine({ known: [], pending: ids, queue: ids, hints: {} });
+    expect(engine.answer('tie').ok).toBe(true);
     collection.session = engine.getState();
+    collection.comparisonSelection = { ids: [...collection.selectedIds], scenario: 'new' };
+    collection.ratingSetIds = [...collection.selectedIds];
     collection.orderedIds = collection.session.progress.orderedIds;
     expect(await store.set(collection)).toBe('saved');
 
@@ -55,7 +58,7 @@ describe('сравнение реальной коллекции', () => {
     expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('comparison');
     expect(root.querySelectorAll('.nav-step')).toHaveLength(4);
     expect(root.querySelector('[data-comparison-carousel]')).not.toBeNull();
-    expect(store.get(collection.id)!.session!.input.pendingGroups).toEqual([group]);
+    expect(store.get(collection.id)!.session!.history.at(-1)?.answer).toBe('tie');
 
     finishComparison();
     const restored = parseCollectionBackup(serializeCollectionBackup(store.get(collection.id)!));
@@ -153,7 +156,7 @@ describe('сравнение реальной коллекции', () => {
     const group = root.querySelector('[data-comparison-carousel]')!;
     const onLeft = group.hasAttribute('data-comparison-left');
     const slideIds = [...group.querySelectorAll<HTMLElement>('[data-carousel-work]')].map(card => card.dataset.carouselWork);
-    const dates = slideIds.map(id => Date.parse(DEMO_SNAPSHOT.animes.find(work => work.id === id)!.releaseDate!));
+    const dates = slideIds.map(id => Date.parse(DEMO_SNAPSHOT.works.find(work => work.id === id)!.releaseDate!));
     expect(dates[0]).toBeLessThan(dates[1]!);
     const firstWork = group.getAttribute(onLeft ? 'data-comparison-left' : 'data-comparison-right')!;
     const firstIndex = slideIds.indexOf(firstWork);
@@ -405,16 +408,18 @@ describe('сравнение реальной коллекции', () => {
 
   it('после пропусков показывает неразмещённый тайтл слева и сохраняет выбор этой стороны', async () => {
     const snapshot = await source.load('public-user');
-    const ids = snapshot.animes.map(work => work.id);
+    const ids = snapshot.works.map(work => work.id);
     const collection = createCollection(snapshot, ids, 'shikimori:42');
-    const engine = new PairwiseSorterEngine({ known: [], pending: ids, queue: ids }, { algorithmVersion: 4 });
-    for (let attempt = 0; attempt < 3; attempt++) expect(engine.answer('skip').ok).toBe(true);
+    const engine = new PairwiseSorterEngine({ known: [], pending: ids, queue: ids, hints: {} });
+    expect(engine.answer('skip').ok).toBe(true);
     collection.session = engine.getState();
+    collection.comparisonSelection = { ids: [...collection.selectedIds], scenario: 'new' };
+    collection.ratingSetIds = [...collection.selectedIds];
     collection.orderedIds = collection.session.progress.orderedIds;
     const placed = ids[0]!;
     const pending = ids[2]!;
     expect(collection.orderedIds).toEqual([placed]);
-    expect(collection.session.progress.current).toEqual({ leftId: placed, rightId: pending });
+    expect(collection.session.progress.current).toEqual({ leftId: pending, rightId: placed });
     expect(await store.set(collection)).toBe('saved');
 
     await startApp();
@@ -423,7 +428,7 @@ describe('сравнение реальной коллекции', () => {
     expect(root.querySelector('[data-comparison-right]')?.getAttribute('data-comparison-right')).toBe(placed);
     expect(pressKey('ArrowLeft')).toBe(true);
     expect(store.get(collection.id)!.session!.history.at(-1)).toMatchObject({
-      leftId: placed, rightId: pending, answer: 'right',
+      leftId: pending, rightId: placed, answer: 'left',
     });
   });
 
@@ -526,7 +531,7 @@ describe('сравнение реальной коллекции', () => {
     expect(revised?.querySelector('.history-relation')?.textContent).toBe('=');
     const originalPair = first.session!.history[0]!;
     for (const id of [originalPair.leftId, originalPair.rightId]) {
-      const anime = first.animes.find(item => item.id === id)!;
+      const anime = first.works.find(item => item.id === id)!;
       expect([...revised!.querySelectorAll<HTMLElement>('.history-poster')].map(poster => poster.title)).toContain(anime.russian || anime.name);
     }
     expect(entries.some(entry => entry.querySelector('.history-sequence')?.textContent === '2')).toBe(false);
@@ -561,9 +566,9 @@ describe('сравнение реальной коллекции', () => {
   it('открывает прежнюю пару из результата и подтверждает конфликт перед изменением журнала', async () => {
     await importAndStart();
     const collection = store.get('shikimori:42')!;
-    const rankById = new Map(collection.entries.map(({ animeId }, index) => [animeId, index + 1]));
+    const rankById = new Map(collection.entries.map(({ workId }, index) => [workId, index + 1]));
     const pending = [4, 1, 3, 2].map(rank => ({
-      id: collection.entries[rank - 1]!.animeId, title: String(rank), userScore: null, communityScore: null,
+      id: collection.entries[rank - 1]!.workId, title: String(rank), userScore: null, communityScore: null,
     }));
     const engine = new PairwiseSorterEngine({ known: [], pending }, { random: () => .99 });
     for (let step = 0; step < 10; step++) {
@@ -573,6 +578,8 @@ describe('сравнение реальной коллекции', () => {
     }
     expect(engine.getView().status).toBe('complete');
     collection.session = engine.getState();
+    collection.comparisonSelection = { ids: [...collection.selectedIds], scenario: 'new' };
+    collection.ratingSetIds = [...collection.selectedIds];
     collection.orderedIds = collection.session.progress.orderedIds;
     expect(await store.set(collection)).toBe('saved');
 
@@ -660,13 +667,14 @@ describe('сравнение реальной коллекции', () => {
 
     button('[data-screen="selection"]').click();
     vi.mocked(source.load).mockResolvedValue({
+      media: original.media,
       profile: { ...original.profile, nickname: 'renamed-profile' },
-      animes: original.animes.map(anime => ({ ...anime, communityScore: 8.75 })), entries: original.entries,
+      works: original.works.map(anime => ({ ...anime, communityScore: 8.75 })), entries: original.entries,
     });
     button('[data-action="refresh"]').click();
     await vi.waitFor(() => expect(root.querySelector('[data-action="cancel-import"]')).toBeNull());
     expect(store.get(copy.id)).toMatchObject({ name: copy.name, profile: { nickname: 'renamed-profile' }, session: original.session });
-    expect(store.get(copy.id)!.animes[0]!.communityScore).toBe(8.75);
+    expect(store.get(copy.id)!.works[0]!.communityScore).toBe(8.75);
     expect(store.get(original.id)).toEqual(original);
   });
 
@@ -693,8 +701,9 @@ describe('сравнение реальной коллекции', () => {
     finishComparison();
     const original = store.get('shikimori:42')!;
     const incoming = {
+      media: original.media,
       profile: original.profile,
-      animes: [...original.animes, { ...LIST_FIXTURE.animes[4]!, coverUrl: 'https://shikimori.io/covers/33352.jpg' }],
+      works: [...original.works, { ...LIST_FIXTURE.works[4]!, coverUrl: 'https://shikimori.io/covers/33352.jpg' }],
       entries: [...original.entries, LIST_FIXTURE.entries[4]!].map(entry => ({ ...entry })),
     };
     incoming.entries[0]!.originalScore = 1;
@@ -719,8 +728,8 @@ describe('сравнение реальной коллекции', () => {
     const original = store.get(generalId)!;
     const drama = { id: '8', name: 'Драма' };
     vi.mocked(source.enrich).mockImplementationOnce(async snapshot => ({
-      snapshot: { ...snapshot, animes: snapshot.animes.map((work, index) => ({ ...work, genres: index < 3 ? [drama] : [] })) },
-      matched: snapshot.animes.length, error: null,
+      snapshot: { ...snapshot, works: snapshot.works.map((work, index) => ({ ...work, genres: index < 3 ? [drama] : [] })) },
+      matched: snapshot.works.length, error: null,
     }));
     button('nav [data-screen="selection"]').click();
     button('[data-action="toggle-genre-picker"]').click();
@@ -827,7 +836,7 @@ async function importFileAndSelect(): Promise<void> {
   const method = root.querySelector<HTMLSelectElement>('#import-method')!;
   method.value = 'file';
   method.dispatchEvent(new Event('change', { bubbles: true }));
-  const content = JSON.stringify(LIST_FIXTURE.animes.slice(0, 4).map(work =>
+  const content = JSON.stringify(LIST_FIXTURE.works.slice(0, 4).map(work =>
     ({ target_id: Number(work.id), target_type: 'Anime', target_title: work.name, status: 'completed', score: 0 })));
   const files = new DataTransfer();
   files.items.add(new File([content], 'public-user_animes.json'));

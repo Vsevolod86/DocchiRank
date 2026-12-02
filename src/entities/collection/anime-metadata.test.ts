@@ -16,9 +16,9 @@ it('дополняет поля по ID без изменения названи
   const result = mergeAnimeMetadata(source, details);
   expect(result.entries).toEqual(source.entries);
   expect(result.profile).toEqual(source.profile);
-  expect(result.animes[0]).toMatchObject({ name: 'From file', russian: 'Из файла', communityScore: 8.56, coverUrl: details[1]!.coverUrl, url: details[1]!.url });
-  expect(result.animes[1]).toMatchObject({ name: 'Second', russian: 'Название API', communityScore: 8.56, releaseDate: '2003' });
-  expect(result.animes[2]).toEqual(source.animes[2]);
+  expect(result.works[0]).toMatchObject({ name: 'From file', russian: 'Из файла', communityScore: 8.56, coverUrl: details[1]!.coverUrl, url: details[1]!.url });
+  expect(result.works[1]).toMatchObject({ name: 'Second', russian: 'Название API', communityScore: 8.56, releaseDate: '2003' });
+  expect(result.works[2]).toEqual(source.works[2]);
   expect(source).toEqual(before);
   result.entries[0]!.originalScore = 9;
   expect(source.entries[0]!.originalScore).toBe(4);

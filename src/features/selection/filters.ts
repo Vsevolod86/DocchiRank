@@ -1,6 +1,6 @@
 import { SELECTION_DEFAULTS } from '../../config/selection';
 import { genreOptions } from '../../entities/collection/genres';
-import { LIST_KINDS, LIST_STATUSES, listMedia } from '../../entities/collection/model';
+import { LIST_KINDS, LIST_STATUSES } from '../../entities/collection/model';
 import type { Collection, ListEntry, ListMedia, ListStatus, Score, Work, WorkKind } from '../../entities/collection/model';
 
 export type FilterMode = 'neutral' | 'include' | 'exclude';
@@ -99,22 +99,22 @@ export function withScoreBound(range: ScoreRange, bound: 'min' | 'max', value: n
 }
 
 /** Не ограничивает пустые группы; активные группы пересекаются. */
-export function visibleEntries(collection: Pick<Collection, 'entries' | 'selectedIds' | 'animes' | 'media'>, filters: DisplayFilters): ListEntry[] {
+export function visibleEntries(collection: Pick<Collection, 'entries' | 'selectedIds' | 'works' | 'media'>, filters: DisplayFilters): ListEntry[] {
   const selected = new Set(collection.selectedIds);
   const statusesActive = Object.values(filters.status).some(Boolean);
   const { min, max, unratedOnly } = filters.score;
-  const media = listMedia(collection);
+  const media = collection.media;
   const kindsActive = kindFilters(media).some(kind => filters.kind[kind]);
   const unknown = unknownKind(media);
-  const works = new Map(collection.animes.map(work => [work.id, work]));
+  const works = new Map(collection.works.map(work => [work.id, work]));
   const matchesGenre = (work: Work | undefined): boolean => work?.genres?.some(genre => filters.genre[genre.id]) ?? false;
-  const genresActive = Object.values(filters.genre).some(Boolean) && collection.animes.some(matchesGenre);
+  const genresActive = Object.values(filters.genre).some(Boolean) && collection.works.some(matchesGenre);
   return collection.entries.filter(entry => (!statusesActive || entry.status !== null && filters.status[entry.status])
     && (entry.originalScore === null ? unratedOnly || min === 1 && max === 10
       : !unratedOnly && entry.originalScore >= min && entry.originalScore <= max)
-    && (!kindsActive || filters.kind[works.get(entry.animeId)?.kind ?? unknown])
-    && (!genresActive || matchesGenre(works.get(entry.animeId)))
-    && (filters.selection === 'neutral' || selected.has(entry.animeId) === (filters.selection === 'include')));
+    && (!kindsActive || filters.kind[works.get(entry.workId)?.kind ?? unknown])
+    && (!genresActive || matchesGenre(works.get(entry.workId)))
+    && (filters.selection === 'neutral' || selected.has(entry.workId) === (filters.selection === 'include')));
 }
 
 /** Хранит фильтр неизвестного типа отдельно для каждого каталога. */

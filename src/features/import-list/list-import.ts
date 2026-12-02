@@ -2,7 +2,6 @@ import { DEFAULT_IMPORT_MEDIA, SCREEN_DEFAULTS } from '../../config/interface';
 import { mergeAnimeMetadata } from '../../entities/collection/anime-metadata';
 import { createCollection } from '../../entities/collection/collection';
 import type { Collection, ListMedia, SourceSnapshot } from '../../entities/collection/model';
-import { listMedia } from '../../entities/collection/model';
 import { mergeImportedList } from '../../entities/collection/reimport';
 import type { ListMetadataSource, ListSource, ImportOptions, ImportProgress } from '../../integrations/list-source';
 import { ImportError, parseProfileInput } from '../../integrations/shikimori-data';
@@ -75,7 +74,7 @@ export class ListImport {
   /** Восстанавливает демонстрацию из памяти или создаёт её из исходного набора. */
   async loadDemo(): Promise<Collection> {
     const snapshot = await this.sources.demo.load('demo');
-    const demo = this.store.get('demo') ?? createCollection(snapshot, snapshot.entries.map(entry => entry.animeId), 'demo');
+    const demo = this.store.get('demo') ?? createCollection(snapshot, snapshot.entries.map(entry => entry.workId), 'demo');
     void this.store.set(demo);
     return demo;
   }
@@ -148,14 +147,14 @@ export class ListImport {
   /** Различает повторные импорты одного источника, сохраняя его прежние коллекции. */
   private createImportedCollection(snapshot: SourceSnapshot): Collection {
     const { id: profileId, source: sourceKind } = snapshot.profile;
-    const media = listMedia(snapshot);
+    const media = snapshot.media;
     const defaultId = media === 'manga' ? `manga:${sourceKind}:${profileId}` : `${sourceKind}:${profileId}`;
     const saved = this.store.get(defaultId);
     if (!saved) return createCollection(snapshot, [], defaultId);
 
-    const source = sourceKind === 'shikimori-json' ? mergeAnimeMetadata(snapshot, saved.animes) : snapshot;
+    const source = sourceKind === 'shikimori-json' ? mergeAnimeMetadata(snapshot, saved.works) : snapshot;
     const next = createCollection(source, [], `collection:${crypto.randomUUID()}`);
-    const names = new Set(this.store.list().filter(collection => listMedia(collection) === media).map(collection => collection.name));
+    const names = new Set(this.store.list().filter(collection => collection.media === media).map(collection => collection.name));
     let number = 2;
     while (names.has(`${next.name} (${number})`)) number++;
     next.name += ` (${number})`;
@@ -167,23 +166,23 @@ export class ListImport {
     const current = this.callbacks.currentCollection();
     if (!current || current.profile.source === 'demo' || this.state.loading) return;
 
-    const animes = onlyMissingGenres ? current.animes.filter(work => work.genres === undefined) : current.animes;
-    if (animes.length === 0) return;
-    const ids = new Set(animes.map(work => work.id));
-    const input = onlyMissingGenres ? { ...current, animes, entries: current.entries.filter(entry => ids.has(entry.animeId)) } : current;
+    const works = onlyMissingGenres ? current.works.filter(work => work.genres === undefined) : current.works;
+    if (works.length === 0) return;
+    const ids = new Set(works.map(work => work.id));
+    const input = onlyMissingGenres ? { ...current, works, entries: current.entries.filter(entry => ids.has(entry.workId)) } : current;
     const options = this.start('metadata', 'Подгружаю сведения о тайтлах…', true);
     try {
       const result = await this.sources.shikimori.enrich(input, options);
       const updated = mergeImportedList(current, result.snapshot);
       this.callbacks.apply(updated, 'update');
       await this.callbacks.save(updated);
-      this.state.message = `Получены сведения о тайтлах: ${result.matched} из ${animes.length}.`;
+      this.state.message = `Получены сведения о тайтлах: ${result.matched} из ${works.length}.`;
       if (result.error instanceof ImportError && result.error.code === 'cancelled') {
         this.state.message += ' Подгрузка отменена; список и полученные сведения сохранены.';
       } else if (result.error) {
         this.state.error = { message: `Подгрузка завершена не полностью. ${result.error.message} Чтобы повторить её, импортируй тот же JSON.` };
-      } else if (result.matched < animes.length) {
-        this.state.message += ` Для ${animes.length - result.matched} произведений Shikimori не вернул сведения; они остались в наборе.`;
+      } else if (result.matched < works.length) {
+        this.state.message += ` Для ${works.length - result.matched} произведений Shikimori не вернул сведения; они остались в наборе.`;
       }
     } catch {
       this.state.message = '';

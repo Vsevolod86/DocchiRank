@@ -5,7 +5,6 @@
     --text-secondary: #434e67;
     --canvas: #f6f7fb;
     --surface: #fff;
-    --surface-subtle: #fafbfe;
     --surface-hover: #f5f6fa;
     --surface-muted: #edf0f7;
     --accent: #2346df;
@@ -27,7 +26,6 @@
     --danger-line: #dbb5be;
     --success: #416b53;
     --success-surface: #eef6f1;
-    --success-line: #dce9e1;
     --backdrop: rgb(32 38 56 / 40%);
     --space-sm: .5rem;
     --space-md: .75rem;
@@ -41,7 +39,6 @@
     --text-secondary: #c6cde1;
     --canvas: #131722;
     --surface: #1c2231;
-    --surface-subtle: #202737;
     --surface-hover: #252d40;
     --surface-muted: #293145;
     --accent: #aab9ff;
@@ -61,6 +58,5 @@
     --danger-line: #744353;
     --success: #a4d6b8;
     --success-surface: #23382f;
-    --success-line: #3a6450;
     --backdrop: rgb(0 0 0 / 62%);
 }

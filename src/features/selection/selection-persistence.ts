@@ -1,5 +1,4 @@
 import type { Collection, SavedSelection } from '../../entities/collection/model';
-import { listMedia } from '../../entities/collection/model';
 import type { CollectionStore } from '../../storage/collection-store';
 import type { SelectionStore } from '../../storage/selection-store';
 
@@ -25,7 +24,7 @@ export class SelectionPersistence {
   /** Готовит список сохранений и сведения о записи активной коллекции. */
   summary(activeId?: string) {
     const collections = this.store.list().filter(item => item.profile.source !== 'demo')
-      .map(item => ({ id: item.id, name: item.name, nickname: item.profile.nickname, media: listMedia(item), selectedCount: item.selectedIds.length }));
+      .map(item => ({ id: item.id, name: item.name, nickname: item.profile.nickname, media: item.media, selectedCount: item.selectedIds.length }));
     const resumeCollectionId = collections.some(item => item.id === this.resumeId)
       ? this.resumeId : collections[0]?.id ?? null;
     return { collections, resumeCollectionId, saveError: activeId ? this.saveErrors.get(activeId) ?? null : null };

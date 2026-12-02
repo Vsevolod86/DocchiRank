@@ -71,7 +71,7 @@ describe('карточки импорта и восстановление выб
         await vi.waitFor(() => { expect(root.querySelector('[data-action="cancel-import"]')).toBeNull(); });
         expect(root.querySelectorAll('.anime-choice')).toHaveLength(5);
         expect(store.get('shikimori:42')!.entries).toHaveLength(6);
-        expect(store.get('shikimori:42')!.animes[0]!.coverUrl).toContain('/covers/5114.jpg');
+        expect(store.get('shikimori:42')!.works[0]!.coverUrl).toContain('/covers/5114.jpg');
         expect(source.enrich).not.toHaveBeenCalled();
     });
 
@@ -114,8 +114,8 @@ describe('карточки импорта и восстановление выб
         input.files = files.files;
         root.querySelector<HTMLFormElement>('#json-import-form')!.requestSubmit();
         await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('Не удалось подгрузить'));
-        expect(store.get(collectionId)!.entries[0]).toMatchObject({ animeId: '5114', originalScore: 9 });
-        expect(store.get(collectionId)!.animes[0]!.url).toBe(`https://shikimori.io/${catalog}/5114`);
+        expect(store.get(collectionId)!.entries[0]).toMatchObject({ workId: '5114', originalScore: 9 });
+        expect(store.get(collectionId)!.works[0]!.url).toBe(`https://shikimori.io/${catalog}/5114`);
         expect(selections.get()).toEqual({ collectionId });
         expect(root.querySelectorAll('.anime-choice')).toHaveLength(targetType === 'Anime' ? 0 : 1);
         button('[data-action="reset-filters"]').click();
@@ -245,7 +245,7 @@ describe('карточки импорта и восстановление выб
 
         const refreshed = profileSnapshot();
         refreshed.entries[0]!.originalScore = 7;
-        refreshed.animes[0]!.coverUrl = 'https://shikimori.io/covers/updated.jpg';
+        refreshed.works[0]!.coverUrl = 'https://shikimori.io/covers/updated.jpg';
         vi.mocked(source.load).mockResolvedValue(refreshed);
         vi.mocked(source.enrich).mockClear();
         startApp(store);
@@ -263,29 +263,28 @@ describe('карточки импорта и восстановление выб
         expect(source.enrich).not.toHaveBeenCalled();
         button('[data-action="refresh"]').click();
         await vi.waitFor(() => expect(store.get('shikimori:42')!.entries[0]!.originalScore).toBe(7));
-        expect(store.get('shikimori:42')!.animes[0]!.coverUrl).toBe('https://shikimori.io/covers/updated.jpg');
+        expect(store.get('shikimori:42')!.works[0]!.coverUrl).toBe('https://shikimori.io/covers/updated.jpg');
         expect(store.get('shikimori:42')!.selectedIds).toEqual(['5114']);
         expect(source.enrich).not.toHaveBeenCalled();
         button('[data-screen="import"]').click();
         button('[data-action="load-demo"]').click();
         await vi.waitFor(() => { expect(root.querySelectorAll('input[name="anime"]:checked')).toHaveLength(9); });
         const demo = store.get('demo')!;
-        expect(demo.animes.map(anime => anime.id)).toEqual(['5114', '32281', '199', '16498', '25777', '20583', '2167', '2001', '20']);
-        expect(demo.animes.every(anime => anime.coverUrl && anime.communityScore !== null)).toBe(true);
+        expect(demo.works.map(anime => anime.id)).toEqual(['5114', '32281', '199', '16498', '25777', '20583', '2167', '2001', '20']);
+        expect(demo.works.every(anime => anime.coverUrl && anime.communityScore !== null)).toBe(true);
         expect(demo.entries.every(entry => entry.status === 'completed')).toBe(true);
         button('[data-action="start-comparison"]').click();
         expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('comparison');
         expect(root.querySelectorAll('.nav-step')).toHaveLength(4);
         const input = store.get('demo')!.session!.input;
         expect(input.pending).toEqual(demo.selectedIds);
-        expect(input.pendingGroups).toBeUndefined();
         button('.nav-step[data-screen="selection"]').click();
         button('[data-action="select-all"]').click();
         expect(selections.get()).toEqual(saved);
 
         const manga = profileSnapshot();
         manga.media = 'manga';
-        manga.animes = [{ ...manga.animes[0]!, name: 'Novel', russian: 'Ранобэ', kind: 'light_novel', url: 'https://shikimori.io/ranobe/5114' }];
+        manga.works = [{ ...manga.works[0]!, name: 'Novel', russian: 'Ранобэ', kind: 'light_novel', url: 'https://shikimori.io/ranobe/5114' }];
         manga.entries = [{ ...manga.entries[0]!, status: 'watching' }];
         vi.mocked(source.load).mockImplementation(async (_input, options) => {
             options?.onProfileVerified?.(manga.profile);
@@ -334,7 +333,7 @@ function button(selector: string): HTMLButtonElement {
 /** Создаёт профиль с полным списком для проверки повторной загрузки личных полей. */
 function profileSnapshot(): SourceSnapshot {
     const snapshot = structuredClone(LIST_FIXTURE);
-    snapshot.animes = snapshot.animes.map(anime => ({ ...anime, coverUrl: `https://shikimori.io/covers/${anime.id}.jpg` }));
+    snapshot.works = snapshot.works.map(anime => ({ ...anime, coverUrl: `https://shikimori.io/covers/${anime.id}.jpg` }));
     snapshot.profile = { id: '42', nickname: 'public-user', url: 'https://shikimori.io/public-user', source: 'shikimori' };
     return snapshot;
 }

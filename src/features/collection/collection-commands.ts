@@ -1,7 +1,7 @@
 import { RATING_DEFAULTS } from '../../config/ratings';
 import { beginComparison, comparisonView, trimComparisonArchive, updateComparisonSelection } from '../../entities/collection/comparison';
 import type { Collection, Score } from '../../entities/collection/model';
-import { moveRatingCutoff, presetRatingCutoffs, ratingAssignments, reconcileRatings, scaleFromCutoffs, scaleToCutoffs } from '../../entities/collection/ratings';
+import { fixedRatingCutoffs, moveRatingCutoff, presetRatingCutoffs, ratingAssignments, reconcileRatings, scaleFromCutoffs, scaleToCutoffs } from '../../entities/collection/ratings';
 import type { RatingCutoffs, RatingThreshold } from '../../entities/collection/ratings';
 import { PairwiseSorterEngine } from '../../entities/sorting/engine';
 import { isRelation } from '../../entities/sorting/journal';
@@ -73,7 +73,7 @@ export class CollectionCommands {
     const collection = this.active;
     if (view?.status !== 'complete' || !collection || this.openedResults.has(collection.id)) return false;
     this.openedResults.add(collection.id);
-    if (collection.ratings.topScore !== null || collection.ratings.manualStart || collection.ratingTransition) return false;
+    if (collection.ratings.topScore !== null || collection.ratingTransition) return false;
     const { center, preset } = RATING_DEFAULTS;
     this.state.ratingEditor.center = center;
     this.state.ratingEditor.method = preset;
@@ -126,12 +126,12 @@ export class CollectionCommands {
 
   /** Применяет ответ к текущему вопросу или предлагает согласовать пересмотр. */
   answer(side: Answer): boolean {
+    const revision = this.state.comparisonRevision;
+    if (!revision) return this.changeComparison(engine => engine.answer(side));
+
     const { swapped } = displayedComparison(this.state);
     const answer = swapped ? oppositeAnswer(side) : side;
-    const revision = this.state.comparisonRevision;
-    if (!revision) {
-      return this.changeComparison(engine => engine.answer(answer));
-    } else if (isRelation(answer) && answer !== revision.previousAnswer && !this.state.comparisonConflict) {
+    if (isRelation(answer) && answer !== revision.previousAnswer && !this.state.comparisonConflict) {
       return this.changeComparison(engine => {
         const result = engine.revise(revision.eventId, answer);
         if (result.conflict) this.state.comparisonConflict = { answer, ...result.conflict };
@@ -190,7 +190,7 @@ export class CollectionCommands {
     try {
       const existing = scaleToCutoffs(groups, collection.ratings);
       if (existing?.[threshold] === position) return false;
-      const cutoffs = existing ?? scaleToCutoffs(groups, { topScore: score, boundaries: [] })!;
+      const cutoffs = existing ?? fixedRatingCutoffs(groups, score);
       return this.applyRatings(moveRatingCutoff(groups, cutoffs, threshold, position), 'manual');
     } catch (error) {
       this.state.ratingEditor.error = error instanceof Error ? error.message : 'Не удалось переместить границу оценки.';
@@ -283,14 +283,14 @@ export class CollectionCommands {
   }
 }
 
-/** Показывает единственный ещё не размещённый тайтл слева, сохраняя порядок пары в журнале. */
+/** При пересмотре ответа ставит ещё не размещённый тайтл слева, сохраняя порядок пары в журнале. */
 export function displayedComparison({ sorting, comparisonRevision }: Pick<CollectionView, 'sorting' | 'comparisonRevision'>):
   { pair: CurrentPair | null; swapped: boolean } {
-  const pair = comparisonRevision ?? sorting?.current ?? null;
-  if (pair && sorting?.pendingIds.includes(pair.rightId) && !sorting.pendingIds.includes(pair.leftId)) {
-    return { pair: { leftId: pair.rightId, rightId: pair.leftId }, swapped: true };
+  if (comparisonRevision && sorting?.pendingIds.includes(comparisonRevision.rightId)
+    && !sorting.pendingIds.includes(comparisonRevision.leftId)) {
+    return { pair: { leftId: comparisonRevision.rightId, rightId: comparisonRevision.leftId }, swapped: true };
   }
-  return { pair, swapped: false };
+  return { pair: comparisonRevision ?? sorting?.current ?? null, swapped: false };
 }
 
 /** Меняет направление ответа при перестановке сторон, сохраняя равенство и пропуск. */

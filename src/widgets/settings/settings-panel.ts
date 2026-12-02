@@ -1,7 +1,7 @@
 import { statusLabels } from '../../entities/anime/anime-card';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
 import { genreOptions } from '../../entities/collection/genres';
-import { LIST_STATUSES, listMedia } from '../../entities/collection/model';
+import { LIST_STATUSES } from '../../entities/collection/model';
 import type { Collection } from '../../entities/collection/model';
 import { GROUP_DISPLAYS } from '../../features/collection/group-display';
 import type { GroupDisplay } from '../../features/collection/group-display';
@@ -36,7 +36,7 @@ export interface SettingsOptions {
 }
 
 /** Объединяет подразделы настроек под одним сворачиваемым заголовком. */
-export function settingsPanel(state: SettingsOptions, selection?: Pick<Collection, 'media' | 'animes'>): string {
+export function settingsPanel(state: SettingsOptions, selection?: Pick<Collection, 'media' | 'works'>): string {
     return `<section class="panel-section panel-settings ${state.collapsedGroups.settings ? 'is-collapsed' : ''}" aria-labelledby="settings-heading">
     <div class="panel-section-heading"><h2 id="settings-heading">${panelGroupToggle('settings', 'Настройки', state.collapsedGroups.settings, selection ? undefined : 'display')}</h2></div>
     <div id="panel-settings-options" class="panel-section-content settings-subgroups" ${state.collapsedGroups.settings ? 'hidden' : ''}>
@@ -70,10 +70,10 @@ function groupDisplayOptions(selected: GroupDisplay, disabled: boolean): string 
 }
 
 /** Сохраняет группы условий внутри общего подраздела фильтров. */
-function filterControls(state: SettingsOptions, collection: Pick<Collection, 'media' | 'animes'>): string {
-    const media = listMedia(collection);
+function filterControls(state: SettingsOptions, collection: Pick<Collection, 'media' | 'works'>): string {
+    const media = collection.media;
     const statuses = statusLabels(media);
-    const genres = genreOptions(collection.animes);
+    const genres = genreOptions(collection.works);
     return `<section class="settings-subgroup filter-section ${state.collapsedGroups.filters ? 'is-collapsed' : ''}" aria-labelledby="filter-panel-heading">
     <div class="panel-section-heading"><h3 id="filter-panel-heading">${panelGroupToggle('filters', 'Фильтры', state.collapsedGroups.filters)}</h3>
       ${renderButton({ label: 'Сбросить', variant: 'text', disabled: state.loading, attributes: { 'data-action': 'reset-filters' } })}</div>

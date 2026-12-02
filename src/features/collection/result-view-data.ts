@@ -1,4 +1,3 @@
-import { appliedRatingSetIds } from '../../entities/collection/comparison';
 import type { Collection, Score } from '../../entities/collection/model';
 import { ratingAssignments, reconcileRatings } from '../../entities/collection/ratings';
 import type { ReconciledRatings } from '../../entities/collection/ratings';
@@ -28,7 +27,7 @@ export function resultViewData(collection: Collection, sorting: EngineView | nul
     const grades = transition?.assignments
         ?? (editable ? ratingAssignments(groups, collection.ratings) : collection.ratingTransition?.scores ?? {});
     const exportIds = new Set(complete && !transition?.conflict && collection.profile.source !== 'demo'
-        ? appliedRatingSetIds(collection) : []);
+        ? collection.ratingSetIds : []);
     const exportGrades = new Map(Object.entries(grades).filter(([id]) => exportIds.has(id)));
     return { groups, complete, editable, grades, transition, exportGrades, changes: ratingChanges(collection, groups, grades) };
 }
@@ -43,11 +42,11 @@ export function canExportShikimori(collection: Collection, data: ResultViewData)
 function ratingChanges(collection: Collection, groups: string[][], grades: Record<string, Score>): ReadonlyMap<string, RatingChange> {
     const placed = new Set(groups.flat());
     const changes = new Map<string, RatingChange>();
-    for (const { animeId, originalScore } of collection.entries) {
-        const grade = grades[animeId];
-        if (grade === undefined || !placed.has(animeId)) continue;
+    for (const { workId, originalScore } of collection.entries) {
+        const grade = grades[workId];
+        if (grade === undefined || !placed.has(workId)) continue;
         const change = originalScore === null ? 'new' : Math.max(-2, Math.min(2, grade - originalScore)) as RatingChange;
-        changes.set(animeId, change);
+        changes.set(workId, change);
     }
     return changes;
 }

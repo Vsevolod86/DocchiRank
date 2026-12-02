@@ -22,9 +22,9 @@ export class Relations {
   private classSizes: Map<string, number> | null = null;
 
   /** Инициализирует исходные равенства и порядок готовой базы до первой пары. */
-  constructor(input: Pick<SessionInput, 'known' | 'pending' | 'pendingGroups'>) {
+  constructor(input: Pick<SessionInput, 'known' | 'pending'>) {
     [...input.known.flat(), ...input.pending].forEach((id, i) => { this.parents.set(id, id); this.order.set(id, i); });
-    for (const group of [...input.known, ...(input.pendingGroups ?? [])]) for (const id of group.slice(1)) {
+    for (const group of input.known) for (const id of group.slice(1)) {
       this.facts.push({ leftId: group[0]!, rightId: id, answer: 'tie', eventId: null });
       this.parents.set(id, group[0]!);
     }
@@ -90,18 +90,7 @@ export class Relations {
     return [...this.parents.keys()].filter(item => this.root(item) === root);
   }
 
-  /** Сохраняет первый ID каждого класса из стабильного порядка кандидатов. */
-  representatives(ids: readonly string[]): string[] {
-    const seen = new Set<string>();
-    return ids.filter(id => {
-      const root = this.root(id);
-      if (seen.has(root)) return false;
-      seen.add(root);
-      return true;
-    });
-  }
-
-  /** Стабильно объединяет группы, не создавая новых отношений. */
+    /** Стабильно объединяет группы, не создавая новых отношений. */
   stableGroup(ids: string[]): string[] {
     return [...new Set(ids)].sort((a, b) => this.order.get(a)! - this.order.get(b)!);
   }

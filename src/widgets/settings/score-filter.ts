@@ -4,9 +4,8 @@ import { panelGroupToggle } from '../panel-group-toggle';
 
 /** Показывает диапазон оценки или один бегунок для выбранного балла. */
 export function scoreFilter(range: ScoreRange, collapsed: boolean, disabled: boolean): string {
-    const merged = range.min === range.max;
     const inactive = disabled || range.unratedOnly;
-    const handles = merged ? [{ name: 'merged', value: range.min, label: 'Выбранная оценка' }] : [
+    const handles = range.min === range.max ? [{ name: 'merged', value: range.min, label: 'Выбранная оценка' }] : [
         { name: 'min', value: range.min, label: 'Минимальная оценка' },
         { name: 'max', value: range.max, label: 'Максимальная оценка' },
     ];
@@ -21,8 +20,8 @@ export function scoreFilter(range: ScoreRange, collapsed: boolean, disabled: boo
         <span>Только без оценки</span>
       </label>
       <div class="score-controls" aria-disabled="${inactive}">
-        <div class="score-slider" ${inactive ? '' : 'data-action="score-track"'} data-merged="${merged}" data-equal="${merged}"
-          style="--score-start: ${position(range.min)}%; --score-end: ${position(range.max)}%; --score-origin: ${position(range.min)}%">
+        <div class="score-slider" ${inactive ? '' : 'data-action="score-track"'}
+          style="--score-start: ${position(range.min)}%; --score-end: ${position(range.max)}%">
           <span class="score-track" aria-hidden="true"></span>
           ${handles.map(({ name, value, label }) => `<input type="range" id="score-${name}" name="score-${name}"
             min="1" max="10" step="1" value="${value}" aria-label="${label}" ${inactive ? 'disabled' : ''}>`).join('')}

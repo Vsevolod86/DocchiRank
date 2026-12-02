@@ -60,11 +60,14 @@ try {
     const copyMs = (performance.now() - beforeCopy) / 10;
     const allItems = [...input.known.flat(), ...input.pending];
     const collection = createCollection({
+      media: 'anime',
       profile: { id: 'benchmark', nickname: 'Benchmark', source: 'saved-selection', url: null },
-      animes: allItems.map(item => ({ id: item.id, name: item.title, russian: null, coverUrl: null, communityScore: item.communityScore, url: `https://shikimori.io/animes/${item.id}` })),
-      entries: allItems.map(item => ({ id: item.id, animeId: item.id, originalScore: item.userScore, status: 'completed', importedAt: '2026-11-20T00:00:00Z' })),
+      works: allItems.map(item => ({ id: item.id, name: item.title, russian: null, coverUrl: null, communityScore: item.communityScore, url: `https://shikimori.io/animes/${item.id}` })),
+      entries: allItems.map(item => ({ id: item.id, workId: item.id, originalScore: item.userScore, status: 'completed', importedAt: '2026-11-20T00:00:00Z' })),
     }, allItems.map(item => item.id), 'benchmark');
     collection.session = state;
+    collection.comparisonSelection = { ids: allItems.map(item => item.id), scenario: 'new' };
+    collection.ratingSetIds = [...collection.comparisonSelection.ids];
     collection.orderedIds = state.progress.orderedIds;
     const browserStore = await BrowserCollectionStore.open(new IDBFactory());
     const storeTimes = [];

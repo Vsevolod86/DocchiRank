@@ -82,8 +82,8 @@ export async function collectShikimoriList(
     }
   }
   if (options.signal?.aborted) throw cancelledImport();
-  return { profile, ...(media === 'manga' ? { media } : {}),
-    animes: Array.from(byWork.values(), rate => rate.anime), entries: Array.from(byWork.values(), rate => rate.entry) };
+  return { profile, media,
+    works: Array.from(byWork.values(), rate => rate.anime), entries: Array.from(byWork.values(), rate => rate.entry) };
 }
 
 /** Создаёт отличимую от сетевого сбоя ошибку пользовательской отмены. */
@@ -109,7 +109,7 @@ export function parseRatesPage(value: unknown, importedAt: string, media: ListMe
     return {
       anime,
       entry: {
-        id: identifier(rate.id), animeId: anime.id, status: rate.status,
+        id: identifier(rate.id), workId: anime.id, status: rate.status,
         originalScore: score === 0 ? null : score as ListEntry['originalScore'], importedAt,
       },
     };

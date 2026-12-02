@@ -35,22 +35,22 @@ function comparisonHistory(collection: Collection, answers: readonly SortingEven
         return recentAnswers([...answers.values()], checkpoint);
     });
     const sessions = [answers, ...archived.reverse()];
-    const animes = new Map(collection.animes.map(anime => [anime.id, anime]));
+    const works = new Map(collection.works.map(anime => [anime.id, anime]));
     return sessions.map((answers, index) => {
         const current = index === 0;
         const events = answers.filter(event => isRelation(event.answer)).reverse();
         if (!current && events.length === 0) return '';
         const heading = sessions.length > 1 ? `<h3 class="small muted">Сессия ${sessions.length - index}${current ? ' · текущая' : ''}</h3>` : '';
         const list = events.length === 0 ? '<p class="small muted">Ответов пока нет.</p>'
-            : `<ol class="comparison-history-list">${events.map(event => historyEntry(event, animes, current, revisionOpen)).join('')}</ol>`;
+            : `<ol class="comparison-history-list">${events.map(event => historyEntry(event, works, current, revisionOpen)).join('')}</ol>`;
         return `<section class="comparison-history-session">${heading}${list}</section>`;
     }).join('');
 }
 
 /** Оформляет пару и добавляет редактирование только для ответа текущей сессии. */
-function historyEntry(event: SortingEvent, animes: ReadonlyMap<string, Work>, current: boolean, revisionOpen: boolean): string {
-    const left = animes.get(event.leftId ?? '');
-    const right = animes.get(event.rightId ?? '');
+function historyEntry(event: SortingEvent, works: ReadonlyMap<string, Work>, current: boolean, revisionOpen: boolean): string {
+    const left = works.get(event.leftId ?? '');
+    const right = works.get(event.rightId ?? '');
     const leftTitle = left ? title(left) : event.leftId ? `Тайтл #${event.leftId}` : '—';
     const rightTitle = right ? title(right) : event.rightId ? `Тайтл #${event.rightId}` : '—';
     const pair = `<span class="history-sequence">${event.sequence}</span><span class="history-pair">${historyPoster(left, leftTitle, event.answer === 'right')}<span class="history-relation" aria-label="${event.answer === 'tie' ? 'Одинаково' : 'Принятое предпочтение'}">${event.answer === 'tie' ? '=' : '/'}</span>${historyPoster(right, rightTitle, event.answer === 'left')}</span>`;

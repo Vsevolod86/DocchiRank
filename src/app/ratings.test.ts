@@ -6,7 +6,7 @@ import { RESULT_RATING_DRAG } from '../config/interface';
 import { LIST_FIXTURE } from './list-fixture';
 import { createCollection } from '../entities/collection/collection';
 import type { Collection } from '../entities/collection/model';
-import { presetRatingCutoffs, ratingAssignments, scaleFromCutoffs } from '../entities/collection/ratings';
+import { fixedRatingCutoffs, presetRatingCutoffs, ratingAssignments, scaleFromCutoffs } from '../entities/collection/ratings';
 import type { ListMetadataSource } from '../integrations/list-source';
 import { demoSource } from '../integrations/demo';
 import { ImportError } from '../integrations/shikimori-data';
@@ -37,8 +37,8 @@ beforeEach(async () => {
   snapshot.profile = { id: '42', nickname: 'ratings-user', source: 'shikimori', url: 'https://shikimori.io/ratings-user' };
   lookupProfile.mockReset().mockResolvedValue({ ...snapshot.profile, nickname: 'Ratings.User' });
   loadExport.mockReset().mockResolvedValue('[]');
-  snapshot.animes = snapshot.animes.map(anime => ({ ...anime, coverUrl: null, kind: 'tv' }));
-  ids = snapshot.entries.slice(0, 4).map(entry => entry.animeId);
+  snapshot.works = snapshot.works.map(anime => ({ ...anime, coverUrl: null, kind: 'tv' }));
+  ids = snapshot.entries.slice(0, 4).map(entry => entry.workId);
   groups = [[ids[0]!], [ids[1]!, ids[2]!], [ids[3]!]];
   const collection = createCollection(snapshot, ids, 'ratings');
   setOrder(collection, groups);
@@ -247,8 +247,8 @@ describe('границы оценок результата', () => {
 
   it('обновляет цвета и статистику по старым оценкам после ручной правки', async () => {
     const collection = store.get('ratings')!;
-    collection.entries.find(entry => entry.animeId === ids[0])!.originalScore = null;
-    collection.entries.find(entry => entry.animeId === ids[1])!.originalScore = 4;
+    collection.entries.find(entry => entry.workId === ids[0])!.originalScore = null;
+    collection.entries.find(entry => entry.workId === ids[1])!.originalScore = 4;
     expect(await store.set(collection)).toBe('saved');
     await startApp();
 
@@ -324,7 +324,7 @@ describe('границы оценок результата', () => {
 
     const dialog = root.querySelector<HTMLDialogElement>('.rating-reevaluation-dialog')!;
     expect(dialog.open).toBe(true);
-    const titles = [third, second].map(id => collection.animes.find(work => work.id === id)!.russian);
+    const titles = [third, second].map(id => collection.works.find(work => work.id === id)!.russian);
     expect([...dialog.querySelectorAll('li')].map(item => item.textContent)).toEqual(titles);
     expect(dialog.querySelectorAll('button')).toHaveLength(1);
     expect(button('[data-action="export-shikimori-json"]').disabled).toBe(true);
@@ -453,7 +453,7 @@ describe('границы оценок результата', () => {
 
   it('показывает оригинальное название один раз, если русского перевода нет', async () => {
     const collection = store.get('ratings')!;
-    const anime = collection.animes.find(item => item.id === ids[0])!;
+    const anime = collection.works.find(item => item.id === ids[0])!;
     anime.russian = null;
     expect(await store.set(collection)).toBe('saved');
     await startApp();
@@ -514,17 +514,17 @@ describe('границы оценок результата', () => {
     expect(store.get('ratings')!.ratings.topScore).toBeNull();
   });
 
-  it('сохраняет прежний выбор нижнего балла и завершает перенос при открытии коллекции', async () => {
+  it('завершает перенос оценок при открытии коллекции и назначает больший соседний балл', async () => {
     const collection = store.get('ratings')!;
-    const added = collection.entries.slice(4, 6).map(entry => entry.animeId);
+    const added = collection.entries.slice(4, 6).map(entry => entry.workId);
     const oldScores = { [ids[0]!]: 9 as const, [ids[1]!]: 7 as const, [ids[2]!]: 7 as const, [ids[3]!]: 7 as const };
-    collection.ratings = { topScore: 9, boundaries: [{ aboveId: ids[0]!, belowId: ids[1]!, scoreBelow: 7 }] };
-    collection.ratingTransition = { scores: oldScores, changedIds: added, choices: { [added[0]!]: 7 } };
+    collection.ratings = scaleFromCutoffs(groups, { 10: 0, 9: 1, 8: 1, 7: 4, 6: 4, 5: 4, 4: 4, 3: 4, 2: 4 });
+    collection.ratingTransition = { scores: oldScores, changedIds: added };
     setOrder(collection, [[ids[0]!], [added[0]!], [added[1]!], ...groups.slice(1)]);
     expect(await store.set(collection)).toBe('saved');
     await startApp();
     expect(store.get('ratings')!.ratingTransition).toBeUndefined();
-    expect(grades()).toEqual({ ...oldScores, [added[0]!]: 7, [added[1]!]: 7 });
+    expect(grades()).toEqual({ ...oldScores, [added[0]!]: 9, [added[1]!]: 9 });
     expect(root.querySelector('.filter-panel [name="rating-method"]')).not.toBeNull();
   });
 
@@ -534,7 +534,7 @@ describe('границы оценок результата', () => {
     const original = store.get('ratings')!;
     const moved = ids[3]!;
     const expectedOrder = [ids[0]!, moved, ids[1]!, ids[2]!];
-    for (const work of original.animes) if (work.id === moved || work.id === ids[0]) work.franchise = 'same-series';
+    for (const work of original.works) if (work.id === moved || work.id === ids[0]) work.franchise = 'same-series';
     await persisted;
     expect(await store.set(original)).toBe('saved');
     await startApp();
@@ -571,8 +571,9 @@ describe('границы оценок результата', () => {
   it('восстанавливает оценки и ручной режим при замене коллекции резервной копией', async () => {
     change('rating-method', 'uniform');
     const replacement = store.get('ratings')!;
-    replacement.ratings = { topScore: 6, boundaries: [] };
-    setOrder(replacement, [...groups].reverse());
+    const reversed = [...groups].reverse();
+    setOrder(replacement, reversed);
+    replacement.ratings = scaleFromCutoffs(reversed, fixedRatingCutoffs(reversed, 6));
     button('[data-screen="import"]').click();
     const input = root.querySelector<HTMLInputElement>('[name="collection-backup"]')!;
     Object.defineProperty(input, 'files', { value: [new File([serializeCollectionBackup(replacement)], 'ratings.json', { type: 'application/json' })] });
@@ -602,6 +603,8 @@ function setOrder(collection: Collection, ordered: string[][]): void {
   const engine = new PairwiseSorterEngine({ known: ordered.map(group => group.map(id => ({ id, title: id, userScore: 8, communityScore: 8 }))), pending: [] });
   collection.session = engine.getState();
   collection.orderedIds = ordered.flat();
+  collection.comparisonSelection = { ids: [...collection.orderedIds], scenario: 'new' };
+  collection.ratingSetIds = [...collection.orderedIds];
 }
 
 /** Возвращает сохранённые оценки по ID, независимо от их порядка в DOM. */

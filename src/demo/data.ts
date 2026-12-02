@@ -10,7 +10,7 @@ import gurrenLagann from './covers/2001.svg?no-inline';
 import naruto from './covers/20.svg?no-inline';
 
 // Метаданные из Shikimori и локальные абстрактные иллюстрации для демонстрации без сети.
-const animes: SourceSnapshot['animes'] = [
+const works: SourceSnapshot['works'] = [
     { id: "5114", genres: [{ id: "1", name: "Экшен" }, { id: "2", name: "Приключения" }, { id: "8", name: "Драма" }, { id: "10", name: "Фэнтези" }], releaseDate: "2009-04-05", name: "Fullmetal Alchemist: Brotherhood", russian: "Стальной алхимик: Братство", coverUrl: alchemist, communityScore: 9.11, kind: "tv", url: "https://shikimori.io/animes/z5114-fullmetal-alchemist-brotherhood" },
     { id: "32281", genres: [{ id: "8", name: "Драма" }], releaseDate: "2016-08-26", name: "Kimi no Na wa.", russian: "Твоё имя", coverUrl: yourName, communityScore: 8.82, kind: "movie", url: "https://shikimori.io/animes/32281-kimi-no-na-wa" },
     { id: "199", genres: [{ id: "2", name: "Приключения" }, { id: "10", name: "Фэнтези" }], releaseDate: "2001-07-20", name: "Sen to Chihiro no Kamikakushi", russian: "Унесённые призраками", coverUrl: spiritedAway, communityScore: 8.77, kind: "movie", url: "https://shikimori.io/animes/z199-sen-to-chihiro-no-kamikakushi" },
@@ -23,9 +23,10 @@ const animes: SourceSnapshot['animes'] = [
 ];
 
 export const DEMO_SNAPSHOT: SourceSnapshot = {
+    media: 'anime',
     profile: { id: 'demo', nickname: 'Демонстрация', url: null, source: 'demo' },
-    animes,
-    entries: animes.map(({ id }): ListEntry => ({
-        id: `demo-${id}`, animeId: id, status: 'completed', originalScore: null, importedAt: '2026-11-22T00:00:00+07:00',
+    works,
+    entries: works.map(({ id }): ListEntry => ({
+        id: `demo-${id}`, workId: id, status: 'completed', originalScore: null, importedAt: '2026-11-22T00:00:00+07:00',
     })),
 };

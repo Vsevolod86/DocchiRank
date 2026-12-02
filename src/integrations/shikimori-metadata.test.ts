@@ -25,7 +25,7 @@ describe('публичные сведения для JSON-списка', () => {
     expect(result.matched).toBe(51);
     expect(result.error).toBeNull();
     expect(result.snapshot.entries).toEqual(source.entries);
-    expect(result.snapshot.animes[0]).toMatchObject({ id: '1', name: 'From file', communityScore: 8.56,
+    expect(result.snapshot.works[0]).toMatchObject({ id: '1', name: 'From file', communityScore: 8.56,
       url: `https://shikimori.io/${catalog}/1`, coverUrl: 'https://example.com/1.jpg' });
     expect(source).toEqual(before);
     expect(fetcher).toHaveBeenCalledTimes(2);
@@ -47,7 +47,7 @@ describe('публичные сведения для JSON-списка', () => {
     const source = new ShikimoriSource(fetcher);
     const result = await source.enrich(snapshot(2));
     expect(result.matched).toBe(1);
-    expect(result.snapshot.animes[0]).toEqual(snapshot(2).animes[0]);
+    expect(result.snapshot.works[0]).toEqual(snapshot(2).works[0]);
     expect(result.snapshot.entries).toHaveLength(2);
     expect((await source.enrich(snapshot(0))).matched).toBe(0);
     expect(fetcher).toHaveBeenCalledTimes(1);
@@ -82,8 +82,8 @@ describe('публичные сведения для JSON-списка', () => {
     expect(partial.error).toMatchObject({ code: 'network' });
     expect(partial.matched).toBe(50);
     expect(partial.snapshot.entries).toHaveLength(51);
-    expect(partial.snapshot.animes[0]!.communityScore).toBe(8.56);
-    expect(partial.snapshot.animes[50]!.communityScore).toBeNull();
+    expect(partial.snapshot.works[0]!.communityScore).toBe(8.56);
+    expect(partial.snapshot.works[50]!.communityScore).toBeNull();
     const retry = source.enrich(partial.snapshot);
     await vi.runAllTimersAsync();
     expect((await retry).matched).toBe(51);
@@ -123,9 +123,10 @@ describe('публичные сведения для JSON-списка', () => {
 /** Создаёт независимый файловый список с личными оценками, отличными от рейтинга сообщества. */
 function snapshot(count: number): SourceSnapshot {
   return {
+    media: 'anime',
     profile: { id: 'list.json', nickname: 'List', source: 'shikimori-json', url: null },
-    animes: Array.from({ length: count }, (_, index) => ({ id: String(index + 1), name: 'From file', russian: null, coverUrl: null, communityScore: null, url: `https://shikimori.io/animes/${index + 1}` })),
-    entries: Array.from({ length: count }, (_, index) => ({ id: `json:${index + 1}`, animeId: String(index + 1), status: 'completed', originalScore: 4, importedAt: 'time' })),
+    works: Array.from({ length: count }, (_, index) => ({ id: String(index + 1), name: 'From file', russian: null, coverUrl: null, communityScore: null, url: `https://shikimori.io/animes/${index + 1}` })),
+    entries: Array.from({ length: count }, (_, index) => ({ id: `json:${index + 1}`, workId: String(index + 1), status: 'completed', originalScore: 4, importedAt: 'time' })),
   };
 }
 

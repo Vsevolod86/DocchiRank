@@ -32,7 +32,7 @@ describe('ответы списка', () => {
     }] } }, 'import-time');
     expect(result).toEqual({
       anime: { id: '1', name: 'Anime', russian: null, url: 'https://shikimori.io/animes/1', coverUrl: 'https://shikimori.io/uploads/poster.webp', communityScore: null, kind: null },
-      entry: { id: '1001', animeId: '1', originalScore: null, status: 'planned', importedAt: 'import-time' },
+      entry: { id: '1001', workId: '1', originalScore: null, status: 'planned', importedAt: 'import-time' },
     });
   });
 

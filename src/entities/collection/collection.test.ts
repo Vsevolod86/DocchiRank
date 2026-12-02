@@ -23,7 +23,7 @@ describe('создание коллекции', () => {
     expect(() => createCollection(duplicate, ['1'], 'collection')).toThrow();
 
     const missing = snapshot();
-    missing.animes = [];
+    missing.works = [];
     expect(() => createCollection(missing, ['1'], 'collection')).toThrow();
   });
 
@@ -32,9 +32,9 @@ describe('создание коллекции', () => {
     const first = createCollection(source, ['1'], 'first');
     const second = createCollection(source, ['1'], 'second');
     first.profile.nickname = 'Changed';
-    first.animes[0]!.name = 'Changed';
+    first.works[0]!.name = 'Changed';
     first.entries[0]!.originalScore = 1;
-    expect(second).toMatchObject({ profile: source.profile, animes: source.animes, entries: source.entries });
+    expect(second).toMatchObject({ profile: source.profile, works: source.works, entries: source.entries });
     expect(source.entries[0]!.originalScore).toBe(8);
   });
 });
@@ -42,8 +42,9 @@ describe('создание коллекции', () => {
 /** Создаёт внутренний снимок без зависимости от UI и демонстрационных SVG. */
 function snapshot(): SourceSnapshot {
   return {
+    media: 'anime',
     profile: { id: 'profile', nickname: 'Profile', url: null, source: 'demo' },
-    animes: ['1', '2'].map(id => ({ id, name: `Anime ${id}`, russian: null, coverUrl: null, communityScore: null, url: `https://shikimori.io/animes/${id}` })),
-    entries: ['1', '2'].map(id => ({ id: `rate-${id}`, animeId: id, status: 'completed', originalScore: 8, importedAt: '2026-11-19T00:00:00Z' })),
+    works: ['1', '2'].map(id => ({ id, name: `Anime ${id}`, russian: null, coverUrl: null, communityScore: null, url: `https://shikimori.io/animes/${id}` })),
+    entries: ['1', '2'].map(id => ({ id: `rate-${id}`, workId: id, status: 'completed', originalScore: 8, importedAt: '2026-11-19T00:00:00Z' })),
   };
 }

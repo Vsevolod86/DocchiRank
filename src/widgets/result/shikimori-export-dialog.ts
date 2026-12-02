@@ -1,6 +1,5 @@
 import { INTERFACE_TIMING } from '../../config/interface';
 import type { Collection, Score } from '../../entities/collection/model';
-import { listMedia } from '../../entities/collection/model';
 import type { ListMetadataSource } from '../../integrations/list-source';
 import { parseProfileInput, SHIKIMORI_ORIGIN, shikimoriExportPath } from '../../integrations/shikimori-data';
 import { updateShikimoriExport } from '../../integrations/shikimori-json';
@@ -20,7 +19,7 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
     dialog.className = 'shikimori-export-dialog';
     dialog.setAttribute('aria-labelledby', 'shikimori-export-heading');
     const profile = collection.profile;
-    const media = listMedia(collection);
+    const media = collection.media;
     const progress = media === 'manga' ? 'глав и томов' : 'просмотренных серий';
     const suggestedNickname = profile.source === 'shikimori' || profile.source === 'shikimori-json' ? profile.nickname : '';
     const stepStatus = '<span class="visually-hidden shikimori-export-step-status">Шаг выполнен</span>';
@@ -200,7 +199,7 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
 
     /** Проверяет исходный JSON и показывает тайтлы, которых в нём не было. */
     function prepareContents(contents: string, filename: string): void {
-        const result = updateShikimoriExport(contents, grades, collection.animes, media);
+        const result = updateShikimoriExport(contents, grades, collection.works, media);
         prepared = { filename, result };
         for (const row of result.added) {
             const item = document.createElement('li');

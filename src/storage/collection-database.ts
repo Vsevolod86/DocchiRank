@@ -1,15 +1,14 @@
-import { SORTING_SETTINGS } from '../config/sorting';
 import type { Collection } from '../entities/collection/model';
 import { BACKUP_SCHEMA_VERSION } from './backup';
 import type { BackupFile } from './backup';
-import { comparisonHistorySize, packCollection, readCollectionBackup } from './collection-backup';
+import { packCollection, readCollectionBackup } from './collection-backup';
 
 // Имя базы служит постоянным идентификатором сохранённых коллекций в браузере.
-const DATABASE = 'tiersort';
+const DATABASE = 'docchirank';
 const COLLECTIONS = 'collections';
 
-// Числовые версии читаются из существующего кэша. Новые версии уникальны даже после повторного создания записи.
-export type CollectionRevision = number | string;
+/** Уникальная ревизия записи, в том числе после удаления и повторного создания. */
+export type CollectionRevision = string;
 
 /** Версия записи нужна для обнаружения параллельных изменений одной коллекции. */
 export interface CollectionRecord extends BackupFile {
@@ -47,12 +46,11 @@ export function openCollectionDatabase(factory: IDBFactory): Promise<IDBDatabase
   });
 }
 
-/** Читает валидные записи и сворачивает слишком длинные журналы без изменения их ревизий. */
+/** Читает коллекции актуального формата из IndexedDB. */
 export function readCollectionRecords(database: IDBDatabase): Promise<{ collection: Collection; revision: CollectionRevision }[]> {
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(COLLECTIONS, 'readwrite');
-    const store = transaction.objectStore(COLLECTIONS);
-    const request = store.getAll();
+    const transaction = database.transaction(COLLECTIONS);
+    const request = transaction.objectStore(COLLECTIONS).getAll();
     const records: { collection: Collection; revision: CollectionRevision }[] = [];
     transaction.onabort = () => reject(transaction.error);
     transaction.oncomplete = () => resolve(records);
@@ -63,10 +61,6 @@ export function readCollectionRecords(database: IDBDatabase): Promise<{ collecti
           const collection = readCollectionBackup(value);
           if (collection.profile.source === 'demo') continue;
           records.push({ revision: value.revision, collection });
-          if (comparisonHistorySize(value.collection) > SORTING_SETTINGS.historyLimit) {
-            const update = store.put({ ...packCollection(collection), revision: value.revision } satisfies CollectionRecord);
-            update.onerror = event => event.preventDefault();
-          }
         } catch {
           // Ошибка одной записи не должна скрыть остальные коллекции.
         }
@@ -76,7 +70,7 @@ export function readCollectionRecords(database: IDBDatabase): Promise<{ collecti
 }
 
 /** Сохраняет снимок при совпадении версии и возвращает новую версию после записи. */
-export function writeCollectionRecord(database: IDBDatabase, collection: Collection, expectedRevision: CollectionRevision):
+export function writeCollectionRecord(database: IDBDatabase, collection: Collection, expectedRevision: CollectionRevision | null):
   Promise<Pick<CollectionRecord, 'revision'> | RecordChangeFailure> {
   return changeCollectionRecord(database, collection.id, expectedRevision, store => {
     const revision = crypto.randomUUID();
@@ -86,7 +80,7 @@ export function writeCollectionRecord(database: IDBDatabase, collection: Collect
 }
 
 /** Удаляет только ту версию сохранения, которую открыла вкладка. */
-export function deleteCollectionRecord(database: IDBDatabase, id: string, expectedRevision: CollectionRevision):
+export function deleteCollectionRecord(database: IDBDatabase, id: string, expectedRevision: CollectionRevision | null):
   Promise<'removed' | RecordChangeFailure> {
   return changeCollectionRecord(database, id, expectedRevision, store => {
     store.delete(id);
@@ -95,7 +89,7 @@ export function deleteCollectionRecord(database: IDBDatabase, id: string, expect
 }
 
 /** Сверяет версию и возвращает результат изменения после завершения транзакции. */
-function changeCollectionRecord<Result>(database: IDBDatabase, id: string, expectedRevision: CollectionRevision,
+function changeCollectionRecord<Result>(database: IDBDatabase, id: string, expectedRevision: CollectionRevision | null,
   change: (store: IDBObjectStore) => Result): Promise<Result | RecordChangeFailure> {
   return new Promise(resolve => {
     const transaction = database.transaction(COLLECTIONS, 'readwrite');
@@ -107,7 +101,7 @@ function changeCollectionRecord<Result>(database: IDBDatabase, id: string, expec
     request.onsuccess = () => {
       const previous = request.result as CollectionRecord | undefined;
       if (previous && (previous.schemaVersion !== BACKUP_SCHEMA_VERSION || !validRevision(previous.revision))) return;
-      if ((previous?.revision ?? 0) !== expectedRevision) {
+      if ((previous?.revision ?? null) !== expectedRevision) {
         result = 'conflict';
         return;
       }
@@ -120,8 +114,7 @@ function changeCollectionRecord<Result>(database: IDBDatabase, id: string, expec
   });
 }
 
-/** Принимает уникальную версию записи и числовые версии из ранее созданных сохранений. */
+/** Проверяет строковое представление UUID ревизии. */
 function validRevision(value: unknown): value is CollectionRevision {
-  return typeof value === 'string' ? /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
-    : typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+  return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 }

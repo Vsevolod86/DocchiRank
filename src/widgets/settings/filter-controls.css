@@ -184,21 +184,6 @@
     box-shadow: 0 0 0 3px var(--focus);
 }
 
-.score-slider[data-merged="true"][data-equal="false"] .score-track::after {
-    content: '';
-    box-sizing: border-box;
-    position: absolute;
-    top: 50%;
-    left: var(--score-origin);
-    width: var(--score-thumb);
-    height: var(--score-thumb);
-    transform: translate(-50%, -50%);
-    border: 3px solid var(--surface);
-    border-radius: 50%;
-    background: var(--accent-fill);
-    box-shadow: 0 0 0 1px var(--accent-border);
-}
-
 .score-controls[aria-disabled="true"] {
     opacity: .5;
 }

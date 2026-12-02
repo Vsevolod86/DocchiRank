@@ -13,11 +13,6 @@ export type WorkKind = typeof LIST_KINDS[ListMedia][number];
 
 export const LIST_MEDIA_LABELS: Record<ListMedia, string> = { anime: 'Аниме', manga: 'Манга и ранобэ' };
 
-/** Читает категорию списка, сохраняя значение по умолчанию для сохранённых коллекций аниме. */
-export function listMedia(source: Pick<SourceSnapshot, 'media'>): ListMedia {
-    return source.media ?? 'anime';
-}
-
 /** Сверяет тип произведения с каталогом списка Shikimori. */
 export function isWorkKind(value: unknown, media: ListMedia): value is WorkKind {
     return LIST_KINDS[media].some(kind => kind === value);
@@ -56,7 +51,7 @@ export interface Work {
 /** Запись исходного списка. Статус и личная оценка могут отсутствовать. */
 export interface ListEntry {
     id: string;
-    animeId: WorkId;
+    workId: WorkId;
     status: ListStatus | null;
     originalScore: Score | null;
     importedAt: string;
@@ -64,10 +59,9 @@ export interface ListEntry {
 
 /** Снимок одного исходного списка до выбора произведений для коллекции. */
 export interface SourceSnapshot {
-    /** При отсутствии поля список относится к каталогу аниме. */
-    media?: ListMedia;
+    media: ListMedia;
     profile: Profile;
-    animes: Work[];
+    works: Work[];
     entries: ListEntry[];
 }
 
@@ -83,22 +77,17 @@ export interface RatingBoundary {
     scoreBelow: Score;
 }
 
-/** Оценка верхнего интервала и разделители; null означает ненастроенное оценивание. */
+/** Девять разделителей полной шкалы; null означает, что оценки ещё не назначены. */
 export interface RatingScale {
-    topScore: Score | null;
+    topScore: 10 | null;
     boundaries: RatingBoundary[];
-    manualStart?: true;
 }
 
 /** Оценки до изменения порядка и произведения, которым заново определяется интервал. */
 export interface RatingTransition {
     scores: Record<WorkId, Score>;
     changedIds: WorkId[];
-    choices?: Record<WorkId, Score>;
 }
-
-/** Сохраняет способ запуска сессии, в том числе дополнение в прежних сохранениях. */
-export type ComparisonMode = 'new' | 'add' | 'review';
 
 /** Независимая коллекция одного профиля с выборкой, порядком и состоянием сортировки. */
 export interface Collection extends SourceSnapshot {
@@ -108,9 +97,9 @@ export interface Collection extends SourceSnapshot {
     orderedIds: WorkId[];
     session: SortingSession | null;
     /** Отметки при последнем применении набора к сессии. */
-    comparisonSelection?: { ids: WorkId[]; scenario?: ComparisonMode };
+    comparisonSelection: { ids: WorkId[]; scenario: 'new' | 'review' } | null;
     /** Набор, по которому назначены экспортируемые оценки. */
-    ratingSetIds?: WorkId[];
+    ratingSetIds: WorkId[];
     /** Граница между общим рейтингом и отдельной коллекцией выбранного жанра. */
     genreRanking?: { sourceCollectionId: string; genre: WorkGenre };
     archivedSessions?: SortingSession[];

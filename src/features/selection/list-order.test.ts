@@ -16,14 +16,14 @@ describe('порядок отображения тайтлов', () => {
   ])('сортирует по $sort, оставляя алфавит внутри равных ключей и отсутствие оценки в конце', ({ sort, expected }) => {
     const source = fixture();
     const before = structuredClone(source);
-    expect(sortEntries(source, source.entries, sort).map(entry => entry.animeId)).toEqual(expected);
+    expect(sortEntries(source, source.entries, sort).map(entry => entry.workId)).toEqual(expected);
     expect(source).toEqual(before);
   });
 
   it('работает с пустым и отфильтрованным списком, не возвращая скрытые записи', () => {
     const source = fixture();
     expect(sortEntries(source, [], { key: 'my-score', reversed: false })).toEqual([]);
-    expect(sortEntries(source, source.entries.slice(0, 2), { key: 'alphabet', reversed: false }).map(entry => entry.animeId)).toEqual(['2', '1']);
+    expect(sortEntries(source, source.entries.slice(0, 2), { key: 'alphabet', reversed: false }).map(entry => entry.workId)).toEqual(['2', '1']);
   });
 });
 
@@ -39,8 +39,9 @@ function fixture(): SourceSnapshot {
     ['Сезон 2', null, 1, null, 'on_hold'],
   ];
   return {
+    media: 'anime',
     profile: { id: 'demo', nickname: 'Demo', source: 'demo', url: null },
-    animes: rows.map(([name, russian, , communityScore], index) => ({ id: String(index + 1), name, russian, communityScore, coverUrl: null, url: `https://shikimori.io/animes/${index + 1}` })),
-    entries: rows.map(([, , originalScore, , status], index) => ({ id: `rate-${index + 1}`, animeId: String(index + 1), originalScore, status, importedAt: 'time' })),
+    works: rows.map(([name, russian, , communityScore], index) => ({ id: String(index + 1), name, russian, communityScore, coverUrl: null, url: `https://shikimori.io/animes/${index + 1}` })),
+    entries: rows.map(([, , originalScore, , status], index) => ({ id: `rate-${index + 1}`, workId: String(index + 1), originalScore, status, importedAt: 'time' })),
   };
 }

@@ -6,21 +6,21 @@ import { createDisplayFilters, cycleDisplayFilter, toggleFilterGroup, visibleEnt
 describe('фильтры отображения', () => {
   it('совмещает тип произведения с оценкой, различает неизвестный тип и сбрасывает ограничение последним флагом', () => {
     const collection = fixture();
-    collection.animes[0]!.kind = 'tv';
-    collection.animes[1]!.kind = 'movie';
-    collection.animes[2]!.kind = 'ova';
+    collection.works[0]!.kind = 'tv';
+    collection.works[1]!.kind = 'movie';
+    collection.works[2]!.kind = 'ova';
     const filters = createDisplayFilters();
     cycleDisplayFilter(filters, 'kind', 'movie');
     cycleDisplayFilter(filters, 'kind', 'ova');
-    expect(visibleEntries(collection, filters).map(entry => entry.animeId)).toEqual(['2', '3']);
+    expect(visibleEntries(collection, filters).map(entry => entry.workId)).toEqual(['2', '3']);
     filters.score = { min: 8, max: 8, unratedOnly: false };
-    expect(visibleEntries(collection, filters).map(entry => entry.animeId)).toEqual(['2']);
+    expect(visibleEntries(collection, filters).map(entry => entry.workId)).toEqual(['2']);
     filters.score = createDisplayFilters().score;
     cycleDisplayFilter(filters, 'kind', 'movie');
     cycleDisplayFilter(filters, 'kind', 'ova');
     expect(visibleEntries(collection, filters)).toHaveLength(9);
     cycleDisplayFilter(filters, 'kind', 'unknown');
-    expect(visibleEntries(collection, filters).map(entry => entry.animeId)).toEqual(['4', '5', '6', '7', '8', '9']);
+    expect(visibleEntries(collection, filters).map(entry => entry.workId)).toEqual(['4', '5', '6', '7', '8', '9']);
     toggleFilterGroup(filters, 'kind');
     expect(visibleEntries(collection, filters)).toHaveLength(9);
     toggleFilterGroup(filters, 'kind');
@@ -35,7 +35,7 @@ describe('фильтры отображения', () => {
     expect(visibleEntries(collection, filters)).toEqual(collection.entries);
     expect(Object.values(filters.status).every(enabled => !enabled)).toBe(true);
     filters.status.completed = true;
-    expect(visibleEntries(collection, filters).map(entry => entry.animeId)).toEqual(['1', '2', '5']);
+    expect(visibleEntries(collection, filters).map(entry => entry.workId)).toEqual(['1', '2', '5']);
     expect(collection).toEqual(before);
     expect(createDisplayFilters().status.completed).toBe(false);
   });
@@ -43,14 +43,14 @@ describe('фильтры отображения', () => {
   it('показывает только включённые статусы', () => {
     const filters = createDisplayFilters();
     for (const status of LIST_STATUSES) filters.status[status] = status === 'completed' || status === 'watching';
-    expect(visibleEntries(fixture(), filters).map(entry => entry.animeId)).toEqual(['1', '2', '3', '5', '6']);
+    expect(visibleEntries(fixture(), filters).map(entry => entry.workId)).toEqual(['1', '2', '3', '5', '6']);
   });
 
   it('выключенная группа не ограничивает список, а последний снятый флаг возвращает все значения', () => {
     const collection = fixture();
     const filters = createDisplayFilters();
     filters.status.planned = true;
-    expect(visibleEntries(collection, filters).map(entry => entry.animeId)).toEqual(['4']);
+    expect(visibleEntries(collection, filters).map(entry => entry.workId)).toEqual(['4']);
     filters.status.planned = false;
     expect(visibleEntries(collection, filters)).toEqual(collection.entries);
   });
@@ -76,7 +76,7 @@ describe('фильтры отображения', () => {
     for (const status of LIST_STATUSES) filters.status[status] = status === 'completed';
     filters.score = { min: 8, max: 9, unratedOnly: false };
     filters.selection = 'exclude';
-    expect(visibleEntries(fixture(), filters).map(entry => entry.animeId)).toEqual(['2']);
+    expect(visibleEntries(fixture(), filters).map(entry => entry.workId)).toEqual(['2']);
   });
 
   it.each([
@@ -84,18 +84,18 @@ describe('фильтры отображения', () => {
   ] as const)('отличает отсутствие оценки и крайние числовые значения: %s', (value, expected) => {
     const filters = createDisplayFilters();
     filters.score = value === null ? { ...filters.score, unratedOnly: true } : { min: value, max: value, unratedOnly: false };
-    expect(visibleEntries(fixture(), filters).map(entry => entry.animeId)).toEqual(expected);
+    expect(visibleEntries(fixture(), filters).map(entry => entry.workId)).toEqual(expected);
   });
 
   it('пересчитывает отмеченные и неотмеченные после изменения выборки', () => {
     const collection = fixture();
     const filters = createDisplayFilters();
     filters.selection = 'exclude';
-    expect(visibleEntries(collection, filters).map(entry => entry.animeId)).toEqual(['2', '3', '5', '7', '9']);
+    expect(visibleEntries(collection, filters).map(entry => entry.workId)).toEqual(['2', '3', '5', '7', '9']);
     collection.selectedIds.push('2');
-    expect(visibleEntries(collection, filters).map(entry => entry.animeId)).toEqual(['3', '5', '7', '9']);
+    expect(visibleEntries(collection, filters).map(entry => entry.workId)).toEqual(['3', '5', '7', '9']);
     filters.selection = 'include';
-    expect(visibleEntries(collection, filters).map(entry => entry.animeId)).toEqual(['1', '2', '4', '6', '8']);
+    expect(visibleEntries(collection, filters).map(entry => entry.workId)).toEqual(['1', '2', '4', '6', '8']);
   });
 
   it('переключает статусы только между двумя состояниями', () => {
@@ -122,26 +122,27 @@ describe('фильтры отображения', () => {
   it('одним тройным флагом выбирает отмеченные, неотмеченные или все произведения', () => {
     const collection = fixture();
     const filters = createDisplayFilters();
-    const expected = [collection.selectedIds, ['2', '3', '5', '7', '9'], collection.entries.map(entry => entry.animeId)];
+    const expected = [collection.selectedIds, ['2', '3', '5', '7', '9'], collection.entries.map(entry => entry.workId)];
     for (const ids of expected) {
       expect(cycleDisplayFilter(filters, 'selection', 'selected')).toBe(true);
-      expect(visibleEntries(collection, filters).map(entry => entry.animeId)).toEqual(ids);
+      expect(visibleEntries(collection, filters).map(entry => entry.workId)).toEqual(ids);
     }
     expect(cycleDisplayFilter(filters, 'selection', 'unselected')).toBe(false);
   });
 });
 
 /** Создаёт разные статусы, исходные оценки и отметки без зависимости от DOM или сети. */
-function fixture(): Pick<Collection, 'entries' | 'selectedIds' | 'animes'> {
+function fixture(): Pick<Collection, 'entries' | 'selectedIds' | 'works' | 'media'> {
   const values: [ListStatus, Score | null][] = [
     ['completed', 9], ['completed', 8], ['watching', 9], ['planned', null], ['completed', null],
     ['watching', 1], ['on_hold', 10], ['dropped', 7], ['rewatching', 2],
   ];
   return {
-    animes: values.map((_, index) => ({ id: String(index + 1), name: `Anime ${index + 1}`, russian: null, coverUrl: null, communityScore: null, url: `https://shikimori.io/animes/${index + 1}` })),
+    works: values.map((_, index) => ({ id: String(index + 1), name: `Anime ${index + 1}`, russian: null, coverUrl: null, communityScore: null, url: `https://shikimori.io/animes/${index + 1}` })),
+    media: 'anime',
     selectedIds: ['1', '4', '6', '8'],
     entries: values.map(([status, originalScore], index) => ({
-      id: `rate-${index + 1}`, animeId: String(index + 1), status, originalScore, importedAt: '2026-11-19T00:00:00Z',
+      id: `rate-${index + 1}`, workId: String(index + 1), status, originalScore, importedAt: '2026-11-19T00:00:00Z',
     })),
   };
 }

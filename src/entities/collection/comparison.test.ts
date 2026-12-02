@@ -3,7 +3,7 @@ import { beginComparison, canStartComparison, updateComparisonSelection } from '
 import { createCollection } from './collection';
 import type { Collection } from './model';
 import { PairwiseSorterEngine } from '../sorting/engine';
-import { ratingAssignments } from './ratings';
+import { ratingAssignments, scaleFromCutoffs } from './ratings';
 
 describe('сценарии коллекции', () => {
   it('начинает новое сравнение с отмеченными тайтлами и сохраняет прошлые циклы в архиве', () => {
@@ -13,6 +13,8 @@ describe('сценарии коллекции', () => {
     const older = new PairwiseSorterEngine({ known: [[item('4')]], pending: [] }).getState();
     original.archivedSessions = [older];
     original.orderedIds = ['1', '2', '3'];
+    original.comparisonSelection = { ids: ['1', '2', '3'], scenario: 'new' };
+    original.ratingSetIds = ['1', '2', '3'];
     original.selectedIds = ['1', '4'];
     const before = structuredClone(original);
     const next = beginComparison(original, 'new');
@@ -40,8 +42,8 @@ describe('сценарии коллекции', () => {
     const original = collection();
     if (scenario === 'genre') {
       const genre = { id: '8', name: 'Драма' };
-      original.animes[0]!.genres = [genre];
-      original.animes[1]!.genres = [genre];
+      original.works[0]!.genres = [genre];
+      original.works[1]!.genres = [genre];
       original.genreRanking = { sourceCollectionId: 'general', genre };
     }
 
@@ -65,7 +67,7 @@ describe('сценарии коллекции', () => {
     original.session = new PairwiseSorterEngine({ known: [[item('1')], [item('2')], [item('3')]], pending: [] }).getState();
     original.orderedIds = ['1', '2', '3'];
     original.ratingSetIds = ['2', '3'];
-    original.ratings = { topScore: 9, boundaries: [{ aboveId: '2', belowId: '3', scoreBelow: 7 }] };
+    original.ratings = scaleFromCutoffs([['1'], ['2'], ['3']], { 10: 0, 9: 2, 8: 2, 7: 3, 6: 3, 5: 3, 4: 3, 3: 3, 2: 3 });
     const expected = ratingAssignments([['1'], ['2'], ['3']], original.ratings);
     const reviewing = beginComparison(original, 'review', ['2']);
     expect(reviewing.ratingTransition).toEqual({ scores: expected, changedIds: ['2'] });
@@ -109,9 +111,10 @@ describe('сценарии коллекции', () => {
 /** Создаёт небольшой исходный список без порядка и интервальных оценок. */
 function collection(): Collection {
   return createCollection({
+    media: 'anime',
     profile: { id: '42', nickname: 'User', source: 'shikimori', url: null },
-    animes: ['1', '2', '3', '4'].map(id => ({ id, name: id, russian: null, coverUrl: null, communityScore: 8, url: `https://shikimori.io/animes/${id}` })),
-    entries: ['1', '2', '3', '4'].map(id => ({ id, animeId: id, status: 'completed', originalScore: 8, importedAt: '2026-11-19T00:00:00Z' })),
+    works: ['1', '2', '3', '4'].map(id => ({ id, name: id, russian: null, coverUrl: null, communityScore: 8, url: `https://shikimori.io/animes/${id}` })),
+    entries: ['1', '2', '3', '4'].map(id => ({ id, workId: id, status: 'completed', originalScore: 8, importedAt: '2026-11-19T00:00:00Z' })),
   }, ['1', '2', '3', '4'], 'collection');
 }
 

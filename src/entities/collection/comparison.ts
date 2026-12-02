@@ -15,18 +15,10 @@ export function canStartComparison(collection: Collection, scenario: 'new' | 'ge
   return selectedGenreIds(collection).length >= MIN_COMPARISON_TITLES;
 }
 
-/** Восстанавливает набор для экспорта в сохранениях, созданных до явного снимка. */
-export function appliedRatingSetIds(collection: Collection): readonly string[] {
-  if (collection.ratingSetIds) return collection.ratingSetIds;
-  const input = collection.session?.input;
-  if (!input?.pending.length) return collection.orderedIds;
-  return input.pending;
-}
-
 /** Начинает новый цикл сравнения, сохраняя готовую базу. */
 export function beginComparison(collection: Collection, scenario: 'new' | 'review',
   chosenIds = selectedGenreIds(collection)): Collection {
-  const listed = new Set(collection.entries.map(entry => entry.animeId));
+  const listed = new Set(collection.entries.map(entry => entry.workId));
   if (new Set(chosenIds).size !== chosenIds.length || chosenIds.some(id => !listed.has(id))) {
     throw new Error('Отметь разные тайтлы из своего списка.');
   }
@@ -62,7 +54,7 @@ export function beginComparison(collection: Collection, scenario: 'new' | 'revie
     ...structuredClone(collection),
     session, orderedIds: engine.getView().orderedGroups.flat(),
     comparisonSelection: { ids: [...(scenario === 'new' ? pendingIds : selectedGenreIds(collection))], scenario },
-    ratingSetIds: [...(scenario === 'new' ? pendingIds : appliedRatingSetIds(collection))],
+    ratingSetIds: [...(scenario === 'new' ? pendingIds : collection.ratingSetIds)],
     archivedSessions: trimComparisonArchive(
       [...(collection.archivedSessions ?? []), ...(collection.session ? [collection.session] : [])],
       session.history.length,
@@ -78,18 +70,11 @@ export function comparisonView(engine: PairwiseSorterEngine): EngineView {
   return view;
 }
 
-/** Возвращает отметки, соответствующие текущей сессии, включая сохранения без этого поля. */
-export function comparisonSelection(collection: Collection): NonNullable<Collection['comparisonSelection']> {
-  return collection.comparisonSelection ?? (collection.session?.input.known.length === 0
-    ? { ids: collection.session.input.pending, scenario: 'new' }
-    : { ids: collection.selectedIds });
-}
-
 /** Применяет правки набора с сохранением ответов по оставшимся тайтлам. */
 export function updateComparisonSelection(collection: Collection): Collection {
   const session = collection.session;
-  if (!session) return collection;
-  const previousSelection = comparisonSelection(collection);
+  const previousSelection = collection.comparisonSelection;
+  if (!session || !previousSelection) return collection;
   const before = new Set(previousSelection.ids);
   const selected = new Set(selectedGenreIds(collection));
   if (selected.size < MIN_COMPARISON_TITLES) throw new Error(COMPARISON_MINIMUM_HINT);
@@ -119,11 +104,10 @@ export function updateComparisonSelection(collection: Collection): Collection {
     };
   }
   if (updated.ratingTransition) {
-    const { scores, changedIds, choices } = updated.ratingTransition;
+    const { scores, changedIds } = updated.ratingTransition;
     updated.ratingTransition.changedIds = [...new Set([
       ...changedIds.filter(id => selected.has(id)), ...pending.filter(id => scores[id] === undefined),
     ])];
-    if (choices) updated.ratingTransition.choices = Object.fromEntries(Object.entries(choices).filter(([id]) => selected.has(id)));
   }
   return updated;
 }
@@ -160,8 +144,8 @@ function reviewOpponents(previousOrder: readonly string[], pending: ReadonlySet<
 
 /** Готовит неизменяемый снимок тайтла для движка по данным текущей коллекции. */
 function comparisonItemLookup(collection: Collection): (id: string) => Item {
-  const items = new Map(collection.animes.map(anime => [anime.id, anime]));
-  const entries = new Map(collection.entries.map(entry => [entry.animeId, entry]));
+  const items = new Map(collection.works.map(anime => [anime.id, anime]));
+  const entries = new Map(collection.entries.map(entry => [entry.workId, entry]));
   return id => {
     const anime = items.get(id);
     const entry = entries.get(id);

@@ -6,7 +6,7 @@ const alphabet = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' })
 export function mergeAnimeMetadata(source: SourceSnapshot, metadata: readonly Work[]): SourceSnapshot {
   const byId = new Map(metadata.map(anime => [anime.id, anime]));
   const result = structuredClone(source);
-  result.animes = result.animes.map(anime => {
+  result.works = result.works.map(anime => {
     const details = byId.get(anime.id);
     return details ? {
       ...anime, name: source.profile.source === 'saved-selection' ? details.name : anime.name,

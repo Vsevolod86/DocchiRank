@@ -53,15 +53,6 @@ svg {
     display: block;
 }
 
-.eyebrow {
-    display: inline-block;
-    color: var(--accent);
-    font-weight: 700;
-    font-size: .8rem;
-    letter-spacing: .12em;
-    margin-bottom: 1.1rem;
-}
-
 .lead {
     color: var(--muted);
     font-size: 1.05rem;
@@ -472,10 +463,6 @@ svg {
     align-items: flex-start;
     justify-content: space-between;
     gap: 1.5rem;
-}
-
-.section-heading .eyebrow {
-    margin-bottom: .8rem;
 }
 
 .shikimori-export-dialog,
@@ -1182,39 +1169,6 @@ svg {
     font-weight: 400;
 }
 
-.bottom-actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 1.75rem;
-}
-
-.next-step {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: .6rem;
-    max-width: 100%;
-}
-
-.bottom-actions p {
-    margin: 0;
-    font-size: .875rem;
-}
-
-.next-step p {
-    max-width: 28rem;
-    text-align: right;
-}
-
-.demo-notice {
-    border: 1px solid var(--accent-line);
-    border-radius: 9px;
-    padding: .85rem 1rem;
-    color: var(--text-secondary);
-    background: var(--accent-surface);
-    font-size: .9rem;
-}
-
 .comparison-section {
     text-align: center;
     max-width: var(--comparison-max-width);
@@ -1431,11 +1385,6 @@ svg {
     overflow-wrap: anywhere;
 }
 
-.versus {
-    color: var(--muted);
-    font-size: .875rem;
-}
-
 .comparison-actions {
     display: flex;
     align-items: center;
@@ -1628,20 +1577,6 @@ svg {
 
     .selection-controls {
         justify-content: flex-start;
-    }
-
-    .bottom-actions {
-        flex-direction: column;
-        align-items: stretch;
-        gap: .8rem;
-    }
-
-    .next-step {
-        align-items: stretch;
-    }
-
-    .next-step p {
-        text-align: left;
     }
 
     .comparison-actions {

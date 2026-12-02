@@ -25,7 +25,7 @@ import { openApplicationSample } from './application-sample';
 
 const exampleFilters = createDisplayFilters();
 restoreTheme(document);
-const exampleSelection = { ...DEMO_SNAPSHOT, selectedIds: DEMO_SNAPSHOT.entries.slice(0, 2).map(entry => entry.animeId) };
+const exampleSelection = { ...DEMO_SNAPSHOT, selectedIds: DEMO_SNAPSHOT.entries.slice(0, 2).map(entry => entry.workId) };
 
 const layers = [
   {
@@ -199,8 +199,8 @@ function tokenSamples(): string {
 
 /** Показывает реальную карточку выборки в крупной и компактной раскладках. */
 function animeCardSamples(): string {
-  const anime = DEMO_SNAPSHOT.animes[1]!;
-  const entry = DEMO_SNAPSHOT.entries.find(item => item.animeId === anime.id)!;
+  const anime = DEMO_SNAPSHOT.works[1]!;
+  const entry = DEMO_SNAPSHOT.entries.find(item => item.workId === anime.id)!;
   const fields = { russianTitle: true, originalTitle: true, status: true, userScore: true, communityScore: false, shikimoriLink: false };
   return `<div class="catalog-surface card-layout-samples">
     ${([['large', 'Крупная'], ['compact', 'Компактная']] as const).map(([layout, label]) => `<div>

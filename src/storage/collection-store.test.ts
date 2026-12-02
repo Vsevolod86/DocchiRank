@@ -1,3 +1,4 @@
+import { scaleFromCutoffs } from '../entities/collection/ratings';
 import { describe, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { createCollection } from '../entities/collection/collection';
@@ -12,8 +13,9 @@ import { openCollectionDatabase, writeCollectionRecord } from './collection-data
 
 it('изолирует коллекции по ID и возвращает отдельные копии', () => {
   const collection = createCollection({
+    media: 'anime',
     profile: { id: 'demo', nickname: 'Demo', url: null, source: 'demo' },
-    animes: [], entries: [],
+    works: [], entries: [],
   }, [], 'first');
   const store = new MemoryCollectionStore();
   store.set(collection);
@@ -41,9 +43,9 @@ describe('постоянные коллекции и резервная копи
     expect(await store.set(collection('second'))).toBe('saved');
     const demo = collection('demo');
     demo.profile.source = 'demo';
-    demo.animes[0]!.coverUrl = 'data:image/svg+xml;base64,AAAA';
+    demo.works[0]!.coverUrl = 'data:image/svg+xml;base64,AAAA';
     expect(await store.set(demo)).toBe('saved');
-    expect(store.get('demo')!.animes[0]!.coverUrl).toContain('data:image');
+    expect(store.get('demo')!.works[0]!.coverUrl).toContain('data:image');
 
     const restored = await BrowserCollectionStore.open(database);
     expect(restored.list().map(value => value.id)).toEqual(['first', 'second']);
@@ -76,11 +78,11 @@ describe('постоянные коллекции и резервная копи
     expect(await store.set(changed)).toBe('saved');
   });
 
-  it('сворачивает прежний кэш до 20 действий суммарно для текущей и архивной сессий', async () => {
+  it('принимает текущие записи с UUID и пропускает записи со слишком длинным журналом или числовой ревизией', async () => {
     const factory = new IDBFactory();
     const database = await openCollectionDatabase(factory);
     const value = collection('long-history');
-    for (const anime of value.animes) anime.kind = null;
+    for (const anime of value.works) anime.kind = null;
     const input = { known: [], pending: items() };
     const prior = new PairwiseSorterEngine(input);
     const active = new PairwiseSorterEngine(input);
@@ -89,36 +91,29 @@ describe('постоянные коллекции и резервная копи
       expect(active.answer('skip').ok).toBe(true);
     }
     value.archivedSessions = [prior.getState()];
-    value.session = active.getState();
-    value.orderedIds = value.session.progress.orderedIds;
-    expect(await writeCollectionRecord(database, value, 0)).toBe('failed');
-    const exported = parseCollectionBackup(serializeCollectionBackup(value));
-    expect(exported.session?.history).toHaveLength(12);
-    expect(exported.archivedSessions?.[0]?.history).toHaveLength(8);
+    setSession(value, active);
+    expect(await writeCollectionRecord(database, value, null)).toBe('failed');
+    expect(() => serializeCollectionBackup(value)).toThrow('Журнал коллекции превышает допустимый предел.');
+    const current = collection('current');
+    expect(await (await BrowserCollectionStore.open(factory)).set(current)).toBe('saved');
+    const numericRevision = { ...JSON.parse(serializeCollectionBackup(collection('old-revision'))), revision: 1 };
 
     const { session, archivedSessions, orderedIds: _orderedIds, ...metadata } = value;
     await new Promise<void>((resolve, reject) => {
       const transaction = database.transaction('collections', 'readwrite');
       transaction.oncomplete = () => resolve();
       transaction.onabort = () => reject(transaction.error);
-      transaction.objectStore('collections').put({
+      const records = transaction.objectStore('collections');
+      records.put(numericRevision);
+      records.put({
         schemaVersion: BACKUP_SCHEMA_VERSION,
-        revision: 1,
-        collection: { ...metadata, session: storedSortingSession(session), archivedSessions: archivedSessions.map(storedSortingSession) },
+        revision: crypto.randomUUID(),
+        collection: { ...metadata, session: storedSortingSession(session!), archivedSessions: archivedSessions.map(storedSortingSession) },
       });
     });
 
-    const restored = (await BrowserCollectionStore.open(factory)).get(value.id)!;
-    expect(restored.session).toEqual(value.session);
-    expect(restored.archivedSessions?.[0]?.history).toHaveLength(8);
-    expect(restored.archivedSessions?.[0]?.progress).toEqual(value.archivedSessions[0]!.progress);
-    const saved = await new Promise<IDBRequest['result']>((resolve, reject) => {
-      const request = database.transaction('collections').objectStore('collections').get(value.id);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    expect(saved.revision).toBe(1);
-    expect(saved.collection.archivedSessions[0].history).toHaveLength(8);
+    const restored = await BrowserCollectionStore.open(factory);
+    expect(restored.list().map(record => record.id)).toEqual([current.id]);
     database.close();
   });
 
@@ -194,12 +189,11 @@ describe('постоянные коллекции и резервная копи
     const engine = new PairwiseSorterEngine({ known: [], pending }, { sessionId: 'current-session', random: () => 0 });
     engine.answer('tie');
     const value = collection('first');
-    value.session = engine.getState();
-    value.orderedIds = value.session.progress.orderedIds;
+    setSession(value, engine);
     value.entries[0]!.originalScore = 2;
-    value.animes[0]!.coverUrl = 'data:image/png;base64,AAAA';
-    value.animes[0]!.releaseDate = '2008-03';
-    value.animes[0]!.franchise = 'example-series';
+    value.works[0]!.coverUrl = 'data:image/png;base64,AAAA';
+    value.works[0]!.releaseDate = '2008-03';
+    value.works[0]!.franchise = 'example-series';
     const backup = serializeCollectionBackup(value);
     const saved = JSON.parse(backup).collection;
     expect(saved.orderedIds).toBeUndefined();
@@ -210,47 +204,45 @@ describe('постоянные коллекции и резервная копи
       hints: { '1': [8.8, 'initial-series', ['8']], '2': [4.8, null], '3': [8.8, null], '4': [8.8, null] },
     });
     const restored = parseCollectionBackup(backup);
-    expect(restored.animes[0]!.coverUrl).toBeNull();
-    expect(restored.animes[0]!.releaseDate).toBe('2008-03');
-    expect(restored.animes[0]!.franchise).toBe('example-series');
+    expect(restored.works[0]!.coverUrl).toBeNull();
+    expect(restored.works[0]!.releaseDate).toBe('2008-03');
+    expect(restored.works[0]!.franchise).toBe('example-series');
     expect(restored.session).toEqual(engine.getState());
     expect(restored.entries[0]!.originalScore).toBe(2);
 
-    const legacy = JSON.parse(backup);
-    legacy.collection.session.algorithmVersion = 2;
-    delete legacy.collection.session.input.hints;
-    const migrated = parseCollectionBackup(JSON.stringify(legacy));
-    expect(migrated.session).toMatchObject({
-      algorithmVersion: 3, replayAfter: 1, input: { queue: ['2', '3', '4', '1'], hints: { '1': [8, 'example-series'] } },
-      history: restored.session!.history,
-    });
+    const previous = JSON.parse(backup);
+    previous.collection.session.algorithmVersion = 2;
+    expect(() => parseCollectionBackup(JSON.stringify(previous))).toThrow('Неизвестная версия сессии.');
 
     const resumed = PairwiseSorterEngine.restore(restored.session);
     finish(engine);
     finish(resumed);
     expect(resumed.getState()).toEqual(engine.getState());
-    value.session = engine.getState();
-    value.orderedIds = value.session.progress.orderedIds;
+    setSession(value, engine);
     const next = new PairwiseSorterEngine({ known: [], pending: items() }, { sessionId: 'next-session' });
     const complete = parseCollectionBackup(serializeCollectionBackup(value));
     expect(complete.session).toEqual(engine.getState());
-    value.archivedSessions = [value.session];
-    value.session = next.getState();
-    value.orderedIds = value.session.progress.orderedIds;
+    value.archivedSessions = [value.session!];
+    setSession(value, next);
     expect(parseCollectionBackup(serializeCollectionBackup(value)).archivedSessions).toEqual([complete.session]);
   });
 
   it('отклоняет несовместимые версии, повреждённую сессию и несогласованные ссылки до записи', async () => {
     const valid = collection('first');
     const engine = new PairwiseSorterEngine({ known: [], pending: items() });
-    valid.session = engine.getState();
-    valid.orderedIds = valid.session.progress.orderedIds;
+    setSession(valid, engine);
     const backup = serializeCollectionBackup(valid);
     const unsupported = JSON.parse(backup);
-    unsupported.schemaVersion = 1;
+    unsupported.schemaVersion = 2;
     expect(() => parseCollectionBackup(JSON.stringify(unsupported))).toThrow();
+    const withoutMedia = JSON.parse(backup);
+    delete withoutMedia.collection.media;
+    expect(() => parseCollectionBackup(JSON.stringify(withoutMedia))).toThrow('Резервная копия содержит неверные данные списка.');
+    const withoutRatingSet = JSON.parse(backup);
+    delete withoutRatingSet.collection.ratingSetIds;
+    expect(() => parseCollectionBackup(JSON.stringify(withoutRatingSet))).toThrow('Неверный набор для экспорта оценок.');
     const expanded = JSON.parse(backup);
-    expanded.collection.session.progress = valid.session.progress;
+    expanded.collection.session.progress = valid.session!.progress;
     expect(() => parseCollectionBackup(JSON.stringify(expanded))).toThrow(/Развёрнутый снимок/);
     delete expanded.collection.session.progress;
     expanded.collection.orderedIds = valid.orderedIds;
@@ -262,7 +254,7 @@ describe('постоянные коллекции и резервная копи
     missing.collection.selectedIds.push('999');
     expect(() => parseCollectionBackup(JSON.stringify(missing))).toThrow();
     const unsafe = JSON.parse(backup);
-    unsafe.collection.animes[0].coverUrl = 'javascript:alert(1)';
+    unsafe.collection.works[0].coverUrl = 'javascript:alert(1)';
     expect(() => parseCollectionBackup(JSON.stringify(unsafe))).toThrow();
 
     const database = new IDBFactory();
@@ -277,14 +269,12 @@ describe('постоянные коллекции и резервная копи
   it('сохраняет границы без перерасчёта, пока их опоры заново размещаются в сессии', () => {
     const value = collection('first');
     const engine = new PairwiseSorterEngine({ known: [], pending: items() }, { random: () => .99 });
-    value.session = engine.getState();
-    value.orderedIds = value.session.progress.orderedIds;
-    value.ratings = { topScore: 9, boundaries: [{ aboveId: '2', belowId: '4', scoreBelow: 8 }] };
-    expect(value.session.progress.pendingIds).toContain('4');
+    setSession(value, engine);
+    value.ratings = scaleFromCutoffs([['1'], ['2'], ['3'], ['4']], { 10: 0, 9: 3, 8: 4, 7: 4, 6: 4, 5: 4, 4: 4, 3: 4, 2: 4 });
+    expect(value.session!.progress.pendingIds).toContain('4');
     expect(parseCollectionBackup(serializeCollectionBackup(value)).ratings).toEqual(value.ratings);
     finish(engine);
-    value.session = engine.getState();
-    value.orderedIds = value.session.progress.orderedIds;
+    setSession(value, engine);
     expect(parseCollectionBackup(serializeCollectionBackup(value)).ratings).toEqual(value.ratings);
   });
 
@@ -292,31 +282,41 @@ describe('постоянные коллекции и резервная копи
     const value = collection('first');
     const known = items();
     const engine = new PairwiseSorterEngine({ known: [[known[0]!, known[1]!], [known[2]!], [known[3]!]], pending: [] });
-    value.session = engine.getState();
-    value.orderedIds = value.session.progress.orderedIds;
-    value.ratings = { topScore: 9, boundaries: [{ aboveId: '2', belowId: '3', scoreBelow: 7 }] };
-    value.ratingTransition = { scores: { '1': 9, '2': 9, '4': 7 }, changedIds: ['3'], choices: { '3': 9 } };
+    setSession(value, engine);
+    const singletons = value.orderedIds.map(id => [id]);
+    value.ratings = scaleFromCutoffs(singletons, { 10: 0, 9: 2, 8: 2, 7: 4, 6: 4, 5: 4, 4: 4, 3: 4, 2: 4 });
+    value.ratingTransition = { scores: { '1': 9, '2': 9, '4': 7 }, changedIds: ['3'] };
     const json = serializeCollectionBackup(value);
     expect(parseCollectionBackup(json).ratingTransition).toEqual(value.ratingTransition);
     const invalid = JSON.parse(json);
-    invalid.collection.ratingTransition.choices['3'] = '9';
+    invalid.collection.ratingTransition.scores['1'] = '9';
     expect(() => parseCollectionBackup(JSON.stringify(invalid))).toThrow();
-    invalid.collection.ratingTransition.choices = { '999': 8 };
+    invalid.collection.ratingTransition.scores['1'] = 9;
+    invalid.collection.ratingTransition.changedIds = ['999'];
     expect(() => parseCollectionBackup(JSON.stringify(invalid))).toThrow();
     delete value.ratingTransition;
-    value.ratings.boundaries[0] = { aboveId: '1', belowId: '2', scoreBelow: 7 };
+    value.ratings = scaleFromCutoffs(singletons, { 10: 0, 9: 1, 8: 1, 7: 4, 6: 4, 5: 4, 4: 4, 3: 4, 2: 4 });
     expect(parseCollectionBackup(serializeCollectionBackup(value)).ratings).toEqual(value.ratings);
-    value.ratings.boundaries[0] = { aboveId: '2', belowId: '1', scoreBelow: 7 };
+    value.ratings.boundaries[1] = { aboveId: '2', belowId: '1', scoreBelow: 8 };
     expect(() => serializeCollectionBackup(value)).toThrow();
   });
 });
 
+/** Фиксирует набор вместе со снимком сессии. */
+function setSession(collection: Collection, engine: PairwiseSorterEngine): void {
+  collection.session = engine.getState();
+  collection.orderedIds = collection.session.progress.orderedIds;
+  collection.comparisonSelection = { ids: [...collection.selectedIds], scenario: 'new' };
+  collection.ratingSetIds = [...collection.selectedIds];
+}
+
 /** Создаёт полный список с проверяемыми HTTP-ссылками и датами импорта. */
 function collection(id: string): Collection {
   return createCollection({
+    media: 'anime',
     profile: { id: 'profile', nickname: 'Profile', url: 'https://shikimori.io/Profile', source: 'shikimori' },
-    animes: items().map(item => ({ id: item.id, name: item.title, russian: null, coverUrl: null, communityScore: item.communityScore, url: `https://shikimori.io/animes/${item.id}` })),
-    entries: items().map(item => ({ id: `rate-${item.id}`, animeId: item.id, status: 'completed', originalScore: 9, importedAt: '2026-11-19T00:00:00Z' })),
+    works: items().map(item => ({ id: item.id, name: item.title, russian: null, coverUrl: null, communityScore: item.communityScore, url: `https://shikimori.io/animes/${item.id}` })),
+    entries: items().map(item => ({ id: `rate-${item.id}`, workId: item.id, status: 'completed', originalScore: 9, importedAt: '2026-11-19T00:00:00Z' })),
   }, ['1', '2', '3', '4'], id);
 }
 

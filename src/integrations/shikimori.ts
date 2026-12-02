@@ -1,6 +1,5 @@
 import { SHIKIMORI_REQUESTS } from '../config/shikimori';
 import type { ListMedia, Profile, SourceSnapshot } from '../entities/collection/model';
-import { listMedia } from '../entities/collection/model';
 import { mergeAnimeMetadata } from '../entities/collection/anime-metadata';
 import { validateSourceSnapshot } from '../entities/collection/collection';
 import type { ListMetadataSource, ImportOptions, ImportProgress, ListLoadOptions, MetadataResult } from './list-source';
@@ -51,8 +50,8 @@ export class ShikimoriSource implements ListMetadataSource {
   /** Читает публичные метаданные пакетами, сохраняя завершённые пакеты при отказе. */
   async enrich(source: SourceSnapshot, options: ImportOptions = {}): Promise<MetadataResult> {
     validateSourceSnapshot(source);
-    const media = listMedia(source);
-    if (source.animes.some(work => !/^[1-9]\d*$/.test(work.id))) throw new ImportError('input', 'Для подгрузки нужны ID тайтлов Shikimori.');
+    const media = source.media;
+    if (source.works.some(work => !/^[1-9]\d*$/.test(work.id))) throw new ImportError('input', 'Для подгрузки нужны ID тайтлов Shikimori.');
     let snapshot = structuredClone(source);
     let matched = 0;
     try {
@@ -60,17 +59,17 @@ export class ShikimoriSource implements ListMetadataSource {
       if (!Number.isSafeInteger(metadataBatchSize) || metadataBatchSize < 1) {
         throw new ImportError('input', 'Размер пакета метаданных в настройках должен быть положительным целым числом.');
       }
-      for (let offset = 0; offset < source.animes.length; offset += metadataBatchSize) {
-        const ids = source.animes.slice(offset, offset + metadataBatchSize).map(anime => anime.id);
+      for (let offset = 0; offset < source.works.length; offset += metadataBatchSize) {
+        const ids = source.works.slice(offset, offset + metadataBatchSize).map(anime => anime.id);
         const query = `query($ids: String!) { ${media}s(ids: $ids, limit: ${metadataBatchSize}) { ${workFields} } }`;
         const response = await this.request('/api/graphql', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables: { ids: ids.join(',') } }),
-        }, options, { stage: 'metadata', loaded: offset, total: source.animes.length });
+        }, options, { stage: 'metadata', loaded: offset, total: source.works.length });
         const metadata = parseWorkPage(response, media);
         if (new Set(metadata.map(anime => anime.id)).size !== metadata.length || metadata.some(anime => !ids.includes(anime.id))) throw invalidResponse();
         snapshot = mergeAnimeMetadata(snapshot, metadata);
         matched += metadata.length;
-        options.onProgress?.({ stage: 'metadata', loaded: offset + ids.length, total: source.animes.length });
+        options.onProgress?.({ stage: 'metadata', loaded: offset + ids.length, total: source.works.length });
       }
       if (options.signal?.aborted) throw cancelledImport();
       return { snapshot, matched, error: null };

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { RatingScale, RatingTransition } from './model';
+import type { RatingTransition } from './model';
 import {
-  moveRatingCutoff, presetRatingCutoffs, ratingAssignments, ratingPositions, reconcileRatings,
+  fixedRatingCutoffs, moveRatingCutoff, presetRatingCutoffs, ratingAssignments, ratingPositions, reconcileRatings,
   scaleFromCutoffs, scaleToCutoffs,
 } from './ratings';
 
 const groups = [['a'], ['b', 'c'], ['d'], ['e']];
-const scale: RatingScale = { topScore: 9, boundaries: [{ aboveId: 'c', belowId: 'd', scoreBelow: 7 }] };
+const scale = scaleFromCutoffs(groups, { 10: 0, 9: 3, 8: 3, 7: 5, 6: 5, 5: 5, 4: 5, 3: 5, 2: 5 });
 
 describe('интервальные оценки', () => {
   it('связывает девять порогов с опорами ID, пропуская оценки и сохраняя целые классы', () => {
@@ -20,28 +20,30 @@ describe('интервальные оценки', () => {
   });
 
   it('допускает одну общую оценку, пустой список и оба конца, но отклоняет разрыв ничьей и инверсию оценок', () => {
-    const oneGrade: RatingScale = { topScore: 4, boundaries: [] };
+    const oneGrade = scaleFromCutoffs(groups, fixedRatingCutoffs(groups, 4));
     const cutoffs = scaleToCutoffs(groups, oneGrade)!;
     expect(ratingAssignments(groups, scaleFromCutoffs(groups, cutoffs))).toEqual({ a: 4, b: 4, c: 4, d: 4, e: 4 });
     expect(scaleToCutoffs([], { topScore: null, boundaries: [] })).toBeNull();
     expect(ratingAssignments([], scaleFromCutoffs([], presetRatingCutoffs([], 'uniform')))).toEqual({});
     expect(() => scaleFromCutoffs(groups, { ...cutoffs, 9: 2 })).toThrow();
     expect(() => scaleFromCutoffs(groups, { ...cutoffs, 9: 5, 8: 3 })).toThrow();
-    expect(() => scaleToCutoffs(groups, { topScore: 9, boundaries: [{ aboveId: 'b', belowId: 'c', scoreBelow: 7 }] })).toThrow();
-    expect(() => scaleToCutoffs(groups, { topScore: 7, boundaries: [{ aboveId: 'c', belowId: 'd', scoreBelow: 8 }] })).toThrow();
+    const splitTie = structuredClone(scale);
+    splitTie.boundaries[1] = { aboveId: 'b', belowId: 'c', scoreBelow: 8 };
+    expect(() => scaleToCutoffs(groups, splitTie)).toThrow();
+    expect(() => scaleToCutoffs(groups, { ...scale, boundaries: scale.boundaries.slice(1) })).toThrow();
     const allTen = moveRatingCutoff(groups, cutoffs, 10, 5);
     expect(ratingAssignments(groups, scaleFromCutoffs(groups, allTen))).toEqual({ a: 10, b: 10, c: 10, d: 10, e: 10 });
     const allOne = moveRatingCutoff(groups, allTen, 2, 0);
     expect(ratingAssignments(groups, scaleFromCutoffs(groups, allOne))).toEqual({ a: 1, b: 1, c: 1, d: 1, e: 1 });
   });
 
-  it('применяет пресеты по целым классам и концентрирует колокол около семи', () => {
+  it('применяет пресеты по целым классам и концентрирует колокол около шести', () => {
     const many = Array.from({ length: 100 }, (_, index) => [`id${index}`]);
     const uniform = ratingAssignments(many, scaleFromCutoffs(many, presetRatingCutoffs(many, 'uniform')));
     expect(Object.values(uniform).filter(value => value === 10)).toHaveLength(10);
     expect(Object.values(uniform).filter(value => value === 1)).toHaveLength(10);
     const bell = ratingAssignments(many, scaleFromCutoffs(many, presetRatingCutoffs(many, 'bell')));
-    expect(Object.values(bell).filter(value => value === 7).length).toBeGreaterThan(20);
+    expect(Object.values(bell).filter(value => value === 6).length).toBeGreaterThan(20);
     expect(Object.values(bell).filter(value => value === 10).length).toBeLessThan(10);
     const tied = [['a', 'b', 'c', 'd'], ['e']];
     const grades = ratingAssignments(tied, scaleFromCutoffs(tied, presetRatingCutoffs(tied, 'uniform')));
@@ -69,10 +71,6 @@ describe('интервальные оценки', () => {
     const resolved = reconcileRatings(boundary, scale, transition);
     expect(resolved.conflict).toBeNull();
     expect(ratingAssignments(boundary, resolved.scale)).toEqual({ ...transition.scores, x: 9, y: 9 });
-    const chosen = reconcileRatings(boundary, scale, transition, { x: 7 });
-    expect(chosen.conflict).toBeNull();
-    expect(ratingAssignments(boundary, chosen.scale)).toEqual({ ...transition.scores, x: 7, y: 7 });
-    expect(reconcileRatings(boundary, scale, transition, { x: 9, y: 7 }).conflict).toBeTruthy();
     expect({ boundary, scale, transition }).toEqual(before);
   });
 

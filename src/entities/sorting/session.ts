@@ -1,3 +1,5 @@
+import type { SORTING_SETTINGS } from '../../config/sorting';
+
 /** Неизменяемые данные произведения в начале одного цикла сравнения. */
 export interface Item {
   id: string;
@@ -20,24 +22,17 @@ export interface EngineInput {
 /** Снимок оценки, ключа франшизы и жанров на начало сессии. */
 export type ItemHint = [score: number | null, franchise: string | null, genreIds?: string[]];
 
-/** Восстанавливает подсказку тайтла из метаданных сохранённой коллекции. */
-export type ItemHintLookup = (id: string) => ItemHint | undefined;
-
-/** Готовая база, сохранённая очередь, подсказки и стартовые группы из старых сессий. */
+/** Готовая база, очередь и подсказки, зафиксированные на начало сессии. */
 export interface SessionInput {
   known: string[][];
   pending: string[];
   queue: string[];
-  hints?: Record<string, ItemHint>;
+  hints: Record<string, ItemHint>;
   initialOpponents?: Record<string, string>;
-  pendingGroups?: string[][];
 }
 
-/** Версия алгоритма определяет воспроизводимую последовательность вопросов. */
-export type SortingAlgorithmVersion = 3 | 4 | 5 | 6;
-
 /** Позволяет воспроизвести очередь и алгоритм при восстановлении сессии. */
-export interface EngineOptions { sessionId?: string; random?: () => number; algorithmVersion?: SortingAlgorithmVersion }
+export interface EngineOptions { sessionId?: string; random?: () => number }
 
 /** Запись недавнего действия с номером, общим для сессии. */
 export interface SortingEvent {
@@ -85,10 +80,9 @@ export interface ComparisonCheckpoint {
 /** Вход, контрольное состояние и журнал для воспроизведения сессии. */
 export interface StoredSortingSession {
   schemaVersion: 2;
-  algorithmVersion: SortingAlgorithmVersion;
+  algorithmVersion: typeof SORTING_SETTINGS.algorithmVersion;
   sessionId: string;
   input: SessionInput;
-  replayAfter?: number; // Граница ответов, перенесённых из сессии с прежним поиском.
   history: SortingEvent[];
   checkpoint?: ComparisonCheckpoint;
 }

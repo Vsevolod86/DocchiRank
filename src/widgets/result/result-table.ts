@@ -1,6 +1,5 @@
 import { statusLabels, title } from '../../entities/anime/anime-card';
 import { compareReleaseDates } from '../../entities/collection/anime-metadata';
-import { listMedia } from '../../entities/collection/model';
 import { RATING_THRESHOLDS } from '../../entities/collection/ratings';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
 import type { Collection, Score } from '../../entities/collection/model';
@@ -33,11 +32,11 @@ interface ResultSection { score: Score | null; ranks: ResultRank[] }
 
 /** Показывает рейтинг в одной таблице с отдельными строками границ оценок. */
 export function resultTables(collection: Collection, fields: Readonly<AnimeDisplayFields>, { groups, complete, editable, grades, changes }: ResultViewData): string {
-    const animes = new Map(collection.animes.map(anime => [anime.id, anime]));
-    const entries = new Map(collection.entries.map(entry => [entry.animeId, entry]));
+    const works = new Map(collection.works.map(anime => [anime.id, anime]));
+    const entries = new Map(collection.entries.map(entry => [entry.workId, entry]));
     let position = 0;
     const ranks = groups.map((ids, index) => {
-        const ordered = ids.length > 1 ? [...ids].sort((left, right) => compareReleaseDates(animes.get(left)!, animes.get(right)!)) : ids;
+        const ordered = ids.length > 1 ? [...ids].sort((left, right) => compareReleaseDates(works.get(left)!, works.get(right)!)) : ids;
         const row = { ids: ordered, rank: index + 1, position, score: grades[ids[0]!] ?? null };
         position += ids.length;
         return row;
@@ -45,7 +44,7 @@ export function resultTables(collection: Collection, fields: Readonly<AnimeDispl
     const sections = resultSections(ranks, editable);
     const showTitles = fields.russianTitle || fields.originalTitle || fields.status;
     const columns = 4 + Number(showTitles) + Number(fields.communityScore) + Number(fields.userScore);
-    const statuses = statusLabels(listMedia(collection));
+    const statuses = statusLabels(collection.media);
     let boundary = 0;
     return `<div class="ordered-result"><div class="result-table-wrap" tabindex="0" role="region" aria-label="Таблица рейтинга"><table class="result-table">
       <thead><tr><th scope="col" class="result-number-column">№</th><th scope="col" class="result-cover-column"><span class="visually-hidden">Обложка</span></th>${showTitles ? '<th scope="col" class="result-title-column">Название</th>' : ''}${fields.communityScore ? '<th scope="col" class="result-score-column">Shikimori</th>' : ''}${fields.userScore ? '<th scope="col" class="result-score-column">Старая</th>' : ''}<th scope="col" class="result-new-score-column">Новая</th><th scope="col" class="result-review-column"><span class="visually-hidden">Пересмотреть место</span></th></tr></thead>
@@ -54,7 +53,7 @@ export function resultTables(collection: Collection, fields: Readonly<AnimeDispl
         const heading = ratingHeading(score, boundary, columns, key, ranks.length > 0, editable);
         boundary += ranks.reduce((count, row) => count + row.ids.length, 0);
         return heading + ranks.map(({ ids, rank, position }) => `<tbody class="result-rank-group" data-result-body="${key}" data-rating-position="${position}">${ids.map((id, index) => {
-            const anime = animes.get(id)!;
+            const anime = works.get(id)!;
             const entry = entries.get(id)!;
             const grade = grades[id];
             const change = changes.get(id);

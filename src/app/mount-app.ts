@@ -1,7 +1,6 @@
 import { COMPARISON_KEYS, SCREEN_DEFAULTS } from '../config/interface';
 import { canStartComparison } from '../entities/collection/comparison';
 import type { Collection, WorkGenre } from '../entities/collection/model';
-import { listMedia } from '../entities/collection/model';
 import { CollectionBackups, exportBackup } from '../features/backup/collection-backups';
 import { CollectionCommands } from '../features/collection/collection-commands';
 import { openGenreRanking, openGeneralRanking } from '../features/collection/genre-rankings';
@@ -208,13 +207,13 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       return;
     }
     if (target.dataset.action === 'cycle-filter') {
-      if (!cycleDisplayFilter(state.filters, target.dataset.filterGroup, target.dataset.filterValue, collection.animes)) return;
+      if (!cycleDisplayFilter(state.filters, target.dataset.filterGroup, target.dataset.filterValue, collection.works)) return;
       render();
       root.querySelector<HTMLButtonElement>(`[data-filter-group="${target.dataset.filterGroup}"][data-filter-value="${target.dataset.filterValue}"]`)?.focus({ preventScroll: true });
       return;
     }
     if (target.dataset.action === 'select-filter-group') {
-      if (toggleFilterGroup(state.filters, target.dataset.filterGroup, listMedia(collection), collection.animes)) render();
+      if (toggleFilterGroup(state.filters, target.dataset.filterGroup, collection.media, collection.works)) render();
       root.querySelector<HTMLButtonElement>(`[data-action="select-filter-group"][data-filter-group="${target.dataset.filterGroup}"]`)?.focus({ preventScroll: true });
       return;
     }
@@ -255,7 +254,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       return;
     }
     if (target.dataset.action === 'refresh') {
-      await imports.importProfile(collection.profile.nickname, listMedia(collection), collection);
+      await imports.importProfile(collection.profile.nickname, collection.media, collection);
       return;
     }
     if (target.dataset.action === 'select-all') {
@@ -434,7 +433,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   function restoreBackup(asCopy: boolean): void {
     const restored = backups.restore(asCopy);
     if (!restored) return;
-    state.filters = initialDisplayFilters(listMedia(restored));
+    state.filters = initialDisplayFilters(restored.media);
     imports.setMessage('Коллекция восстановлена.');
     openCollection(restored, true);
     render(true);
@@ -463,7 +462,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   function resumeSelection(): void {
     const stored = persistence.resumeCollection();
     if (!stored) return;
-    state.filters = initialDisplayFilters(listMedia(stored));
+    state.filters = initialDisplayFilters(stored.media);
     imports.resetFeedback(stored.session ? 'Сессия восстановлена.' : 'Набор восстановлен.');
     if (!openCollection(stored)) persistence.rememberOpened(stored);
     render(true);
@@ -474,7 +473,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const previousId = commands.collection?.id;
     commands.replaceCollection(collection);
     if (reason === 'update') return;
-    if (reason === 'restore' || previousId !== collection.id) state.filters = initialDisplayFilters(listMedia(collection));
+    if (reason === 'restore' || previousId !== collection.id) state.filters = initialDisplayFilters(collection.media);
     if (reason === 'restore' || previousId !== collection.id) {
       setRankingScenario(collection);
     }
@@ -736,7 +735,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if (!firstSelectionNoticeHandled && navigation.screen === 'selection' && !imports.status.loading
         && collection && collection.profile.source !== 'demo') {
       firstSelectionNoticeHandled = true;
-      showFirstSelectionNotice(root.querySelector<HTMLElement>('.selection-heading h1')!, listMedia(collection));
+      showFirstSelectionNotice(root.querySelector<HTMLElement>('.selection-heading h1')!, collection.media);
     }
   }
 

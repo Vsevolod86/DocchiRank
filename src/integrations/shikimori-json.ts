@@ -24,17 +24,17 @@ export function parseShikimoriExport(contents: string, fileName: string, importe
       id: fileName, nickname: fileName.replace(/\.json$/i, '').replace(/_(animes|mangas)$/i, '').trim() || 'Выгрузка Shikimori',
       url: null, source: 'shikimori-json',
     },
-    ...(media === 'manga' ? { media } : {}),
-    animes: [], entries: [],
+    media,
+    works: [], entries: [],
   };
   for (const row of rows) {
     const id = String(row.target_id);
-    result.animes.push({
+    result.works.push({
       id, name: row.target_title.trim(), russian: row.target_title_ru?.trim() || null,
       coverUrl: null, communityScore: null, url: `${SHIKIMORI_ORIGIN}/${media}s/${id}`,
     });
     result.entries.push({
-      id: `json:${id}`, animeId: id, status: row.status,
+      id: `json:${id}`, workId: id, status: row.status,
       originalScore: row.score === 0 ? null : row.score as Score, importedAt,
     });
   }

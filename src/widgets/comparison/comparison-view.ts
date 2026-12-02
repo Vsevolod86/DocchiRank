@@ -3,7 +3,6 @@ import { cover, renderAnimeCard, title } from '../../entities/anime/anime-card';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
 import { compareReleaseDates } from '../../entities/collection/anime-metadata';
 import type { Collection, ListEntry, Work } from '../../entities/collection/model';
-import { listMedia } from '../../entities/collection/model';
 import type { EngineView } from '../../entities/sorting/session';
 import { displayedComparison, oppositeAnswer } from '../../features/collection/collection-commands';
 import type { CollectionView } from '../../features/collection/collection-commands';
@@ -30,11 +29,11 @@ export function comparisonView(collection: Collection, state: ComparisonOptions)
     const revision = state.comparisonRevision;
     const complete = !revision && view.status === 'complete';
     const { pair: current, swapped } = displayedComparison(state);
-    const left = current && collection.animes.find(anime => anime.id === current.leftId);
-    const right = current && collection.animes.find(anime => anime.id === current.rightId);
+    const left = current && collection.works.find(anime => anime.id === current.leftId);
+    const right = current && collection.works.find(anime => anime.id === current.rightId);
     const groups = revision ? null : view.currentGroups;
-    const leftGroup = swapped ? groups?.right : groups?.left;
-    const rightGroup = swapped ? groups?.left : groups?.right;
+    const leftGroup = groups?.left;
+    const rightGroup = groups?.right;
     const hasGroup = (leftGroup?.length ?? 0) > 1 || (rightGroup?.length ?? 0) > 1;
     const disabled = state.comparisonConflict !== null || state.loading;
     const heading = revision ? 'Пересмотр ответа' : complete ? 'Сравнение завершено' : 'Что тебе понравилось больше?';
@@ -89,15 +88,15 @@ export function comparisonShortcuts({ sorting, comparisonRevision, comparisonCon
 /** Показывает сторону сравнения в выбранном режиме, сохраняя действие для всей группы. */
 function comparisonSide(anime: Work, members: string[] | undefined, collection: Collection, { displayFields, groupDisplay }: ComparisonOptions, side: 'left' | 'right', disabled: boolean): string {
     if (!members || members.length < 2) {
-        const entry = collection.entries.find(item => item.animeId === anime.id)!;
+        const entry = collection.entries.find(item => item.workId === anime.id)!;
         return comparisonCard(anime, entry, collection, displayFields, side, disabled);
     }
 
     const ids = new Set(members);
-    const works = collection.animes.filter(work => ids.has(work.id)).sort(compareReleaseDates);
+    const works = collection.works.filter(work => ids.has(work.id)).sort(compareReleaseDates);
     if (groupDisplay === 'list') return comparisonGroup(anime.id, works, displayFields, side, disabled);
 
-    const entries = new Map(collection.entries.map(entry => [entry.animeId, entry]));
+    const entries = new Map(collection.entries.map(entry => [entry.workId, entry]));
     const startIndex = works.findIndex(work => work.id === anime.id);
     const slides = works.map((work, index) =>
         `<div data-carousel-slide ${index === startIndex ? '' : 'hidden'}>${comparisonCard(work, entries.get(work.id)!, collection, displayFields, side, disabled, true)}</div>`);
@@ -123,7 +122,7 @@ function comparisonCard(anime: Work, entry: ListEntry, collection: Collection, f
     const sideLabel = side === 'left' ? 'слева' : 'справа';
     const label = carousel ? `Выбрать группу ${sideLabel}` : `Предпочитаю ${sideLabel}: ${title(anime)}`;
     return renderAnimeCard(anime, entry, {
-        tag: 'article', fields, media: listMedia(collection), comparison: true,
+        tag: 'article', fields, media: collection.media, comparison: true,
         attributes: carousel ? { 'data-carousel-work': anime.id } : { [`data-comparison-${side}`]: anime.id },
         action: `<button type="button" class="comparison-choice-button" data-action="answer" data-answer="${side}"
           aria-keyshortcuts="${escapeHtml(COMPARISON_KEYS[side].key)}"

@@ -8,8 +8,7 @@ export interface SelectionStore {
   set(selection: SavedSelection | null): boolean;
 }
 
-// Ключ сохраняет доступ к уже записанному указателю на коллекцию.
-const STORAGE_KEY = 'tiersort.selection';
+const STORAGE_KEY = 'docchirank.selection';
 
 /** Хранит ID последней коллекции в localStorage. */
 export class BrowserSelectionStore implements SelectionStore {

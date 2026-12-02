@@ -1,7 +1,7 @@
 import { DEFAULT_THEME } from '../config/interface';
 
 // Ключ сохраняет выбранную тему между версиями приложения.
-const themeKey = 'tiersort.theme';
+const themeKey = 'docchirank.theme';
 
 /** Применяет сохранённую тему к документу перед отрисовкой приложения. */
 export function restoreTheme(document: Document): void {

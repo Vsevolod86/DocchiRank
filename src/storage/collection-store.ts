@@ -89,7 +89,7 @@ export class BrowserCollectionStore implements CollectionStore {
       return 'failed';
     }
     const runtime = structuredClone(cached);
-    if (collection.profile.source === 'demo') runtime.animes = structuredClone(collection.animes);
+    if (collection.profile.source === 'demo') runtime.works = structuredClone(collection.works);
     this.collections.set(collection.id, runtime);
     if (collection.profile.source === 'demo') return 'saved';
     const database = this.database;
@@ -98,7 +98,7 @@ export class BrowserCollectionStore implements CollectionStore {
     const { id } = cached;
     const write = (this.writes.get(id) ?? Promise.resolve()).then(async (): Promise<CollectionSaveResult> => {
       try {
-        const result = await writeCollectionRecord(database, cached, this.revisions.get(id) ?? 0);
+        const result = await writeCollectionRecord(database, cached, this.revisions.get(id) ?? null);
         if (typeof result === 'string') return result;
         this.revisions.set(id, result.revision);
         return 'saved';
@@ -124,7 +124,7 @@ export class BrowserCollectionStore implements CollectionStore {
     try {
       await this.writes.get(id);
       if (this.database && collection.profile.source !== 'demo') {
-        const result = await deleteCollectionRecord(this.database, id, this.revisions.get(id) ?? 0);
+        const result = await deleteCollectionRecord(this.database, id, this.revisions.get(id) ?? null);
         if (result !== 'removed') return result;
       }
       this.collections.delete(id);

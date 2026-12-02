@@ -9,12 +9,12 @@ describe('JSON-выгрузка Shikimori', () => {
   it('читает названия, статусы и личные оценки без подстановки обложек или общего рейтинга', () => {
     const source = parseShikimoriExport(JSON.stringify([row()]), 'reader.86_animes.json', 'import-time');
     expect(source.profile).toEqual({ id: 'reader.86_animes.json', nickname: 'reader.86', url: null, source: 'shikimori-json' });
-    expect(source.animes).toEqual([{
+    expect(source.works).toEqual([{
       id: '35790', name: 'Tate no Yuusha no Nariagari', russian: 'Восхождение героя щита',
       url: 'https://shikimori.io/animes/35790', coverUrl: null, communityScore: null,
     }]);
     expect(source.entries).toEqual([{
-      id: 'json:35790', animeId: '35790', originalScore: 7, status: 'completed', importedAt: 'import-time',
+      id: 'json:35790', workId: '35790', originalScore: 7, status: 'completed', importedAt: 'import-time',
     }]);
   });
 
@@ -22,8 +22,8 @@ describe('JSON-выгрузка Shikimori', () => {
     expect(parseShikimoriExport('\uFEFF[]', 'empty.json').entries).toEqual([]);
     const source = parseShikimoriExport(JSON.stringify([{ ...row(), target_id: '35790', score: 0, target_title_ru: null }]), 'list.JSON');
     expect(source.entries[0]!.originalScore).toBeNull();
-    expect(source.animes[0]!.russian).toBeNull();
-    expect(parseShikimoriExport(JSON.stringify([{ ...row(), target_title_ru: '' }]), 'list.json').animes[0]!.russian).toBeNull();
+    expect(source.works[0]!.russian).toBeNull();
+    expect(parseShikimoriExport(JSON.stringify([{ ...row(), target_title_ru: '' }]), 'list.json').works[0]!.russian).toBeNull();
   });
 
   it('поддерживает все статусы и крайние оценки без потери записей', () => {
@@ -31,7 +31,7 @@ describe('JSON-выгрузка Shikimori', () => {
     const source = parseShikimoriExport(JSON.stringify(rows), 'list.json');
     expect(source.entries.map(entry => entry.status)).toEqual(LIST_STATUSES);
     expect(source.entries.map(entry => entry.originalScore)).toEqual([1, 10, 1, 10, 1, 10]);
-    expect(source.animes).toHaveLength(rows.length);
+    expect(source.works).toHaveLength(rows.length);
   });
 
   it.each(['{', '{}', 'null', '{"schemaVersion":1,"collections":[]}'])('отклоняет повреждённый JSON и другой формат: %s', contents => {

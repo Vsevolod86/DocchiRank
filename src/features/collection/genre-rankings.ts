@@ -1,6 +1,5 @@
 import { createCollection } from '../../entities/collection/collection';
 import { genreOptions } from '../../entities/collection/genres';
-import { listMedia } from '../../entities/collection/model';
 import { mergeImportedList } from '../../entities/collection/reimport';
 import type { Collection, SourceSnapshot } from '../../entities/collection/model';
 import type { CollectionStore } from '../../storage/collection-store';
@@ -10,7 +9,7 @@ export function openGenreRanking(store: CollectionStore, current: Collection, ge
   preferredRankingId?: string): Collection | null {
   if (current.genreRanking?.genre.id === genreId) return current;
   const sourceCollectionId = current.genreRanking?.sourceCollectionId ?? current.id;
-  const genre = genreOptions(current.animes).find(option => option.id === genreId);
+  const genre = genreOptions(current.works).find(option => option.id === genreId);
   if (!genre) return null;
 
   const id = `genre:${genreId}:${sourceCollectionId}`;
@@ -37,11 +36,11 @@ export function openGeneralRanking(store: CollectionStore, current: Collection):
 }
 
 /** Отделяет исходные данные от состояния рейтинга, чтобы у сохранений были свои оценки и журнал. */
-function sourceSnapshot({ profile, media, animes, entries }: Collection): SourceSnapshot {
-  return { profile, ...(media ? { media } : {}), animes, entries };
+function sourceSnapshot({ profile, media, works, entries }: Collection): SourceSnapshot {
+  return { profile, media, works, entries };
 }
 
 /** Сверяет источник и категорию при переходе из восстановленной резервной копии. */
 function sameList(left: Collection, right: Collection): boolean {
-  return left.profile.id === right.profile.id && left.profile.source === right.profile.source && listMedia(left) === listMedia(right);
+  return left.profile.id === right.profile.id && left.profile.source === right.profile.source && left.media === right.media;
 }

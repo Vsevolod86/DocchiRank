@@ -3,7 +3,6 @@ import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
 import type { Collection, ListEntry, ListMedia, Work, WorkGenre } from '../../entities/collection/model';
 import { COMPARISON_MINIMUM_HINT } from '../../entities/collection/comparison';
 import { genreOptions } from '../../entities/collection/genres';
-import { listMedia } from '../../entities/collection/model';
 import { COMPARISON_SCENARIOS } from '../../features/collection/comparison-scenarios';
 import type { ComparisonScenario } from '../../features/collection/comparison-scenarios';
 import { collectionSummary, importError } from '../../features/import-list/import-feedback';
@@ -33,10 +32,10 @@ export interface SelectionViewOptions {
 
 /** Показывает доступные произведения с независимыми флажками выбора. */
 export function selectionView(collection: Collection, state: SelectionViewOptions, canCompare: boolean): string {
-    const media = listMedia(collection);
+    const media = collection.media;
     const details = selectionDetails(collection, state.filters, state.scenario);
     const entries = sortEntries(collection, details.entries, state.listSort);
-    const animes = new Map(collection.animes.map(anime => [anime.id, anime]));
+    const works = new Map(collection.works.map(anime => [anime.id, anime]));
     const refresh = collection.profile.source === 'shikimori' ? renderButton({
         label: 'Обновить список', variant: 'icon', disabled: state.import.loading,
         attributes: { 'data-action': 'refresh', title: 'Обновить список' },
@@ -57,7 +56,7 @@ export function selectionView(collection: Collection, state: SelectionViewOption
     ${entries.length === 0 ? `<p class="empty-state">${state.scenario === 'genre' && !collection.genreRanking ? 'Выбери жанр в карточке выше.'
         : collection.entries.length === 0 ? 'Список пока пуст.' : 'Нет произведений по заданным фильтрам.'}</p>` : ''}
     ${state.cardLayout === 'list' ? selectionTable(collection, entries, state) : `<div id="anime-cards" class="anime-grid ${state.cardLayout}">${entries.map(entry => {
-        const anime = animes.get(entry.animeId)!;
+        const anime = works.get(entry.workId)!;
         return selectionCard(anime, entry, {
             fields: state.displayFields, media,
             selected: details.selected.has(anime.id), disabled: state.import.loading,
@@ -109,7 +108,7 @@ function scenarioCards(collection: Collection, state: SelectionViewOptions, canC
 /** Открывает список всех жанров коллекции и показывает число тайтлов каждого жанра. */
 function genrePicker(collection: Collection, state: SelectionViewOptions): string {
     const genre = state.selectedGenre;
-    const options = state.genrePickerOpen ? genreOptions(collection.animes) : [];
+    const options = state.genrePickerOpen ? genreOptions(collection.works) : [];
     return `<div class="scenario-genre-picker">
       ${renderButton({
         label: genre?.name ?? 'Выбрать жанр', variant: 'secondary', disabled: state.import.loading,
@@ -147,8 +146,8 @@ function animeSelectionInput(anime: Work, checked: boolean, disabled: boolean, i
 
 /** Показывает выбор произведений в таблице без обложек. */
 function selectionTable(collection: Collection, entries: ListEntry[], state: SelectionViewOptions): string {
-    const statuses = statusLabels(listMedia(collection));
-    const animes = new Map(collection.animes.map(anime => [anime.id, anime]));
+    const statuses = statusLabels(collection.media);
+    const works = new Map(collection.works.map(anime => [anime.id, anime]));
     const selected = new Set(collection.selectedIds);
     const fields = state.displayFields;
     return `<div id="anime-cards" class="anime-table-wrap" role="region" aria-label="Список тайтлов" tabindex="0">
@@ -156,7 +155,7 @@ function selectionTable(collection: Collection, entries: ListEntry[], state: Sel
       <colgroup><col class="table-selection"><col>${fields.status ? '<col class="table-status">' : ''}${fields.userScore ? '<col class="table-score">' : ''}${fields.communityScore ? '<col class="table-community-score">' : ''}</colgroup>
       <thead><tr><th scope="col" aria-label="Выбор"></th>${sortColumn('alphabet', 'Название', state)}${fields.status ? sortColumn('status', 'Статус', state) : ''}${fields.userScore ? sortColumn('my-score', 'Моя оценка', state) : ''}${fields.communityScore ? sortColumn('community-score', 'Оценка Shikimori', state) : ''}</tr></thead>
       <tbody>${entries.map(entry => {
-        const anime = animes.get(entry.animeId)!;
+        const anime = works.get(entry.workId)!;
         return `<tr class="anime-row ${selected.has(anime.id) ? 'selected' : ''}" data-anime="${escapeHtml(anime.id)}" title="${escapeHtml(title(anime))}">
           <td>${animeSelectionInput(anime, selected.has(anime.id), state.import.loading, `list-anime-${anime.id}`)}</td>
           <th scope="row"><div class="table-title"><label for="list-anime-${escapeHtml(anime.id)}">${fields.russianTitle ? `<span data-card-field="russianTitle">${escapeHtml(title(anime))}</span>` : ''}${fields.originalTitle && (!fields.russianTitle || anime.name !== title(anime)) ? `<span class="table-original-title" data-card-field="originalTitle" lang="en">${escapeHtml(anime.name)}</span>` : ''}</label>${fields.shikimoriLink ? cardLink(anime) : ''}</div></th>

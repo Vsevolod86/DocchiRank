@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listMedia } from '../entities/collection/model';
 import type { ListMedia, SourceSnapshot } from '../entities/collection/model';
 import { ShikimoriSource } from './shikimori';
 
@@ -28,18 +27,18 @@ describe('импорт Shikimori', () => {
     const onProfileVerified = vi.fn(() => expect(fetcher).toHaveBeenCalledTimes(1));
     const result = await finish(new ShikimoriSource(fetcher).load('123', { media, onProfileVerified }));
     expect(onProfileVerified).toHaveBeenCalledExactlyOnceWith({ ...profile, id: '1', source: 'shikimori' });
-    expect(listMedia(result)).toBe(media);
+    expect(result.media).toBe(media);
     expect(result.entries).toHaveLength(51);
-    expect(new Set(result.entries.map(entry => entry.animeId)).size).toBe(51);
+    expect(new Set(result.entries.map(entry => entry.workId)).size).toBe(51);
     expect(result.entries[0]!.originalScore).toBeNull();
-    expect(result.animes[0]).toMatchObject({
+    expect(result.works[0]).toMatchObject({
       communityScore: 8.76, kind: media === 'manga' ? 'light_novel' : 'tv',
       url: `https://shikimori.io/${media === 'manga' ? 'ranobe' : 'animes'}/1`,
       coverUrl: 'https://shikimori.io/posters/1.jpg', franchise: 'example-series',
       releaseDate: media === 'manga' ? '2005-02' : '2005-02-06',
       genres: [{ id: '8', name: 'Драма' }],
     });
-    expect(result.animes[1]!.coverUrl).toBeNull();
+    expect(result.works[1]!.coverUrl).toBeNull();
     expect(fetcher).toHaveBeenCalledTimes(4);
     expect(String(fetcher.mock.calls[0]![0])).toContain('/123?is_nickname=1');
     expect(String(fetcher.mock.calls[1]![0])).toContain(`/api/users/1/${media}_rates?`);

@@ -47,7 +47,7 @@ export function resultTables(collection: Collection, fields: Readonly<AnimeDispl
     const statuses = statusLabels(collection.media);
     let boundary = 0;
     return `<div class="ordered-result"><div class="result-table-wrap" tabindex="0" role="region" aria-label="Таблица рейтинга"><table class="result-table">
-      <thead><tr><th scope="col" class="result-number-column">№</th><th scope="col" class="result-cover-column"><span class="visually-hidden">Обложка</span></th>${showTitles ? '<th scope="col" class="result-title-column">Название</th>' : ''}${fields.communityScore ? '<th scope="col" class="result-score-column">Shikimori</th>' : ''}${fields.userScore ? '<th scope="col" class="result-score-column">Старая</th>' : ''}<th scope="col" class="result-new-score-column">Новая</th><th scope="col" class="result-review-column"><span class="visually-hidden">Пересмотреть место</span></th></tr></thead>
+      <thead><tr><th scope="col" class="result-number-column">№</th><th scope="col" class="result-cover-column"><span class="visually-hidden">Обложка</span></th>${showTitles ? '<th scope="col" class="result-title-column">Название</th>' : ''}${fields.userScore ? '<th scope="col" class="result-score-column">Старая</th>' : ''}<th scope="col" class="result-new-score-column">Новая</th>${fields.communityScore ? '<th scope="col" class="result-community-column">Shikimori</th>' : ''}<th scope="col" class="result-review-column"><span class="visually-hidden">Пересмотреть место</span></th></tr></thead>
       ${sections.map(({ score, ranks }, index) => {
         const key = editable ? String(score ?? 'unrated') : `section-${index}`;
         const heading = ratingHeading(score, boundary, columns, key, ranks.length > 0, editable);
@@ -61,6 +61,7 @@ export function resultTables(collection: Collection, fields: Readonly<AnimeDispl
             return `<tr data-ordered-id="${escapeHtml(id)}" title="${russian}">${index === 0 ? `<th scope="rowgroup" rowspan="${ids.length}" class="result-rank">${rank}</th>` : ''}
           ${workTableCells(anime, entry, fields, statuses)}
           <td><span class="result-score-badge" ${change === undefined ? '' : `data-rating-change="${change}"`}>${grade ?? '—'}</span></td>
+          ${fields.communityScore ? `<td class="result-numeric" data-card-field="communityScore">${anime.communityScore ?? '—'}</td>` : ''}
           <td>${complete ? renderButton({
                 label: `Пересмотреть место: ${title(anime)}`, variant: 'icon', className: 'result-review-button primary',
                 iconPaths: '<path d="M8 20V4m-3 3 3-3 3 3M16 4v16m-3-3 3 3 3-3"/>',

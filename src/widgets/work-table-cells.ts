@@ -15,6 +15,5 @@ export function workTableCells(work: Work, entry: ListEntry, fields: Readonly<An
       ${primary === null ? '' : `<span class="result-primary-title" data-card-field="${hasRussian ? 'russianTitle' : 'originalTitle'}" ${hasRussian ? '' : 'lang="en"'}>${heading}</span>`}
       ${hasRussian && fields.originalTitle && work.name !== work.russian ? `<span class="result-secondary-title" lang="en" data-card-field="originalTitle">${escapeHtml(work.name)}</span>` : ''}
       ${fields.status ? `<small data-card-field="status">${entry.status ? statuses[entry.status] : 'Статус неизвестен'}</small>` : ''}</td>` : ''}
-    ${fields.communityScore ? `<td class="result-numeric" data-card-field="communityScore">${work.communityScore ?? '—'}</td>` : ''}
     ${fields.userScore ? `<td class="result-numeric" data-card-field="userScore">${entry.originalScore ?? '—'}</td>` : ''}`;
 }

@@ -26,14 +26,14 @@ export function importView(state: ImportViewOptions, importIcon: string): string
     const feedbackInProfile = method === 'profile' && state.import.method === 'profile';
     const loadLabel = loading ? 'Проверка ника…' : feedbackInProfile && state.import.error ? 'Повторить загрузку' : 'Загрузить список';
     return `<section class="intro">
-    <h1 tabindex="-1">Упорядочи тайтлы по своим предпочтениям</h1>
-    <p class="lead">Сравнивай аниме, мангу или ранобэ попарно. DocchiRank соберёт из ответов твой личный рейтинг.<br class="desktop-break"> Тайтл выше в списке получит такую же оценку или выше, чем тайтл ниже.</p>
+    <h1 tabindex="-1">Узнай, как ты на самом деле оцениваешь тайтлы</h1>
+    <p class="lead">Всегда ли тайтл, которому ты поставил девятку, нравится тебе больше того, которому ты поставил восьмёрку?<br class="desktop-break"> Сравнивай тайтлы попарно, а DocchiRank предложит оценки на основе твоих предпочтений.</p>
     <div class="import-grid">
       ${renderCard({
         className: 'import-card demo-panel', attributes: { 'aria-labelledby': 'demo-title' }, contentMarkup: `
         <span class="panel-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m10 8 6 4-6 4Z"/></svg></span>
         <h2 id="demo-title" class="card-title">Демонстрация</h2>
-        <p>Попробуй сравнение на девяти аниме из каталога Shikimori.</p>
+        <p>Сравни девять аниме и посмотри, какие оценки получатся.</p>
         <div class="import-card-footer">
         <p class="small muted">Без подключения к аккаунту</p>
         ${renderButton({ label: 'Открыть демонстрацию', variant: 'primary', disabled: loading, attributes: { 'data-action': 'load-demo' } })}

@@ -27,6 +27,11 @@ p {
     margin-top: 0;
 }
 
+h1,
+h2 {
+    text-wrap: balance;
+}
+
 h1 {
     font-size: clamp(1.9rem, 3vw, 2.5rem);
     line-height: 1.15;
@@ -54,6 +59,7 @@ svg {
 }
 
 .lead {
+    text-wrap: pretty;
     color: var(--muted);
     font-size: 1.05rem;
     margin-bottom: 2rem;
@@ -1585,7 +1591,7 @@ svg {
     }
 
     .intro h1 {
-        font-size: 2.6rem;
+        font-size: clamp(1.9rem, 8vw, 2.6rem);
     }
 
     .desktop-break {
@@ -1653,5 +1659,25 @@ svg {
     .comparison-pair-actions .button {
         flex: 1;
         padding: .7rem;
+    }
+}
+
+@media (max-width: 640px) {
+    .intro .lead {
+        margin-bottom: 1rem;
+        font-size: 1rem;
+        line-height: 1.5;
+    }
+
+    .import-grid {
+        margin-top: 1rem;
+    }
+
+    .import-card {
+        min-height: auto;
+    }
+
+    .import-card .panel-icon {
+        margin-bottom: .75rem;
     }
 }

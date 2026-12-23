@@ -127,7 +127,7 @@
 .result-table tbody:last-child :is(tr:last-child td, .result-rank) { border-bottom: 0; }
 .result-number-column { width: 2.6rem; }
 .result-cover-column { width: 3.2rem; }
-.result-score-column { width: 4rem; }
+.result-score-column, .result-community-column { width: 4rem; }
 .result-new-score-column { width: 4.1rem; }
 .result-review-column { width: 3rem; }
 .result-rank { color: var(--muted); font-size: .75rem; font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -192,3 +192,20 @@
     padding: .25rem;
 }
 .result-review-button svg { width: 1rem; height: 1rem; }
+
+@container (max-width: 38rem) {
+    .ordered-result .result-table {
+        min-width: 22.5rem;
+    }
+
+    .result-table :is(th, td) {
+        padding-inline: .2rem;
+    }
+
+    .result-number-column { width: 2rem; }
+    .result-cover-column { width: 2.75rem; }
+    .result-score-column { width: 3rem; }
+    .result-new-score-column { width: 2.75rem; }
+    .result-community-column { width: 4rem; }
+    .result-review-column { width: 2.5rem; }
+}

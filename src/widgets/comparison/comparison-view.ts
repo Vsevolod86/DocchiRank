@@ -43,7 +43,7 @@ export function comparisonView(collection: Collection, state: ComparisonOptions)
     const preferred = previous === 'left' ? left : right;
     const previousAnswer = previous === 'tie' ? 'одинаково' : preferred ? title(preferred) : '—';
     const lead = revision ? `Прежний ответ — ${escapeHtml(previousAnswer)}. Выбери другой ответ для этой пары.`
-        : complete ? 'Все тайтлы из сравнения размещены.'
+        : complete ? 'Твой рейтинг готов! Посмотри, какие оценки получились.'
             : hasGroup ? 'Выбери сторону или поставь все эти тайтлы на одно место.'
                 : 'Выбери карточку или поставь оба тайтла на одно место.';
     return `<section class="comparison-section">

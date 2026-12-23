@@ -48,7 +48,7 @@ export function selectionView(collection: Collection, state: SelectionViewOption
     <header class="selection-heading">
       ${collectionSummary(collection.profile.nickname, state.import, 'Набор загружен.', refresh)}
       ${importError(state.import)}
-      <h1 tabindex="-1">Что будем сравнивать?</h1><p class="lead">Выбери ${media === 'manga' ? 'мангу и ранобэ' : 'аниме'} для своего рейтинга.</p>
+      <h1 tabindex="-1">Что будем сравнивать?</h1><p class="lead">Выбери ${media === 'manga' ? 'мангу и ранобэ' : 'аниме'}, которые хочешь оценить или переоценить.</p>
     </header>
     ${scenarioCards(collection, state, canCompare)}
     ${state.comparisonError ? `<p class="import-error" role="alert">${escapeHtml(state.comparisonError)}</p>` : ''}

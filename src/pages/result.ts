@@ -31,7 +31,7 @@ export function resultPage(collection: Collection, { data, displayFields, feedba
   const exportControl = collection.profile.source === 'demo'
     ? null : shikimoriExportButton(!feedback.comparisonConflict && canExportShikimori(collection, data));
   return {
-    content: resultView(collection, feedback, data.complete),
+    content: resultView(collection, feedback, data),
     ...(distribution ? { mobileDistribution: distribution } : {}),
     ...(statistics ? { mobileStatistics: statistics } : {}),
     details: [

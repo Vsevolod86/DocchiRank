@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="72" viewBox="0 0 800 72" role="img">
+  <title>После выбора H отсеиваются тайтлы от A до H.</title>
+  <style>
+    :root { --ink:#1f2328; --tile:#f6f8fa; --line:#d1d9e0 }
+    @media (prefers-color-scheme:dark) {
+      :root { --ink:#f0f6fc; --tile:#212830; --line:#3d444d }
+    }
+    text { font:600 21px Consolas,monospace; text-anchor:middle; fill:var(--ink) }
+    rect { fill:var(--tile); stroke:var(--line) }
+    .chosen rect { fill:#1a7f37; stroke:#1a7f37 }
+    .chosen text { fill:white }
+    .cut rect { fill:#ffedd5; stroke:#e58a37 }
+    .cut text { fill:#953e00 }
+    @media (prefers-color-scheme:dark) {
+      .cut rect { fill:#542a10; stroke:#d98037 }
+      .cut text { fill:#ffbd80 }
+    }
+  </style>
+  <g><rect x="2" y="12" width="40" height="48" rx="5"/><text x="22" y="43">X</text></g>
+  <text x="62" y="42" style="font:17px Segoe UI,sans-serif">или</text>
+  <g class="chosen"><rect x="82" y="12" width="40" height="48" rx="5"/><text x="102" y="43">H</text></g>
+  <path d="M134 36h22m-7-7 7 7-7 7" stroke="var(--ink)" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <g class="cut"><rect x="186" y="18" width="26" height="36" rx="5"/><text x="199" y="43">A</text></g>
+  <g class="cut"><rect x="219" y="18" width="26" height="36" rx="5"/><text x="232" y="43">B</text></g>
+  <g class="cut"><rect x="252" y="18" width="26" height="36" rx="5"/><text x="265" y="43">C</text></g>
+  <g class="cut"><rect x="285" y="18" width="26" height="36" rx="5"/><text x="298" y="43">D</text></g>
+  <g class="cut"><rect x="318" y="18" width="26" height="36" rx="5"/><text x="331" y="43">E</text></g>
+  <g class="cut"><rect x="351" y="18" width="26" height="36" rx="5"/><text x="364" y="43">F</text></g>
+  <g class="cut"><rect x="384" y="18" width="26" height="36" rx="5"/><text x="397" y="43">G</text></g>
+  <g class="cut"><rect x="417" y="18" width="26" height="36" rx="5"/><text x="430" y="43">H</text></g>
+  <g><rect x="450" y="18" width="26" height="36" rx="5"/><text x="463" y="43">I</text></g>
+  <g><rect x="483" y="18" width="26" height="36" rx="5"/><text x="496" y="43">J</text></g>
+  <g><rect x="516" y="18" width="26" height="36" rx="5"/><text x="529" y="43">K</text></g>
+  <g><rect x="549" y="18" width="26" height="36" rx="5"/><text x="562" y="43">L</text></g>
+  <g><rect x="582" y="18" width="26" height="36" rx="5"/><text x="595" y="43">M</text></g>
+  <g><rect x="615" y="18" width="26" height="36" rx="5"/><text x="628" y="43">N</text></g>
+  <g><rect x="648" y="18" width="26" height="36" rx="5"/><text x="661" y="43">O</text></g>
+  <g><rect x="681" y="18" width="26" height="36" rx="5"/><text x="694" y="43">P</text></g>
+  <g><rect x="714" y="18" width="26" height="36" rx="5"/><text x="727" y="43">Q</text></g>
+  <g><rect x="747" y="18" width="26" height="36" rx="5"/><text x="760" y="43">R</text></g>
+</svg>

@@ -14,6 +14,7 @@ import type { PanelGroup } from '../widgets/panel-group-toggle';
 export interface ScreenPreferences {
   cardLayout: 'compact' | 'large' | 'list';
   displayFields: AnimeDisplayFields;
+  showCommonTags: boolean;
   groupDisplay: GroupDisplay;
   filters: DisplayFilters;
   listSort: ListSort;

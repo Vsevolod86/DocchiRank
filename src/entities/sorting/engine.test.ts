@@ -119,7 +119,7 @@ describe('сортировка вставками', () => {
   });
 
   it.each([
-    { size: 9, knownCount: 24, edgeId: 5, expectedId: '6' },
+    { size: 9, knownCount: 24, edgeId: 5, expectedId: '5' },
     { size: 10, knownCount: 27, edgeId: 6, expectedId: '6' },
     { size: 11, knownCount: 29, edgeId: 6, expectedId: '6' },
     { size: 16, knownCount: 41, edgeId: 8, expectedId: '8' },
@@ -136,6 +136,18 @@ describe('сортировка вставками', () => {
     expect(engine.getView().current?.rightId).toBe(String(size + 2));
     expect(engine.answer('left').ok).toBe(true);
     expect(engine.getView().current?.rightId).toBe(expectedId);
+  });
+
+  it.each([
+    { size: 4, expected: '3' },
+    { size: 5, expected: '4' },
+    { size: 6, expected: '4' },
+  ])('уточняет опору по правому соседу только начиная с пяти позиций (N = $size)', ({ size, expected }) => {
+    const known = Array.from({ length: size }, (_, i) => [item(i + 1)]);
+    known[3]![0]!.tagIds = ['action'];
+    const pending = [{ ...item(90), tagIds: ['action'] }];
+    const engine = new PairwiseSorterEngine({ known, pending, initialOpponents: { '90': '3' } });
+    expect(engine.getView().current?.rightId).toBe(expected);
   });
 
   it('выбирает участника группы по доле совпавших жанров и восстанавливает этот выбор', () => {

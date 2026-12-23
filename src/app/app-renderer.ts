@@ -210,7 +210,7 @@ export class AppRenderer {
             this.content.innerHTML = view.content;
             this.restoreScenarioScroll(scenarioScrollLeft, activeScenario);
             this.animeCardTitles = observeAnimeCardTitles(this.content);
-            this.stopComparisonCarousels = startComparisonCarousels(this.content);
+            this.stopComparisonCarousels = startComparisonCarousels(this.content, view.comparisonWorks);
         }
         for (const detail of view.details) {
             if (replaceContent || previous?.details.find(item => item.id === detail.id)?.markup !== detail.markup) {

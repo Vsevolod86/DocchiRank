@@ -1198,6 +1198,30 @@ svg {
     margin: 1.5rem auto;
 }
 
+.comparison-tags {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .375rem;
+    min-height: 1.625rem;
+}
+
+.comparison-tag {
+    padding: .1875rem .625rem;
+    border-radius: 1rem;
+    font-size: .875rem;
+    line-height: 1.25rem;
+    overflow-wrap: anywhere;
+    color: var(--accent);
+    background: var(--accent-surface);
+}
+
+.comparison-tag.theme {
+    color: var(--text-secondary);
+    background: var(--surface-muted);
+}
+
 .comparison-choice {
     display: block;
     width: 100%;

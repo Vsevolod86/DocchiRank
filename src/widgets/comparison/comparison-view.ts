@@ -2,6 +2,7 @@ import { COMPARISON_KEYS } from '../../config/interface';
 import { cover, renderAnimeCard, title } from '../../entities/anime/anime-card';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
 import { compareReleaseDates } from '../../entities/collection/anime-metadata';
+import { tagOptions } from '../../entities/collection/genres';
 import type { Collection, ListEntry, Work } from '../../entities/collection/model';
 import type { EngineView } from '../../entities/sorting/session';
 import { displayedComparison, oppositeAnswer } from '../../features/collection/collection-commands';
@@ -17,6 +18,7 @@ const groupCount = new Intl.PluralRules('ru');
 /** Сравниваемая пара, состояние пересмотра и настройки карточек сравнения. */
 export type ComparisonOptions = Pick<CollectionView, 'sorting' | 'comparisonError' | 'comparisonRevision' | 'comparisonConflict'> & {
     displayFields: Readonly<AnimeDisplayFields>;
+    showCommonTags: boolean;
     groupDisplay: GroupDisplay;
     loading: boolean;
 };
@@ -69,12 +71,25 @@ export function comparisonView(collection: Collection, state: ComparisonOptions)
             title: view.canSkip ? 'Показать другое сравнение, сохранив оба тайтла в наборе' : 'Другого сравнения сейчас нет',
         },
     })}</div>
+      ${state.showCommonTags ? `<div class="comparison-tags" role="group" aria-label="Общие жанры и темы">
+        ${commonTags(state.groupDisplay === 'list' && hasGroup
+            ? collection.works.filter(work => leftGroup?.includes(work.id) || rightGroup?.includes(work.id)
+                || work === left || work === right)
+            : [left, right])}
+      </div>` : ''}
     </div>` : ''}
     ${revision ? (state.comparisonConflict ? '' : `<div class="comparison-actions comparison-bottom-actions">
         ${renderButton({ label: 'Отменить пересмотр', variant: 'secondary', attributes: { 'data-action': 'cancel-revision' } })}</div>`)
             : `<div class="comparison-actions comparison-bottom-actions">${undoComparisonButton(!view.canUndo || disabled, COMPARISON_KEYS.undo.key)}
       ${editSelectionButton(collection, 'text')}</div>`}
   </section>`;
+}
+
+/** Выводит только теги, которые есть у каждого показанного тайтла. */
+export function commonTags(works: Work[]): string {
+    return (['genre', 'theme'] as const).flatMap(kind => tagOptions(works, kind)
+        .filter(tag => tag.count === works.length)
+        .map(tag => `<span class="comparison-tag ${kind}">${escapeHtml(tag.name)}</span>`)).join('');
 }
 
 /** Показывает подсказку для текущей пары с учётом режима сравнения. */

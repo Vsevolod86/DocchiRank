@@ -29,6 +29,7 @@ const KIND_LABELS: Record<KindFilter, string> = {
 export interface SettingsOptions {
     collapsedGroups: Readonly<Record<PanelGroup, boolean>>;
     displayFields: Readonly<AnimeDisplayFields>;
+    showCommonTags?: boolean;
     groupDisplay?: GroupDisplay;
     filters: DisplayFilters;
     listSort: ListSort;
@@ -57,6 +58,9 @@ function displaySettings(state: SettingsOptions): string {
     ${fields.map(([key, caption]) => `<label>${renderInput({
         type: 'checkbox', name: 'display-field', value: key, checked: state.displayFields[key], disabled: state.loading,
     })}${caption}</label>`).join('')}
+    ${state.showCommonTags === undefined ? '' : `<label>${renderInput({
+        type: 'checkbox', name: 'show-common-tags', checked: state.showCommonTags, disabled: state.loading,
+    })}Общие жанры и темы</label>`}
     ${state.groupDisplay ? groupDisplayOptions(state.groupDisplay, state.loading) : ''}
     </div></section>`;
 }

@@ -1,3 +1,5 @@
+import type { Work } from '../../entities/collection/model';
+import { commonTags } from './comparison-view';
 import { COMPARISON_SWIPE, INTERFACE_TIMING } from '../../config/interface';
 
 /** Запоминает начало касания и отличие перетаскивания от нажатия. */
@@ -10,17 +12,30 @@ interface GroupTouch {
 }
 
 /** Подключает управление карточками группы до смены текущей пары. */
-export function startComparisonCarousels(container: HTMLElement): (() => void) | null {
+export function startComparisonCarousels(container: HTMLElement, works: Work[]): (() => void) | null {
     const cards = container.querySelectorAll<HTMLElement>('[data-comparison-carousel]');
     if (!cards.length) return null;
 
     const events = new AbortController();
-    for (const card of cards) bindCarousel(card, events.signal);
+    const tags = container.querySelector<HTMLElement>('.comparison-tags');
+    for (const card of cards) bindCarousel(card, events.signal, refreshTags);
+
+    /** Учитывает видимый слайд каждой стороны, включая ручной просмотр. */
+    function refreshTags(): void {
+        if (!tags) return;
+        const ids = ['left', 'right'].map(side => {
+            const card = container.querySelector<HTMLElement>(`[data-comparison-${side}]`)!;
+            const visible = card.querySelector<HTMLElement>('[data-carousel-slide]:not([hidden]) [data-carousel-work]');
+            return visible?.dataset.carouselWork ?? card.getAttribute(`data-comparison-${side}`);
+        });
+        tags.innerHTML = commonTags(works.filter(work => ids.includes(work.id)));
+    }
+
     return () => events.abort();
 }
 
 /** Синхронизирует превью мышью, свайпы и автоперелистывание группы. */
-function bindCarousel(card: HTMLElement, signal: AbortSignal): void {
+function bindCarousel(card: HTMLElement, signal: AbortSignal, refreshTags: () => void): void {
     const slides = card.querySelectorAll<HTMLElement>('[data-carousel-slide]');
     const position = card.querySelector<HTMLElement>('.comparison-carousel-position')!;
     const pause = card.querySelector<HTMLButtonElement>('.comparison-carousel-pause');
@@ -137,6 +152,7 @@ function bindCarousel(card: HTMLElement, signal: AbortSignal): void {
         index = next;
         slides[index]!.hidden = false;
         position.textContent = String(index + 1);
+        refreshTags();
         prepareCovers();
     }
 

@@ -140,9 +140,10 @@ function weightedHintScore({ userScore, communityScore }: Item): number | null {
   return userScoreWeight * userScore + (1 - userScoreWeight) * communityScore;
 }
 
-/** Возвращает число позиций в симметричном окне или ноль, если интервал слишком мал. */
+/** Возвращает ширину окна до обрезки по границам интервала поиска. */
 export function tagWindowWidth(size: number): number {
   if (size < INSERTION_SETTINGS.tagProbeMinInterval) return 0;
+  if (size < INSERTION_SETTINGS.adaptiveTagInterval) return 3;
   const root = Math.floor(Math.sqrt(size));
   return root % 2 === size % 2 ? root : root - 1;
 }
@@ -167,7 +168,8 @@ function tagSearchBound(size: number): number {
   let steps = 0;
   while (size > 0) {
     const width = tagWindowWidth(size);
-    size = width ? (size + width) / 2 - 1 : Math.floor(size / 2);
+    // При разной чётности окна и интервала учитываем большую из двух оставшихся частей.
+    size = width ? Math.ceil((size + width) / 2) - 1 : Math.floor(size / 2);
     steps += 1;
   }
   return steps;

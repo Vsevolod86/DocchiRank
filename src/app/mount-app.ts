@@ -571,6 +571,13 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       applyScoreBound(scoreBound, input.valueAsNumber);
       return;
     }
+    if (input.name === 'show-common-tags' && navigation.screen === 'comparison') {
+      state.showCommonTags = input.checked;
+      const inDialog = input.closest('dialog');
+      render();
+      inDialog?.querySelector<HTMLInputElement>('[name="show-common-tags"]')?.focus({ preventScroll: true });
+      return;
+    }
     if (input.name === 'display-field') {
       const field = input.value;
       if (field !== 'russianTitle' && field !== 'originalTitle' && field !== 'status' && field !== 'userScore' && field !== 'communityScore' && field !== 'shikimoriLink') return;

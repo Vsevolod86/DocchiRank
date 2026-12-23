@@ -199,7 +199,7 @@ describe('постоянные коллекции и резервная копи
     const saved = JSON.parse(backup).collection;
     expect(saved.orderedIds).toBeUndefined();
     expect(saved.session.progress).toBeUndefined();
-    expect(saved.session.algorithmVersion).toBe(6);
+    expect(saved.session.algorithmVersion).toBe(7);
     expect(saved.session.input).toEqual({
       known: [], pending: ['1', '2', '3', '4'], queue: ['2', '3', '4', '1'],
       hints: { '1': [8.8, 'initial-series', ['8', 'theme:40']], '2': [4.8, null], '3': [8.8, null], '4': [8.8, null] },
@@ -213,7 +213,7 @@ describe('постоянные коллекции и резервная копи
     expect(restored.entries[0]!.originalScore).toBe(2);
 
     const previous = JSON.parse(backup);
-    previous.collection.session.algorithmVersion = 2;
+    previous.collection.session.algorithmVersion = 6;
     expect(() => parseCollectionBackup(JSON.stringify(previous))).toThrow('Неизвестная версия сессии.');
 
     const resumed = PairwiseSorterEngine.restore(restored.session);

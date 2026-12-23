@@ -127,6 +127,36 @@ describe('сравнение реальной коллекции', () => {
     expect(session().history.at(-1)?.answer).toBe('tie');
   });
 
+  it('обновляет общие теги по видимому слайду и учитывает весь список группы', async () => {
+    const snapshot = await source.load('public-user');
+    // Каждый тайтл исключает один уникальный жанр из пересечения.
+    const genres = snapshot.works.map((_, i) => ({ id: String(i + 1), name: 'Жанр ' + i }));
+    snapshot.works.forEach((work, i) => {
+      work.genres = genres.filter((_, j) => i !== j);
+      work.themes = [{ id: '1', name: 'Школа' }];
+    });
+    vi.mocked(source.load).mockResolvedValue(snapshot);
+    await importAndStart();
+    button('[data-panel-group="settings"]').click();
+    vi.useFakeTimers();
+    try {
+      button('[data-action="answer"][data-answer="tie"]').click();
+      const names = () => [...root.querySelectorAll('.comparison-tag')].map(tag => tag.textContent);
+      const first = names();
+      expect(first).toHaveLength(3);
+      expect(first.at(-1)).toBe('Школа');
+      vi.advanceTimersByTime(2500);
+      const second = names();
+      expect(second).not.toEqual(first);
+      chooseGroupDisplay('list');
+      expect(names()).toEqual(first.filter(name => second.includes(name)));
+      root.querySelector<HTMLInputElement>('[name="show-common-tags"]')!.click();
+      expect(root.querySelector('.comparison-tags')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('показывает состав группы равных и принимает один ответ за всю сторону', async () => {
     await startDemoComparison();
     for (let count = 0; count < 3; count++) button('[data-action="answer"][data-answer="tie"]').click();

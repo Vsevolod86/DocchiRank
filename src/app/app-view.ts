@@ -14,6 +14,7 @@ import type { ViewState } from './state';
 /** Подготовленные данные страницы и постоянной оболочки приложения. */
 export interface AppView extends PageView {
   screen: Screen;
+  comparisonWorks: Collection['works'];
   collectionId: string | null;
   navigation: string;
   saveError: string | null;
@@ -28,6 +29,7 @@ export function prepareAppView(screen: Screen, collection: Collection | null, st
   return {
     ...page,
     screen,
+    comparisonWorks: screen === 'comparison' && collection && state.showCommonTags ? collection.works : [],
     collectionId: collection?.id ?? null,
     navigation: navigationMarkup(screen, screens),
     saveError: state.saveError,
@@ -63,11 +65,12 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
     history: { collapsed: collapsedGroups.history, answers: sorting?.activeAnswers ?? [], revisionOpen: comparisonRevision !== null },
   };
   if (screen === 'comparison') {
+    const comparisonDisplay = { groupDisplay: state.groupDisplay, showCommonTags: state.showCommonTags };
     return comparisonPage(collection, {
       sorting, comparisonError, comparisonRevision, comparisonConflict, displayFields,
-      groupDisplay: state.groupDisplay, loading: state.import.loading,
+      ...comparisonDisplay, loading: state.import.loading,
     }, {
-      ...panel, settings: { ...settings, groupDisplay: state.groupDisplay },
+      ...panel, settings: { ...settings, ...comparisonDisplay },
     });
   }
   return resultPage(collection, {

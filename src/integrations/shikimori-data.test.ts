@@ -27,12 +27,12 @@ describe('ответы списка', () => {
 
   it('разделяет ID записи и аниме, отсутствие оценки, перевод и относительные URL', () => {
     const [result] = parseRatesPage({ data: { userRates: [{
-      id: '1001', score: 0, status: 'planned',
+      id: '1001', score: 0, status: 'planned', text: 'Заметка\r\nDocchiRank: 42;',
       anime: { id: '1', name: 'Anime', russian: '', url: '/animes/1', poster: { mainUrl: '/uploads/poster.webp' } },
     }] } }, 'import-time');
     expect(result).toEqual({
       anime: { id: '1', name: 'Anime', russian: null, url: 'https://shikimori.io/animes/1', coverUrl: 'https://shikimori.io/uploads/poster.webp', communityScore: null, kind: null },
-      entry: { id: '1001', workId: '1', originalScore: null, status: 'planned', importedAt: 'import-time' },
+      entry: { id: '1001', workId: '1', originalRank: 42, originalScore: null, status: 'planned', importedAt: 'import-time' },
     });
   });
 

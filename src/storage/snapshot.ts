@@ -17,6 +17,7 @@ export function cacheSnapshot(source: SourceSnapshot): SourceSnapshot {
     })),
     entries: source.entries.map(entry => ({
       id: entry.id, workId: entry.workId, status: entry.status,
+      ...(entry.originalRank !== undefined ? { originalRank: entry.originalRank } : {}),
       originalScore: entry.originalScore, importedAt: entry.importedAt,
     })),
   };
@@ -41,6 +42,7 @@ export function validSnapshot(value: unknown): value is SourceSnapshot {
       && (anime.communityScore === null || typeof anime.communityScore === 'number' && Number.isFinite(anime.communityScore) && anime.communityScore >= 0 && anime.communityScore <= 10))
     && Array.isArray(entries) && entries.every(entry => entry && typeof entry.id === 'string' && !!entry.id.trim()
       && typeof entry.workId === 'string' && (entry.status === null || LIST_STATUSES.includes(entry.status))
+      && (entry.originalRank === undefined || Number.isSafeInteger(entry.originalRank) && entry.originalRank > 0)
       && (entry.originalScore === null || Number.isInteger(entry.originalScore) && entry.originalScore >= 1 && entry.originalScore <= 10)
       && typeof entry.importedAt === 'string' && Number.isFinite(Date.parse(entry.importedAt)));
 }

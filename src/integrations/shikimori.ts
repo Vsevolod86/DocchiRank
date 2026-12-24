@@ -25,7 +25,7 @@ export class ShikimoriSource implements ListMetadataSource {
 
     return collectShikimoriList(async (page, loaded) => {
       const query = `{ userRates(userId: "${profile.id}", targetType: ${SHIKIMORI_TARGET_TYPE[media]}, limit: ${SHIKIMORI_REQUESTS.listPageSize}, page: ${page}) {
-        id score status ${media} { ${workFields} }
+        id score status text ${media} { ${workFields} }
       } }`;
       const result = await this.request('/api/graphql', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query }),

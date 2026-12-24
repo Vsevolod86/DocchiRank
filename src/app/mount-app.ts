@@ -1,5 +1,5 @@
 import { COMPARISON_KEYS, SCREEN_DEFAULTS } from '../config/interface';
-import { canStartComparison } from '../entities/collection/comparison';
+import { canStartComparison, restoreImportedRanking } from '../entities/collection/comparison';
 import { tagRanking } from '../entities/collection/genres';
 import type { TagRanking } from '../entities/collection/genres';
 import type { Collection } from '../entities/collection/model';
@@ -83,6 +83,10 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     event.preventDefault();
     if (target.dataset.action === 'open-statistics') {
       renderer.showStatistics();
+      return;
+    }
+    if (target.dataset.action === 'show-result-row' && target.dataset.workId) {
+      renderer.showResultRow(target.dataset.workId);
       return;
     }
     if (target.dataset.action === 'open-rating-distribution') {
@@ -180,6 +184,14 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
         switchRanking(ranking);
         root.querySelector<HTMLButtonElement>('[data-action="toggle-tag-picker"]')?.focus({ preventScroll: true });
       }
+      return;
+    }
+    if (navigation.screen === 'selection' && target.dataset.action === 'restore-ranking') {
+      commands.open(restoreImportedRanking(collection));
+      state.scenario = 'resume';
+      changeScreen('result');
+      void saveSelection();
+      render(true);
       return;
     }
     if (target.dataset.action === 'start-comparison') { startComparison(); return; }

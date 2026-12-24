@@ -121,18 +121,22 @@ describe('границы оценок результата', () => {
     const [blob] = createUrl.mock.calls[0]!;
     expect(blob).toBeInstanceOf(Blob);
     const [existing, outsideSet, ...added] = JSON.parse(await (blob as Blob).text());
-    expect(existing).toEqual({ ...row, score: grades()[ids[0]!] });
+    expect(existing).toEqual({ ...row, text: 'Заметка\nDocchiRank: 1;', score: grades()[ids[0]!] });
     expect(outsideSet).toEqual(untouched);
     expect(added).toHaveLength(2);
     expect(added[0]).toEqual({ target_id: 1, target_type: 'Anime', target_title: 'Cowboy Bebop', target_title_ru: 'Ковбой Бибоп',
-      score: grades()['1'], status: 'planned', episodes: 0, rewatches: 0, text: null });
+      score: grades()['1'], status: 'planned', episodes: 0, rewatches: 0, text: 'DocchiRank: 3;' });
     expect(importLink.hasAttribute('aria-disabled')).toBe(false);
     expect(importLink.href).toBe('https://shikimori.io/Ratings.User/list_imports/new');
     expect(Array.from(dialog.querySelectorAll('[aria-current="step"]'))).toEqual([steps[3]]);
     expect(Array.from(dialog.querySelectorAll('[data-complete]'))).toEqual([steps[0], steps[1], steps[2]]);
     expect(localStorage.getItem('docchirank.shikimori-download-notice-seen')).toBe('1');
 
+    const ranks = dialog.querySelector<HTMLInputElement>('#export-ranks')!;
+    expect(ranks.checked).toBe(true);
+    ranks.click();
     downloadButton.click();
+    expect(JSON.parse(await (createUrl.mock.calls[1]![0] as Blob).text())[0].text).toBe(row.text);
     expect(notice.hidden).toBe(true);
     expect(download).toHaveBeenCalledTimes(2);
 
@@ -249,6 +253,13 @@ describe('границы оценок результата', () => {
     const collection = store.get('ratings')!;
     collection.entries.find(entry => entry.workId === ids[0])!.originalScore = null;
     collection.entries.find(entry => entry.workId === ids[1])!.originalScore = 4;
+    for (const work of collection.works) {
+      if (ids.slice(0, 3).includes(work.id)) work.genres = [{ id: '1', name: 'Драма' }];
+      if (work.id === ids[3]) {
+        work.genres = [{ id: '2', name: 'Комедия' }];
+        work.themes = [{ id: '1', name: 'Школа' }];
+      }
+    }
     expect(await store.set(collection)).toBe('saved');
     await startApp();
 
@@ -261,16 +272,32 @@ describe('границы оценок результата', () => {
     const count = (change: string) => Number(root.querySelector(`.rating-change-column[data-rating-change="${change}"] .rating-change-count`)?.textContent ?? 0);
     expect(ids.map(color)).toEqual(['new', '2', '0', '-2']);
     expect(['new', '2', '0', '-2'].map(count)).toEqual([1, 1, 1, 1]);
+    const movers = (panel: Element) => Array.from(panel.querySelectorAll('.rating-movers li'),
+      row => row.textContent?.trim().replace(/\s+/g, ' '));
+    expect(movers(root.querySelector('#panel-statistics-options')!)).toEqual([
+      'Врата Штейна 4 → 8 +4', 'Унесённые призраками 9 → 7 -2',
+      'Драма (2) №2 → №1 +1', 'Комедия (1) №1 → №2 -1', 'Школа (1) №1 → №1 0',
+    ]);
 
+    button('#panel-statistics-options .rating-mover-link').click();
+    expect(document.activeElement?.getAttribute('data-ordered-id')).toBe(ids[1]);
     moveBoundary(7, 4);
     expect(color(ids[3]!)).toBe('-1');
     expect([count('-2'), count('-1'), count('new')]).toEqual([0, 1, 1]);
+    button('[data-result-fold="8"]').click();
     button('[data-action="open-statistics"]').click();
     const statistics = root.querySelector<HTMLDialogElement>('#mobile-statistics-dialog')!;
     expect(statistics.open).toBe(true);
     expect(statistics.querySelector('.rating-change-chart')).not.toBeNull();
-    statistics.querySelector<HTMLButtonElement>('[data-close-settings]')!.click();
+    expect(movers(statistics)).toContain('Унесённые призраками 9 → 8 -1');
+    expect(movers(statistics)).toContain('Драма (2) №2 → №1 +1');
+    const row = root.querySelector<HTMLElement>(`[data-ordered-id="${ids[3]}"]`)!;
+    const scroll = vi.spyOn(row, 'scrollIntoView');
+    statistics.querySelectorAll<HTMLButtonElement>('.rating-mover-link')[1]!.click();
     expect(statistics.open).toBe(false);
+    expect(row.closest('tbody')!.hidden).toBe(false);
+    expect(document.activeElement).toBe(row);
+    expect(scroll).toHaveBeenCalledOnce();
     button('[data-panel-group="statistics"]').click();
     expect(root.querySelector<HTMLElement>('#panel-statistics-options')!.hidden).toBe(true);
     expect(root.querySelector<HTMLElement>('#panel-distribution-options')!.hidden).toBe(false);

@@ -577,6 +577,92 @@ svg {
     font-weight: 600;
 }
 
+.shikimori-export-dialog .shikimori-export-ranks {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.125rem minmax(0, 1fr);
+    gap: .25rem var(--space-sm);
+    margin: var(--space-md) 0 0;
+    padding: var(--space-sm) var(--space-md);
+    border-radius: 8px;
+    border: 1px solid var(--danger-line);
+    background: var(--danger-surface);
+    color: var(--danger);
+    line-height: 1.45;
+    cursor: pointer;
+}
+
+.shikimori-export-ranks input {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: .08rem 0 0;
+    accent-color: var(--danger);
+    cursor: inherit;
+}
+
+.shikimori-export-ranks label {
+    display: inline;
+    cursor: pointer;
+}
+
+.shikimori-export-ranks label::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.export-ranks-help {
+    position: relative;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    font-weight: 700;
+    line-height: 1;
+}
+
+#export-ranks-tooltip {
+    display: none;
+    position: absolute;
+    inset-inline: .5rem;
+    bottom: calc(100% - .25rem);
+    z-index: 1;
+    padding: .65rem .8rem;
+    border-radius: 8px;
+    background: var(--text);
+    color: var(--surface);
+    font-size: .8125rem;
+    font-weight: 400;
+    cursor: auto;
+}
+
+@media (hover: hover) {
+    .export-ranks-help:not([data-touch]):hover + #export-ranks-tooltip,
+    #export-ranks-tooltip:hover {
+        display: block;
+    }
+}
+
+@media (pointer: coarse) {
+    .export-ranks-help {
+        width: 1.75rem;
+        height: 1.75rem;
+    }
+}
+
+.export-ranks-help:is(:focus-visible, [aria-expanded="true"]) + #export-ranks-tooltip {
+    display: block;
+}
+
+.shikimori-export-ranks #export-ranks-hint {
+    grid-column: 2;
+    font-size: .8125rem;
+    font-weight: 400;
+}
+
 .shikimori-export-steps {
     display: grid;
     gap: 1rem;

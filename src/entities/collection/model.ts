@@ -57,6 +57,7 @@ export interface ListEntry {
     workId: WorkId;
     status: ListStatus | null;
     originalScore: Score | null;
+    originalRank?: number;
     importedAt: string;
 }
 

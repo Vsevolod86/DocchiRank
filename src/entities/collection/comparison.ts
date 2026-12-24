@@ -16,6 +16,35 @@ export function canStartComparison(collection: Collection, scenario: 'new' | 'ta
   return selectedRankingIds(collection).length >= MIN_COMPARISON_TITLES;
 }
 
+/** Отбирает однозначные места только для общей коллекции без локального порядка. */
+export function importedRanking(collection: Collection) {
+  if (collection.session || collection.orderedIds.length || tagRanking(collection)) return [];
+  const counts = new Map<number, number>();
+  for (const { originalRank: rank } of collection.entries) {
+    if (rank !== undefined) counts.set(rank, (counts.get(rank) ?? 0) + 1);
+  }
+  return collection.entries.filter(entry => entry.originalRank !== undefined && counts.get(entry.originalRank) === 1)
+    .sort((a, b) => a.originalRank! - b.originalRank!);
+}
+
+/** Создаёт завершённую сессию с известным порядком и исходными оценками Shikimori. */
+export function restoreImportedRanking(collection: Collection): Collection {
+  const entries = importedRanking(collection);
+  if (!entries.length) throw new Error('В списке нет однозначных мест для восстановления.');
+  const ids = entries.map(entry => entry.workId);
+  const item = comparisonItemLookup(collection);
+  const engine = new PairwiseSorterEngine({ known: ids.map(id => [item(id)]), pending: [] });
+  return {
+    ...collection, session: engine.getState(), orderedIds: ids, selectedIds: [...ids], ratingSetIds: [...ids],
+    comparisonSelection: { ids: [...ids], scenario: 'new' },
+    ratingTransition: {
+      scores: Object.fromEntries(entries.filter(entry => entry.originalScore !== null)
+        .map(entry => [entry.workId, entry.originalScore!])),
+      changedIds: [],
+    },
+  };
+}
+
 /** Начинает новый цикл сравнения, сохраняя готовую базу. */
 export function beginComparison(collection: Collection, scenario: 'new' | 'review',
   chosenIds = selectedRankingIds(collection)): Collection {

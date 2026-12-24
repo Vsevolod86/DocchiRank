@@ -40,6 +40,27 @@ beforeEach(async () => {
 afterEach(() => { document.body.innerHTML = ''; vi.restoreAllMocks(); });
 
 describe('сравнение реальной коллекции', () => {
+  it('восстанавливает уникальные места и сравнивает только добавленные тайтлы', async () => {
+    const snapshot = await source.load('public-user');
+    const ids = snapshot.entries.map(entry => entry.workId);
+    snapshot.entries.forEach((entry, index) => { entry.originalRank = [4, 6, 6, 1][index]!; });
+    vi.mocked(source.load).mockResolvedValueOnce(snapshot);
+    await importAndSelect();
+    button('[data-action="restore-ranking"]').click();
+    const restored = parseCollectionBackup(serializeCollectionBackup(store.get('shikimori:42')!));
+    expect(restored.orderedIds).toEqual([ids[3], ids[0]]);
+    expect(restored.selectedIds).toEqual(restored.orderedIds);
+    expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('result');
+    button('[data-action="edit-selection"]').click();
+    expect(root.querySelector('[data-action="restore-ranking"]')).toBeNull();
+    button('[data-action="select-all"]').click();
+    button('[data-action="start-comparison"]').click();
+    expect(store.get('shikimori:42')!.session!.input.pending.sort()).toEqual(ids.slice(1, 3).sort());
+    finishComparison();
+    const order = store.get('shikimori:42')!.orderedIds;
+    expect(order.indexOf(ids[3]!)).toBeLessThan(order.indexOf(ids[0]!));
+  });
+
   it('продолжает сравнение после сохранённого ответа «Одинаково» и открывает результат', async () => {
     const snapshot = await source.load('public-user');
     const ids = snapshot.works.map(work => work.id);

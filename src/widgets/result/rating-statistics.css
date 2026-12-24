@@ -51,6 +51,75 @@
 
 .rating-statistics, .statistics-dialog-body { container-type: inline-size; }
 
+.statistics-title {
+    margin: 0 0 .4rem;
+    font-size: .9rem;
+    line-height: 1.35;
+}
+
+.statistics-title:not(:first-child) {
+    margin-top: 1rem;
+}
+
+.rating-movers {
+    margin: 0;
+    padding: 0;
+    font-size: .8125rem;
+    line-height: 1.4;
+}
+
+.rating-movers li { list-style: none; }
+
+.rating-mover-link {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+}
+
+.rating-mover-link:is(:hover, :focus-visible) > :first-child {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+.rating-mover-link, .tag-movers li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: .2rem .5rem;
+    padding-block: .35rem;
+    overflow-wrap: anywhere;
+}
+
+.rating-movers li + li { border-top: 1px solid var(--line); }
+.rating-mover-scores {
+    display: grid;
+    grid-template-columns: 2ch auto 2ch 2.5ch;
+    gap: .3rem;
+    text-align: center;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    justify-self: end;
+}
+
+.rating-mover-scores > :first-child { color: var(--text-secondary); text-align: right; }
+.rating-mover-scores > b { text-align: right; }
+.tag-movers .rating-mover-scores { grid-template-columns: 5ch auto 3ch 4ch; }
+
+@container (max-width: 13rem) {
+    .rating-mover-link, .tag-movers li { grid-template-columns: 1fr; }
+}
+.rating-mover-scores .gain { color: var(--rating-increase-tone); }
+.rating-mover-scores .loss { color: var(--rating-decrease-tone); }
+
+.rating-change-caption {
+    margin: 0;
+    line-height: 1.4;
+}
+
 .rating-change-chart {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(2.75rem, 1.6fr);

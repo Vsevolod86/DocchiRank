@@ -2,6 +2,7 @@ import { exportCollectionButton } from '../features/backup/export-button';
 import type { PageDetail, SidePanelView } from '../pages/page-view';
 import { renderButton } from '../shared/ui/button';
 import { bindAnimeCardCoverHover, observeAnimeCardTitles } from '../widgets/anime-card-layout';
+import { setResultSectionExpanded } from '../widgets/result/result-table';
 import { startComparisonCarousels } from '../widgets/comparison/comparison-carousels';
 import { ResultWidgets } from '../widgets/result/result-widgets';
 import type { AppView } from './app-view';
@@ -169,6 +170,21 @@ export class AppRenderer {
     showStatistics(): void {
         this.statisticsContent.innerHTML = this.previous?.mobileStatistics ?? '';
         this.statisticsDialog.show();
+    }
+
+    /** Раскрывает оценку и переводит фокус из статистики на строку рейтинга. */
+    showResultRow(workId: string): void {
+        const row = this.content.querySelector<HTMLElement>(`[data-ordered-id="${CSS.escape(workId)}"]`);
+        if (!row) return;
+        this.statisticsDialog.close();
+        const group = row.closest<HTMLElement>('[data-result-body]');
+        if (group?.hidden) {
+            const toggle = this.content.querySelector<HTMLButtonElement>(`[data-result-fold="${group.dataset.resultBody}"]`);
+            if (toggle) setResultSectionExpanded(this.content, toggle, true);
+        }
+        row.tabIndex = -1;
+        row.focus({ preventScroll: true });
+        row.scrollIntoView({ block: 'center', inline: 'nearest' });
     }
 
     /** Открывает мобильный редактор отдельно от общих настроек. */

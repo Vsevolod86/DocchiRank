@@ -110,10 +110,18 @@ export function parseRatesPage(value: unknown, importedAt: string, media: ListMe
       anime,
       entry: {
         id: identifier(rate.id), workId: anime.id, status: rate.status,
+        ...readRank(rate.text),
         originalScore: score === 0 ? null : score as ListEntry['originalScore'], importedAt,
       },
     };
   });
+}
+
+/** Распознаёт только последнюю отдельную строку, оставляя личный комментарий вне коллекции. */
+export function readRank(text: unknown): Pick<ListEntry, 'originalRank'> {
+  if (typeof text !== 'string') return {};
+  const rank = Number(text.trimEnd().match(/(?:^|\n)DocchiRank: ([1-9]\d*);$/)?.[1]);
+  return Number.isSafeInteger(rank) ? { originalRank: rank } : {};
 }
 
 /** Проверяет публичный пакет произведений, отклоняя частичный ответ GraphQL и неверную форму. */

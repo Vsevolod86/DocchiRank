@@ -6,6 +6,27 @@ import { ImportError } from './shikimori-data';
 import { parseShikimoriExport, updateShikimoriExport } from './shikimori-json';
 
 describe('JSON-выгрузка Shikimori', () => {
+  it('обновляет места независимо от оценок и снимает устаревшие отметки', () => {
+    const rows = ['Заметка\nDocchiRank: 5;', 'DocchiRank: 7;', 'Текст\nDocchiRank: 8;', 'См. DocchiRank: 1;']
+      .map((text, index) => ({ ...row(), target_id: index + 1, text }));
+    const save = (contents: string) => updateShikimoriExport(contents, new Map([['1', 7], ['4', 7]]), [], 'anime', ['4', '1']);
+    const result = save(JSON.stringify(rows));
+    expect(save(result.text).text).toBe(result.text);
+    expect(JSON.parse(result.text).map((item: { text: string }) => item.text)).toEqual([
+      'Заметка\nDocchiRank: 2;', 'DocchiRank: -;', 'Текст', 'См. DocchiRank: 1;\nDocchiRank: 1;',
+    ]);
+    expect(parseShikimoriExport(result.text, 'list.json').entries.map(entry => entry.originalRank))
+      .toEqual([2, undefined, undefined, 1]);
+  });
+
+  it('считает символы с переносом строки и сохраняет оценку при переполнении', () => {
+    const exact = '😀'.repeat(8192 - '\nDocchiRank: 1;'.length);
+    const rows = [exact, exact + 'я'].map((text, index) => ({ ...row(), target_id: index + 1, text }));
+    const result = updateShikimoriExport(JSON.stringify(rows), new Map([['1', 9], ['2', 8]]), [], 'anime', ['1', '2']);
+    expect(result.skipped).toBe(1);
+    expect(JSON.parse(result.text)).toMatchObject([{ text: exact + '\nDocchiRank: 1;' }, { text: exact + 'я', score: 8 }]);
+  });
+
   it('читает названия, статусы и личные оценки без подстановки обложек или общего рейтинга', () => {
     const source = parseShikimoriExport(JSON.stringify([row()]), 'reader.86_animes.json', 'import-time');
     expect(source.profile).toEqual({ id: 'reader.86_animes.json', nickname: 'reader.86', url: null, source: 'shikimori-json' });

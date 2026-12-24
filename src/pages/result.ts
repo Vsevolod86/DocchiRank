@@ -3,7 +3,7 @@ import type { Collection } from '../entities/collection/model';
 import type { CollectionView } from '../features/collection/collection-commands';
 import { canExportShikimori, type ResultViewData } from '../features/collection/result-view-data';
 import { ratingEditor, ratingEditorContent, ratingReevaluationDialog, replaceRatingReevaluationDialog } from '../widgets/result/rating-editor';
-import { ratingChangeChart, ratingStatistics } from '../widgets/result/rating-statistics';
+import { ratingStatisticsContent, ratingStatistics } from '../widgets/result/rating-statistics';
 import { replaceResultTables, resultTables } from '../widgets/result/result-table';
 import { resultView, shikimoriExportButton } from '../widgets/result/result-view';
 import { comparisonSections } from './comparison-panel';
@@ -26,7 +26,7 @@ export function resultPage(collection: Collection, { data, displayFields, feedba
   const transition = data.transition;
   const conflict = transition?.conflict;
   const distribution = data.complete && !conflict ? ratingEditorContent(data.grades, editor) : undefined;
-  const statistics = data.complete ? ratingChangeChart(data.changes) : undefined;
+  const statistics = data.complete ? ratingStatisticsContent(collection, data) : undefined;
   const table = data.groups.length > 0 ? resultTables(collection, displayFields, data) : '<p class="empty-state">Размещённых произведений пока нет.</p>';
   const exportControl = collection.profile.source === 'demo'
     ? null : shikimoriExportButton(!feedback.comparisonConflict && canExportShikimori(collection, data));

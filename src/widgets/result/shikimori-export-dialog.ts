@@ -1,4 +1,5 @@
 import { INTERFACE_TIMING } from '../../config/interface';
+import { tagRanking } from '../../entities/collection/genres';
 import type { Collection, Score } from '../../entities/collection/model';
 import type { ListMetadataSource } from '../../integrations/list-source';
 import { parseProfileInput, SHIKIMORI_ORIGIN, shikimoriExportPath } from '../../integrations/shikimori-data';
@@ -74,13 +75,23 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         form: 'shikimori-export-file-form',
     })}
         </div>
+        ${tagRanking(collection) ? '' : `<div class="shikimori-export-ranks">
+          <input type="checkbox" id="export-ranks" checked aria-labelledby="export-ranks-label" aria-describedby="export-ranks-hint">
+          <span>
+            <label id="export-ranks-label" for="export-ranks">Сохранять места в комментариях</label>&nbsp;<button
+              type="button" class="export-ranks-help" aria-label="Зачем сохранять места в комментариях?"
+              aria-describedby="export-ranks-tooltip" aria-controls="export-ranks-tooltip">?</button>
+            <span id="export-ranks-tooltip" role="tooltip">Shikimori сохраняет оценки, но не порядок тайтлов в рейтинге. Поэтому сохранить место в Shikimori можно только в комментарии к тайтлу.</span>
+          </span>
+          <span id="export-ranks-hint">Не понравились пометки в комментариях? <br>Вернись сюда, убери галочку и сохрани оценки заново.</span>
+        </div>`}
         <p id="shikimori-export-download-status" role="status" hidden></p>
       </li>
       <li>
         <div class="shikimori-export-step-row">
           <div class="shikimori-export-step-copy">
             <p><strong class="shikimori-export-step-title">Импорт в Shikimori</strong>${stepStatus}</p>
-            <p>Открой страницу импорта и загрузи обновлённый файл.</p>
+            <p>Загрузи файл и выбери замену существующих записей.</p>
           </div>
           <a class="button primary" id="shikimori-export-import" role="link" aria-disabled="true" target="_blank" rel="noopener noreferrer">Загрузить в Shikimori</a>
         </div>
@@ -112,7 +123,8 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
     let checking: AbortController | null = null;
     let loadingSource: AbortController | null = null;
     let verifiedNickname: string | null = null;
-    let prepared: { filename: string; result: ReturnType<typeof updateShikimoriExport> } | null = null;
+    const ranks = dialog.querySelector<HTMLInputElement>('#export-ranks');
+    let prepared: { contents: string; filename: string; result: ReturnType<typeof updateShikimoriExport> } | null = null;
     let downloadStarted = false;
     let downloadTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -199,8 +211,10 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
 
     /** Проверяет исходный JSON и показывает тайтлы, которых в нём не было. */
     function prepareContents(contents: string, filename: string): void {
-        const result = updateShikimoriExport(contents, grades, collection.works, media);
-        prepared = { filename, result };
+        const result = updateShikimoriExport(contents, grades, collection.works, media,
+            ranks?.checked ? collection.orderedIds : undefined);
+        prepared = { contents, filename, result };
+        missingTitles.replaceChildren();
         for (const row of result.added) {
             const item = document.createElement('li');
             item.textContent = row.target_title_ru || row.target_title;
@@ -232,7 +246,8 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
             downloadJson(`${filename.replace(/\.json$/i, '')}-docchirank.json`, result.text);
             downloadStarted = true;
             updateSteps();
-            showStatus(downloadStatus, `Изменено оценок: ${result.updated}. Добавлено тайтлов: ${result.added.length}.`);
+            showStatus(downloadStatus, `Изменено оценок: ${result.updated}. Добавлено тайтлов: ${result.added.length}.`
+                + (result.skipped ? ` Не хватило места в комментариях: ${result.skipped}.` : ''));
         } catch {
             showStatus(downloadStatus, 'Не удалось начать скачивание. Попробуй ещё раз.', true);
         }
@@ -257,7 +272,15 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         input.value = '';
         resetSource();
     });
+    bindRankHelp(dialog);
     bindDialogClose(dialog, dialog.querySelector<HTMLButtonElement>('[data-close-export]')!);
+    ranks?.addEventListener('change', () => {
+        if (!prepared) return;
+        clearPendingDownload();
+        downloadStarted = false;
+        downloadStatus.hidden = true;
+        prepareContents(prepared.contents, prepared.filename);
+    });
     input.addEventListener('change', () => { void prepareFile(); });
     fileForm.addEventListener('submit', event => {
         event.preventDefault();
@@ -283,6 +306,29 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
     document.body.append(dialog);
     dialog.showModal();
     void verifyNickname();
+}
+
+/** Переключает подсказку касанием независимо от фокуса и эмуляции наведения. */
+function bindRankHelp(dialog: HTMLDialogElement): void {
+    const help = dialog.querySelector<HTMLButtonElement>('.export-ranks-help');
+    if (!help) return;
+    const tooltip = dialog.querySelector('#export-ranks-tooltip')!;
+    help.addEventListener('pointerenter', event => {
+        help.toggleAttribute('data-touch', event.pointerType !== 'mouse');
+        if (event.pointerType === 'mouse') help.removeAttribute('aria-expanded');
+    });
+    help.addEventListener('click', () => {
+        if (!help.hasAttribute('data-touch') && !window.matchMedia('(hover: none)').matches) return;
+        help.setAttribute('aria-expanded', String(help.getAttribute('aria-expanded') !== 'true'));
+    });
+    dialog.addEventListener('pointerdown', event => {
+        if (event.target !== help && event.target !== tooltip) help.removeAttribute('aria-expanded');
+    });
+    dialog.addEventListener('cancel', event => {
+        if (help.getAttribute('aria-expanded') !== 'true') return;
+        event.preventDefault();
+        help.removeAttribute('aria-expanded');
+    });
 }
 
 /** Включает видимую ссылку только при наличии адреса перехода. */

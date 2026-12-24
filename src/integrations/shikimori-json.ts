@@ -1,6 +1,6 @@
 import type { ListMedia, ListStatus, Score, SourceSnapshot, Work } from '../entities/collection/model';
 import { LIST_MEDIA_LABELS } from '../entities/collection/model';
-import { ImportError, isListStatus, SHIKIMORI_ORIGIN, SHIKIMORI_TARGET_TYPE } from './shikimori-data';
+import { ImportError, isListStatus, readRank, SHIKIMORI_ORIGIN, SHIKIMORI_TARGET_TYPE } from './shikimori-data';
 
 /** Строка выгрузки с исходными значениями полей, включая дополнительные данные. */
 type ExportRow = Record<string, unknown> & {
@@ -35,6 +35,7 @@ export function parseShikimoriExport(contents: string, fileName: string, importe
     });
     result.entries.push({
       id: `json:${id}`, workId: id, status: row.status,
+      ...readRank(row.text),
       originalScore: row.score === 0 ? null : row.score as Score, importedAt,
     });
   }
@@ -43,8 +44,8 @@ export function parseShikimoriExport(contents: string, fileName: string, importe
 
 /** Меняет оценки записей выбранной категории и добавляет недостающие тайтлы как запланированные. */
 export function updateShikimoriExport(contents: string, grades: ReadonlyMap<string, Score>,
-  works: readonly Pick<Work, 'id' | 'name' | 'russian'>[], media: ListMedia = 'anime'): {
-  text: string; updated: number; added: ExportRow[];
+  works: readonly Pick<Work, 'id' | 'name' | 'russian'>[], media: ListMedia = 'anime', orderedIds?: readonly string[]): {
+  text: string; updated: number; skipped: number; added: ExportRow[];
 } {
   const rows = readExportRows(contents);
   const targetType = SHIKIMORI_TARGET_TYPE[media];
@@ -77,7 +78,33 @@ export function updateShikimoriExport(contents: string, grades: ReadonlyMap<stri
       text: null,
     };
   });
-  return { text: JSON.stringify(rows.concat(added), null, 2), updated, added };
+  const allRows = rows.concat(added);
+  let skipped = 0;
+  if (orderedIds) {
+    const ranks = new Map(orderedIds.map((id, index) => [id, index + 1]));
+    for (const row of allRows) {
+      const id = String(row.target_id);
+      if (!updateRank(row, grades.has(id) ? ranks.get(id) : undefined)) skipped++;
+    }
+  }
+  return { text: JSON.stringify(allRows, null, 2), updated, added, skipped };
+}
+
+/** Сохраняет авторский текст и снимает прежнее место даже при нехватке места для нового. */
+function updateRank(row: ExportRow, rank: number | undefined): boolean {
+  if (row.text != null && typeof row.text !== 'string') return rank === undefined;
+  const text = row.text ?? '';
+  const body = text.replace(/(?:^|\r?\n)DocchiRank: (?:[1-9]\d*|-);\s*$/, '');
+  if (rank !== undefined) {
+    const next = (body ? body + '\n' : '') + 'DocchiRank: ' + rank + ';';
+    if (Array.from(next).length <= 8192) {
+      row.text = next;
+      return true;
+    }
+  }
+  // Импорт Shikimori игнорирует пустой текст при замене существующей записи.
+  if (body !== text) row.text = body.trim() ? body : 'DocchiRank: -;';
+  return rank === undefined;
 }
 
 /** Проверяет все строки перед импортом или экспортом и сохраняет их исходный порядок. */

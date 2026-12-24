@@ -1,4 +1,7 @@
-import { taggedTitleIds, tagRanking } from '../../entities/collection/genres';
+import { forecastComparisons } from '../../entities/sorting/contracts';
+import { checkpointAnswers } from '../../entities/sorting/checkpoint';
+import { activeActions, effectiveAnswers, isRelation } from '../../entities/sorting/journal';
+import { selectedRankingIds, taggedTitleIds, tagRanking } from '../../entities/collection/genres';
 import type { Collection } from '../../entities/collection/model';
 import type { ComparisonScenario } from '../collection/comparison-scenarios';
 import { visibleEntries } from './filters';
@@ -17,10 +20,35 @@ export function selectionDetails(collection: Collection, filters: DisplayFilters
   const hidden = selectedCount - visibleSelected;
   const allSelected = entries.length > 0 && visibleSelected === entries.length;
   return {
-    entries, eligibleCount, selected, allSelected,
+    entries, eligibleCount, selected, selectedCount, allSelected,
     countLabel: `Выбрано: ${selectedCount}${hidden ? ` (вне фильтра: ${hidden})` : ''}`,
     actionLabel: allSelected ? 'Снять видимые отметки' : 'Отметить видимые',
   };
+}
+
+/** Оценивает оставшиеся вопросы без запуска новой случайной очереди при каждом клике. */
+export function selectionEstimate(collection: Collection, scenario: ComparisonScenario, count: number, remaining?: number): number {
+  const { session, comparisonSelection } = collection;
+  const pairs = count * (count - 1) / 2;
+  const initial = Math.min(pairs, forecastComparisons(0, count));
+  if (!session || !comparisonSelection || scenario === 'new' || scenario === 'tag' && !session.progress.current) return initial;
+
+  const selected = new Set(selectedRankingIds(collection));
+  if (remaining !== undefined && comparisonSelection.ids.every(id => selected.has(id))) {
+    const added = count - comparisonSelection.ids.length;
+    return Math.min(pairs, remaining + forecastComparisons(count - added, added));
+  }
+
+  // После удаления тайтлов сохраняются только прямые ответы между оставшимися участниками.
+  const known = session.input.known.flat().filter(id => selected.has(id)).length;
+  const base = checkpointAnswers(session.sessionId, session.checkpoint);
+  const answers = effectiveAnswers(activeActions(session.history, session.checkpoint?.sequence), base);
+  let retained = 0;
+  for (const { leftId, rightId, answer } of answers.values()) {
+    if (isRelation(answer) && leftId && rightId && selected.has(leftId) && selected.has(rightId)) retained++;
+  }
+  const available = pairs - known * (known - 1) / 2 - retained;
+  return Math.min(available, Math.max(1, forecastComparisons(known, count - known) - retained));
 }
 
 /** Меняет отметку произведения из исходного списка активной коллекции. */

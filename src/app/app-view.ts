@@ -46,7 +46,7 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
     return selectionPage(collection, {
       cardLayout: state.cardLayout, displayFields, filters, listSort,
       scenario: state.scenario, tagPickerOpen: state.tagPickerOpen, selectedTag: state.selectedTag,
-      canResumeSelection: state.canResumeSelection,
+      canResumeSelection: state.canResumeSelection, remainingEstimate: sorting?.remainingEstimate,
       import: state.import, comparisonError, comparisonComplete: sorting?.status === 'complete',
     }, {
       ...settings,

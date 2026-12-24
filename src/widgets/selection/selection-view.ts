@@ -12,7 +12,7 @@ import type { ImportStatus } from '../../features/import-list/list-import';
 import type { DisplayFilters } from '../../features/selection/filters';
 import { sortEntries } from '../../features/selection/list-order';
 import type { ListSort } from '../../features/selection/list-order';
-import { selectionDetails } from '../../features/selection/selection';
+import { selectionDetails, selectionEstimate } from '../../features/selection/selection';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { renderCard } from '../../shared/ui/card';
@@ -31,6 +31,18 @@ export interface SelectionViewOptions {
     import: Readonly<ImportStatus>;
     comparisonError: string | null;
     comparisonComplete: boolean;
+    remainingEstimate: number | undefined;
+}
+
+const comparisonPlural = new Intl.PluralRules('ru');
+
+/** Показывает примерный объём работы, пока точное число вопросов зависит от ответов. */
+export function selectionEstimateLabel(collection: Collection, scenario: ComparisonScenario, count: number, remaining?: number): string {
+    const estimate = selectionEstimate(collection, scenario, count, remaining);
+    if (estimate === 0) return 'Сравнения не нужны';
+    const form = comparisonPlural.select(estimate);
+    const noun = form === 'one' ? 'сравнение' : form === 'few' ? 'сравнения' : 'сравнений';
+    return `${count === 2 ? '' : '≈ '}${estimate.toLocaleString('ru-RU')} ${noun}`;
 }
 
 /** Показывает доступные произведения с независимыми флажками выбора. */
@@ -56,6 +68,8 @@ export function selectionView(collection: Collection, state: SelectionViewOption
     <div class="selection-toolbar">
       <div class="selection-counts">
         <span id="selection-count" role="status">${details.countLabel}</span>
+        <span id="selection-estimate" role="status" ${canCompare ? '' : 'hidden'}>${canCompare
+            ? selectionEstimateLabel(collection, state.scenario, details.selectedCount, state.remainingEstimate) : ''}</span>
         <span class="filter-count" role="status">Показано: ${entries.length} из ${details.eligibleCount}</span>
       </div>
       <div class="selection-controls">

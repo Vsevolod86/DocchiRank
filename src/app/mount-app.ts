@@ -20,6 +20,7 @@ import { showMissingProfileDialog } from '../widgets/import/import-view';
 import { bindResultRatingControls } from '../widgets/result/rating-divider-drag';
 import { highlightResultLinks } from '../widgets/result/result-table';
 import { openShikimoriExportDialog } from '../widgets/result/shikimori-export-dialog';
+import { selectionEstimateLabel } from '../widgets/selection/selection-view';
 import { showFirstSelectionNotice } from '../widgets/selection/first-selection-notice';
 import { previewScoreRange, scoreAtPosition, scoreInputBound } from '../widgets/settings/score-filter';
 import { normalizeShikimoriProfilePaste } from '../widgets/shikimori/profile-field';
@@ -681,10 +682,15 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   function updateSelection(): void {
     const collection = commands.collection;
     if (!collection) return;
-    const { selected, countLabel, actionLabel } = selectionDetails(collection, state.filters, state.scenario);
+    const { selected, selectedCount, countLabel, actionLabel } = selectionDetails(collection, state.filters, state.scenario);
     const { screens, canCompare } = navigationAvailability(navigation.screen, collection, state.scenario, imports.status.loading);
     const count = root.querySelector('#selection-count');
     if (count) count.textContent = countLabel;
+    const estimate = root.querySelector<HTMLElement>('#selection-estimate');
+    if (estimate) {
+      estimate.hidden = !canCompare;
+      estimate.textContent = canCompare ? selectionEstimateLabel(collection, state.scenario, selectedCount, commands.view.sorting?.remainingEstimate) : '';
+    }
     const selectAll = root.querySelector<HTMLButtonElement>('[data-action="select-all"]');
     if (selectAll) selectAll.textContent = actionLabel;
     const hint = root.querySelector<HTMLElement>('#selection-hint');

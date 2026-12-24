@@ -733,7 +733,18 @@ svg {
     gap: .25rem .75rem;
 }
 
+#selection-estimate {
+    padding: .3rem .6rem;
+    border: 1px solid var(--accent-border);
+    border-radius: .5rem;
+    background: var(--accent-surface);
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
 .selection-controls {
+    --view-button-size: 2.5rem;
     display: flex;
     align-items: center;
     justify-content: flex-end;
@@ -744,7 +755,7 @@ svg {
 .selection-controls > [data-action="select-all"] {
     flex-shrink: 0;
     width: 12rem;
-    height: 46px;
+    min-height: calc(var(--view-button-size) + 2px);
     padding: 0 .75rem;
     font-size: .875rem;
     text-align: center;
@@ -762,8 +773,8 @@ svg {
 .view-switch button {
     display: grid;
     place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: var(--view-button-size);
+    height: var(--view-button-size);
     padding: 0;
     border: 0;
     background: transparent;

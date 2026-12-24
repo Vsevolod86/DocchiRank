@@ -214,6 +214,22 @@ describe('выбор групп и карточек', () => {
     expect(root.querySelector<HTMLInputElement>('#score-merged')!.value).toBe('8');
   });
 
+  it('обновляет прогноз при выборе тайтлов и начинает сравнение с тем же прогнозом', () => {
+    const estimate = () => root.querySelector<HTMLElement>('#selection-estimate')!;
+    const cards = Array.from(root.querySelectorAll<HTMLInputElement>('input[name="anime"]'));
+    cards.filter(card => card.checked).forEach(card => card.click());
+    cards[0]!.click();
+    expect(estimate().hidden).toBe(true);
+    cards[1]!.click();
+    expect(estimate().hidden).toBe(false);
+    expect(estimate().textContent).toMatch(/^1\s/);
+    cards[2]!.click();
+    const predicted = Number(estimate().textContent!.match(/\d+/)![0]);
+    expect(predicted).toBeGreaterThan(1);
+    button('[data-action="start-comparison"]').click();
+    expect(Number(root.querySelector('[role="progressbar"]')!.getAttribute('aria-valuemax'))).toBe(predicted);
+  });
+
   it('разрешает переход из набора только когда выбранный сценарий готов', () => {
     const compareStep = () => button('nav [data-screen="comparison"]');
     button('[data-action="start-comparison"]').click();

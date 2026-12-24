@@ -28,6 +28,13 @@ export const SCREEN_DEFAULTS = {
         history: true,
         distribution: false, // Распределение оценок на экране результата.
         statistics: false, // Изменения оценок на экране результата.
+        ratingChart: false,
+        ratingGains: false,
+        ratingLosses: false,
+        rankedGenres: false,
+        rankedThemes: false,
+        moreGenres: true, // По умолчанию видны только первые пять мест.
+        moreThemes: true,
     },
     selectionSettingsCollapsed: false, // Состояние общей панели настроек на экране набора.
     scenario: 'new', // new — с нуля, tag — по жанру или теме.

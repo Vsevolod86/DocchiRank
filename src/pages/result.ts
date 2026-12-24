@@ -16,17 +16,16 @@ interface ResultPageOptions {
   displayFields: Readonly<AnimeDisplayFields>;
   feedback: Parameters<typeof resultView>[1];
   editor: CollectionView['ratingEditor'];
-  distributionCollapsed: boolean;
-  statisticsCollapsed: boolean;
   panel: ComparisonPanelOptions;
 }
 
 /** Раскладывает результат, таблицу и секции боковой панели по независимым участкам. */
-export function resultPage(collection: Collection, { data, displayFields, feedback, editor, distributionCollapsed, statisticsCollapsed, panel }: ResultPageOptions): PageView {
+export function resultPage(collection: Collection, { data, displayFields, feedback, editor, panel }: ResultPageOptions): PageView {
+  const { collapsedGroups } = panel.settings;
   const transition = data.transition;
   const conflict = transition?.conflict;
   const distribution = data.complete && !conflict ? ratingEditorContent(data.grades, editor) : undefined;
-  const statistics = data.complete ? ratingStatisticsContent(collection, data) : undefined;
+  const statistics = data.complete ? ratingStatisticsContent(collection, data, collapsedGroups) : undefined;
   const table = data.groups.length > 0 ? resultTables(collection, displayFields, data) : '<p class="empty-state">Размещённых произведений пока нет.</p>';
   const exportControl = collection.profile.source === 'demo'
     ? null : shikimoriExportButton(!feedback.comparisonConflict && canExportShikimori(collection, data));
@@ -52,8 +51,8 @@ export function resultPage(collection: Collection, { data, displayFields, feedba
       className: 'filter-panel result-panel',
       label: 'Настройки результата',
       sections: {
-        ...(distribution ? { distribution: ratingEditor(distribution, distributionCollapsed) } : {}),
-        ...(statistics ? { statistics: ratingStatistics(statistics, statisticsCollapsed) } : {}),
+        ...(distribution ? { distribution: ratingEditor(distribution, collapsedGroups.distribution) } : {}),
+        ...(statistics ? { statistics: ratingStatistics(statistics, collapsedGroups.statistics) } : {}),
         ...comparisonSections(collection, panel),
       },
     },

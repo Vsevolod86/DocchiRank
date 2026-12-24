@@ -121,9 +121,11 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
         const child = target.dataset.expandGroup as keyof typeof groups | undefined;
         if (!groups[group] && child && Object.hasOwn(groups, child)) groups[child] = false;
       }
+      const dialog = target.closest('dialog');
+      const host = dialog ?? target.closest('.filter-panel') ?? root;
       render();
-      if (navigation.screen !== 'comparison' || target.closest('dialog')) {
-        root.querySelector<HTMLButtonElement>(`[data-action="toggle-panel-group"][data-panel-group="${group}"]`)?.focus({ preventScroll: true });
+      if (navigation.screen !== 'comparison' || dialog) {
+        host.querySelector<HTMLButtonElement>(`[data-action="toggle-panel-group"][data-panel-group="${group}"]`)?.focus({ preventScroll: true });
       }
       if ((group === 'genre' || group === 'theme') && !groups[group] && navigation.screen === 'selection') void imports.enrichCollection(true);
       return;

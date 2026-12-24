@@ -59,7 +59,7 @@ export function scorePairs(collection: Collection, data: ResultViewData): ScoreP
     });
 }
 
-/** Определяет оба места по скорректированным средним до отбора новой пятёрки. */
+/** Определяет прежнее и новое места всех жанров или тем по скорректированным средним. */
 export function topRatedTags(pairs: readonly ScorePair[], kind: WorkTagKind) {
     if (!pairs.length) return [];
     const weight = 5;
@@ -89,7 +89,7 @@ export function topRatedTags(pairs: readonly ScorePair[], kind: WorkTagKind) {
     }
 
     const previous = new Map(rankedBy('before').map((group, index) => [group, index + 1]));
-    return rankedBy('after').slice(0, 5).map((group, index) => ({
+    return rankedBy('after').map((group, index) => ({
         name: group.name, count: group.count, before: previous.get(group)!, after: index + 1,
     }));
 }

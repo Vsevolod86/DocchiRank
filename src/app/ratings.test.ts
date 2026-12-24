@@ -249,6 +249,34 @@ describe('границы оценок результата', () => {
     expect(grades()[ids[3]!]).toBe(7);
   });
 
+  it('независимо раскрывает жанры и темы и сохраняет состояние диаграммы в мобильном окне', async () => {
+    const collection = store.get('ratings')!;
+    const tags = Array.from({ length: 7 }, (_, index) => ({ id: String(index + 1), name: `Тег ${index + 1}` }));
+    collection.works[0]!.genres = tags;
+    collection.works[0]!.themes = tags.slice(0, 6);
+    expect(await store.set(collection)).toBe('saved');
+    await startApp();
+
+    const panel = '#panel-statistics-options';
+    const mobile = '#mobile-statistics-dialog';
+    const counts = (host: string) => Array.from(root.querySelectorAll(`${host} .tag-movers`), list => list.children.length);
+    expect(counts(panel)).toEqual([5, 5]);
+    button(`${panel} [data-panel-group="ratingChart"]`).click();
+    button(`${panel} [data-panel-group="moreGenres"]`).click();
+    expect(counts(panel)).toEqual([7, 5]);
+    button(`${panel} [data-panel-group="rankedGenres"]`).click();
+    expect(counts(panel)).toEqual([5]);
+    button(`${panel} [data-panel-group="rankedGenres"]`).click();
+    button('[data-action="open-statistics"]').click();
+    expect(root.querySelector(`${mobile} .rating-change-chart`)).toBeNull();
+    button(`${mobile} [data-panel-group="moreThemes"]`).click();
+    expect(counts(mobile)).toEqual([7, 6]);
+    button(`${mobile} [data-panel-group="moreGenres"]`).click();
+    button(`${mobile} [data-panel-group="ratingChart"]`).click();
+    expect(counts(mobile)).toEqual([5, 6]);
+    expect(root.querySelector(`${mobile} .rating-change-chart`)).not.toBeNull();
+  });
+
   it('обновляет цвета и статистику по старым оценкам после ручной правки', async () => {
     const collection = store.get('ratings')!;
     collection.entries.find(entry => entry.workId === ids[0])!.originalScore = null;
@@ -279,6 +307,9 @@ describe('границы оценок результата', () => {
       'Драма (2) №2 → №1 +1', 'Комедия (1) №1 → №2 -1', 'Школа (1) №1 → №1 0',
     ]);
 
+    button('[data-panel-group="ratingLosses"]').click();
+    expect(root.querySelectorAll('#panel-statistics-options .rating-mover-link')).toHaveLength(1);
+    button('[data-panel-group="ratingLosses"]').click();
     button('#panel-statistics-options .rating-mover-link').click();
     expect(document.activeElement?.getAttribute('data-ordered-id')).toBe(ids[1]);
     moveBoundary(7, 4);

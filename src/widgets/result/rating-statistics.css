@@ -61,6 +61,21 @@
     margin-top: 1rem;
 }
 
+.statistics-more {
+    display: block;
+    width: 100%;
+    padding: .4rem .5rem;
+    margin-top: .25rem;
+    border: 1px solid var(--accent-line);
+    border-radius: .5rem;
+    background: var(--accent-surface);
+    color: var(--accent);
+    font-size: .8125rem;
+    font-weight: 600;
+}
+
+.statistics-more:hover { border-color: currentColor; }
+
 .rating-movers {
     margin: 0;
     padding: 0;
@@ -107,7 +122,7 @@
 
 .rating-mover-scores > :first-child { color: var(--text-secondary); text-align: right; }
 .rating-mover-scores > b { text-align: right; }
-.tag-movers .rating-mover-scores { grid-template-columns: 5ch auto 3ch 4ch; }
+.tag-movers .rating-mover-scores { grid-template-columns: 5ch auto 5ch 4ch; }
 
 @container (max-width: 13rem) {
     .rating-mover-link, .tag-movers li { grid-template-columns: 1fr; }

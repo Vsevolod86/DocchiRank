@@ -75,6 +75,6 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
   }
   return resultPage(collection, {
     data: resultViewData(collection, sorting), displayFields, feedback: { sorting, comparisonError, comparisonConflict },
-    editor: state.ratingEditor, distributionCollapsed: collapsedGroups.distribution, statisticsCollapsed: collapsedGroups.statistics, panel,
+    editor: state.ratingEditor, panel,
   });
 }

@@ -1,6 +1,11 @@
 /** Скачивает готовый JSON средствами браузера. */
 export function downloadJson(filename: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  downloadBlob(filename, new Blob([text], { type: 'application/json' }));
+}
+
+/** Скачивает файл и освобождает временный адрес после запуска загрузки. */
+export function downloadBlob(filename: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;

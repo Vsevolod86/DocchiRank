@@ -1,3 +1,4 @@
+import { statisticsTops } from '../widgets/result/rating-statistics';
 import { COMPARISON_KEYS, SCREEN_DEFAULTS } from '../config/interface';
 import { canStartComparison, restoreImportedRanking } from '../entities/collection/comparison';
 import { tagRanking } from '../entities/collection/genres';
@@ -13,7 +14,7 @@ import type { ImportSources } from '../features/import-list/list-import';
 import { createDisplayFilters, cycleDisplayFilter, initialDisplayFilters, toggleFilterGroup, withScoreBound } from '../features/selection/filters';
 import { selectAnime, selectionDetails, toggleVisibleSelection } from '../features/selection/selection';
 import { SelectionPersistence } from '../features/selection/selection-persistence';
-import { downloadJson } from '../shared/lib/download-json';
+import { downloadJson } from '../shared/lib/download';
 import { preventLabelActivationOnCardTitle } from '../shared/ui/card';
 import { showDeleteCollectionDialog } from '../widgets/import/delete-collection-dialog';
 import { showMissingProfileDialog } from '../widgets/import/import-view';
@@ -29,6 +30,7 @@ import type { SelectionStore } from '../storage/selection-store';
 import type { Answer } from '../entities/sorting/session';
 import { AppRenderer } from './app-renderer';
 import { prepareAppView } from './app-view';
+import { ShareDrafts } from '../pages/share';
 import { AppNavigation, navigationAvailability, screenFromAttribute } from './navigation';
 import type { Screen } from './navigation';
 import { LIST_SORTS } from '../features/selection/list-order';
@@ -50,6 +52,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   const backups = new CollectionBackups(store);
   const persistence = new SelectionPersistence(store, selections, selections?.get() ?? null);
   const renderer = new AppRenderer(root);
+  const shareDrafts = new ShareDrafts();
   const imports = new ListImport(sources, store, {
     currentCollection: () => commands.collection,
     apply: applyImportedCollection,
@@ -149,7 +152,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const collection = commands.collection;
     const destination = target.dataset.action === 'edit-selection' ? 'selection' : screenFromAttribute(target.dataset.screen);
     if (destination) {
-      const { screens } = navigationAvailability(navigation.screen, collection, state.scenario, imports.status.loading);
+      const { screens } = navigationAvailability(navigation.screen, collection, state.scenario, imports.status.loading, commands.view);
       if (!screens[destination]) return;
       if (destination === 'comparison' && (!collection?.session || navigation.screen === 'selection')) {
         startComparison();
@@ -537,6 +540,15 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if ((event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) && handleRatingChange(event.target)) return;
     if (event.target instanceof HTMLSelectElement) {
       const select = event.target;
+      if (select.name === 'statistics-top' && navigation.screen === 'result') {
+        const option = statisticsTops.find(item => item.value === select.value);
+        if (!option) return;
+        const host = select.closest('dialog') ?? root;
+        state.statisticsTop = option.value;
+        render();
+        host.querySelector<HTMLSelectElement>('[name="statistics-top"]')?.focus({ preventScroll: true });
+        return;
+      }
       if (select.name === 'import-media') {
         if (select.value === 'anime' || select.value === 'manga') imports.rememberMedia(select.value);
         return;
@@ -697,7 +709,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const collection = commands.collection;
     if (!collection) return;
     const { selected, selectedCount, countLabel, actionLabel } = selectionDetails(collection, state.filters, state.scenario);
-    const { screens, canCompare } = navigationAvailability(navigation.screen, collection, state.scenario, imports.status.loading);
+    const { screens, canCompare } = navigationAvailability(navigation.screen, collection, state.scenario, imports.status.loading, commands.view);
     const count = root.querySelector('#selection-count');
     if (count) count.textContent = countLabel;
     const estimate = root.querySelector<HTMLElement>('#selection-estimate');
@@ -740,13 +752,14 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
 
   /** Применяет переход и сообщает, нужно ли сохранить стартовые оценки. */
   function changeScreen(destination: Screen): boolean {
+    if (navigation.screen === 'share' && destination !== 'share') shareDrafts.save();
     navigation.show(destination);
     return initializeResult();
   }
 
   /** Инициализирует оценки при первом показе завершённой сессии. */
   function initializeResult(): boolean {
-    return navigation.screen === 'result' && commands.initializeRatings();
+    return (navigation.screen === 'result' || navigation.screen === 'share') && commands.initializeRatings();
   }
 
   /** Передаёт коллекцию на запись и показывает актуальный результат в её экране. */
@@ -762,7 +775,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const selectedTag = collection && (tagRanking(collection) ?? rememberedTags.get(collection.id));
     const canResumeSelection = Boolean(collection?.session || selectionResumeId);
     return {
-      ...state, ...commands.view, ...persistence.summary(collection?.id),
+      ...state, ...commands.view, ...persistence.summary(collection?.id), shareDrafts,
       import: imports.status, backup: backups.preview, selectedTag: selectedTag ?? null, canResumeSelection,
     };
   }

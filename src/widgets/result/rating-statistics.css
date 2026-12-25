@@ -51,6 +51,26 @@
 
 .rating-statistics, .statistics-dialog-body { container-type: inline-size; }
 
+.statistics-top-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .4rem .5rem;
+    margin: 1rem 0 .4rem;
+}
+.statistics-top-heading .statistics-title { margin: 0; }
+.statistics-top-heading select.input-field {
+    width: auto;
+    max-width: 100%;
+    min-height: 2.25rem;
+    padding: .4rem .5rem;
+    font: 500 .8125rem var(--font-family);
+    cursor: pointer;
+}
+.statistics-top-heading select:hover { border-color: var(--muted); }
+.statistics-top-heading select:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
 .statistics-title {
     margin: 0 0 .4rem;
     font-size: .9rem;

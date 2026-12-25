@@ -275,7 +275,7 @@ describe('карточки импорта и восстановление выб
         expect(demo.entries.every(entry => entry.status === 'completed')).toBe(true);
         button('[data-action="start-comparison"]').click();
         expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('comparison');
-        expect(root.querySelectorAll('.nav-step')).toHaveLength(4);
+        expect(root.querySelectorAll('.nav-step')).toHaveLength(5);
         const input = store.get('demo')!.session!.input;
         expect(input.pending).toEqual(demo.selectedIds);
         button('.nav-step[data-screen="selection"]').click();

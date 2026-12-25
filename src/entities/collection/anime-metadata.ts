@@ -12,6 +12,7 @@ export function mergeAnimeMetadata(source: SourceSnapshot, metadata: readonly Wo
       ...anime, name: source.profile.source === 'saved-selection' ? details.name : anime.name,
       russian: anime.russian ?? details.russian, coverUrl: details.coverUrl,
       communityScore: details.communityScore, kind: details.kind ?? anime.kind ?? null, url: details.url,
+      ...(details.completedCount !== undefined ? { completedCount: details.completedCount } : {}),
       ...(details.franchise !== undefined ? { franchise: details.franchise } : {}),
       ...(details.releaseDate !== undefined ? { releaseDate: details.releaseDate } : {}),
       ...(details.genres !== undefined ? { genres: structuredClone(details.genres) } : {}),

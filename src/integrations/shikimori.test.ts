@@ -32,13 +32,15 @@ describe('импорт Shikimori', () => {
     expect(new Set(result.entries.map(entry => entry.workId)).size).toBe(51);
     expect(result.entries[0]!.originalScore).toBeNull();
     expect(result.works[0]).toMatchObject({
-      communityScore: 8.76, kind: media === 'manga' ? 'light_novel' : 'tv',
+      communityScore: 8.76, completedCount: 1234, kind: media === 'manga' ? 'light_novel' : 'tv',
       url: `https://shikimori.io/${media === 'manga' ? 'ranobe' : 'animes'}/1`,
       coverUrl: 'https://shikimori.io/posters/1.jpg', franchise: 'example-series',
       releaseDate: media === 'manga' ? '2005-02' : '2005-02-06',
       genres: [{ id: '8', name: 'Драма' }],
       themes: [{ id: '40', name: 'Психологическое' }],
     });
+    expect(result.works[1]!.completedCount).toBe(0);
+    expect(result.works[2]!.completedCount).toBeUndefined();
     expect(result.works[1]!.coverUrl).toBeNull();
     expect(fetcher).toHaveBeenCalledTimes(4);
     expect(String(fetcher.mock.calls[0]![0])).toContain('/123?is_nickname=1');
@@ -46,7 +48,7 @@ describe('импорт Shikimori', () => {
     expect(JSON.parse(fetcher.mock.calls[3]![1]!.body as string).query).toContain('page: 2');
     const listQuery = JSON.parse(fetcher.mock.calls[2]![1]!.body as string).query as string;
     expect(listQuery).toContain(`targetType: ${media === 'manga' ? 'Manga' : 'Anime'}`);
-    expect(listQuery).toContain(`${media} { id name russian url score kind poster { mainUrl } franchise airedOn { year month day } genres { id name russian kind } }`);
+    expect(listQuery).toContain(`${media} { id name russian url score kind poster { mainUrl } franchise airedOn { year month day } genres { id name russian kind } statusesStats { status count } }`);
     for (const [, init] of fetcher.mock.calls) {
       expect(init!.credentials).toBe('omit');
       expect(new Headers(init!.headers).has('Authorization')).toBe(false);
@@ -155,13 +157,14 @@ function page(rates: unknown[]): unknown {
 function rate(id: number, media: ListMedia = 'anime'): unknown {
   const metadata = id === 1
     ? { score: 8.76, kind: media === 'manga' ? 'light_novel' : 'tv', poster: { mainUrl: '/posters/1.jpg' }, franchise: 'example-series',
+        statusesStats: [{ status: 'planned', count: 10 }, { status: 'completed', count: 1234 }],
         airedOn: { year: 2005, month: 2, day: media === 'manga' ? null : 6 },
         genres: [
           { id: '8', name: 'Drama', russian: 'Драма', kind: 'genre' },
           { id: '40', name: 'Psychological', russian: 'Психологическое', kind: 'theme' },
           { id: '27', name: 'Shounen', russian: 'Сёнен', kind: 'demographic' },
         ] }
-    : { poster: null };
+    : { poster: null, statusesStats: id === 2 ? [{ status: 'planned', count: 10 }] : undefined };
   const catalog = media === 'manga' && id === 1 ? 'ranobe' : `${media}s`;
   return {
     id: String(1000 + id), score: id === 1 ? 0 : 8, status: 'completed',

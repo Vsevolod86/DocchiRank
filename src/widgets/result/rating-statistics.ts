@@ -4,6 +4,16 @@ import type { RatingChange, ResultViewData } from '../../features/collection/res
 import { scorePairs, topRatedTags } from '../../features/collection/result-view-data';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { panelGroupToggle, type PanelGroup } from '../panel-group-toggle';
+import { renderSelect } from '../../shared/ui/select';
+
+export const statisticsTops = [
+    { value: 'gains', label: 'Рост оценки' },
+    { value: 'losses', label: 'Снижение оценки' },
+    { value: 'genre', label: 'Жанры' },
+    { value: 'theme', label: 'Темы' },
+] as const;
+
+export type StatisticsTop = typeof statisticsTops[number]['value'];
 
 const buckets = [
     { change: -2, label: '≤-2', description: 'Снизились на 2 и больше' },
@@ -24,50 +34,49 @@ export function ratingStatistics(content: string, collapsed: boolean): string {
   </section>`;
 }
 
-/** Показывает диаграмму и самые большие изменения на компьютере и телефоне. */
-export function ratingStatisticsContent(collection: Collection, data: ResultViewData, collapsed: Readonly<Record<PanelGroup, boolean>>): string {
+/** Показывает диаграмму и выбранный топ в панели и мобильном окне. */
+export function ratingStatisticsContent(collection: Collection, data: ResultViewData, collapsed: Readonly<Record<PanelGroup, boolean>>, category: StatisticsTop): string {
     if (!data.changes.size) return '<p class="small muted">Оценки ещё не назначены.</p>';
     const pairs = scorePairs(collection, data);
-    return section('ratingChart', 'Диаграмма изменения оценок', ratingChangeChart(data.changes))
-        + topChanges(1, 'Топ-5 по росту оценки') + topChanges(-1, 'Топ-5 по снижению оценки')
-        + tagList('rankedGenres', topRatedTags(pairs, 'genre'))
-        + tagList('rankedThemes', topRatedTags(pairs, 'theme'));
-
-    /** Оставляет заголовок доступным при скрытом содержимом. */
-    function section(group: PanelGroup, heading: string, content: string): string {
-        return `<h3 class="statistics-title">${panelGroupToggle(group, heading, collapsed[group])}</h3>`
-            + (collapsed[group] ? '' : content);
-    }
+    const chart = `<h3 class="statistics-title">${panelGroupToggle('ratingChart', 'Диаграмма изменения оценок', collapsed.ratingChart)}</h3>`
+        + (collapsed.ratingChart ? '' : ratingChangeChart(data.changes));
+    const tags = category === 'genre' || category === 'theme' ? topRatedTags(pairs, category) : [];
+    const more = category === 'genre' ? 'moreGenres' : 'moreThemes';
+    const expanded = tags.length > 5 && !collapsed[more];
+    const heading = `<h3 class="statistics-title">${panelGroupToggle('statisticsTop', expanded ? 'Все места' : 'Топ-5', collapsed.statisticsTop)}</h3>`;
+    if (collapsed.statisticsTop) return chart + heading;
+    const picker = renderSelect({
+        name: 'statistics-top', value: category, options: statisticsTops, appearance: 'outlined',
+        attributes: { 'aria-label': 'Категория топа' },
+    });
+    const list = category === 'gains' || category === 'losses' ? topChanges(category === 'gains' ? 1 : -1) : tagList();
+    return chart + `<div class="statistics-top-heading">${heading}${picker}</div>` + list;
 
     /** При равной разнице баллов сохраняет итоговый порядок тайтлов. */
-    function topChanges(direction: 1 | -1, heading: string): string {
+    function topChanges(direction: 1 | -1): string {
         const top = pairs.filter(item => direction * item.delta > 0)
             .sort((a, b) => direction * (b.delta - a.delta)).slice(0, 5);
-        if (!top.length) return '';
-        return section(direction === 1 ? 'ratingGains' : 'ratingLosses', heading,
-            `<ol class="rating-movers">${top.map(({ work, before, after, delta }) => `<li>
+        if (!top.length) return `<p class="small muted">${direction === 1 ? 'Ни одна оценка не выросла.' : 'Ни одна оценка не снизилась.'}</p>`;
+        return `<ol class="rating-movers">${top.map(({ work, before, after, delta }) => `<li>
             <button type="button" class="rating-mover-link" data-action="show-result-row" data-work-id="${escapeHtml(work.id)}" title="Показать в рейтинге">
             <span>${escapeHtml(title(work))}</span>
             ${movement(before, after, delta)}
             </button>
-          </li>`).join('')}</ol>`);
+          </li>`).join('')}</ol>`;
     }
 
     /** Сохраняет выбранную длину списка независимо от сворачивания раздела. */
-    function tagList(group: 'rankedGenres' | 'rankedThemes', tags: ReturnType<typeof topRatedTags>): string {
-        if (!tags.length) return '';
-        const genres = group === 'rankedGenres';
-        const more = genres ? 'moreGenres' : 'moreThemes';
-        const limited = tags.length > 5 && collapsed[more];
-        const heading = genres ? (limited ? 'Топ-5 жанров' : 'Все жанры') : (limited ? 'Топ-5 тем' : 'Все темы');
+    function tagList(): string {
+        if (!tags.length) return '<p class="small muted">Нет данных для сравнения.</p>';
+        const limited = !expanded;
         const toggle = tags.length > 5 ? `<button type="button" class="statistics-more" data-action="toggle-panel-group"
             data-panel-group="${more}" aria-expanded="${!limited}">${limited ? 'Показать все' : 'Скрыть все'}</button>` : '';
         const visible = limited ? tags.slice(0, 5) : tags;
-        return section(group, heading, `<ol class="rating-movers tag-movers">
+        return `<ol class="rating-movers tag-movers">
           ${visible.map(({ name, count, before, after }) => `<li>
             <span>${escapeHtml(name)} <span class="muted">(${count})</span></span>
             ${movement(before, after, before - after, '№')}
-          </li>`).join('')}</ol>` + toggle);
+          </li>`).join('')}</ol>` + toggle;
     }
 }
 

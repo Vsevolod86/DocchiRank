@@ -41,6 +41,8 @@ export interface Work {
     russian: string | null;
     coverUrl: string | null;
     communityScore: number | null;
+    /** Число пользователей Shikimori со статусом completed. */
+    completedCount?: number;
     kind?: WorkKind | null;
     genres?: WorkTag[];
     themes?: WorkTag[];

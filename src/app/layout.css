@@ -163,6 +163,10 @@ main { width: 100%; max-width: var(--workspace-max-width); margin: 0 auto; paddi
   main { padding: 1.75rem 1.25rem; }
   .page-footer { padding: 1rem 1.25rem; font-size: .8rem; }
 }
+@media (max-width: 430px) {
+  .sidebar nav { grid-auto-columns: auto; margin-inline: -.65rem; gap: .1rem; }
+  .nav-step { padding-inline: .1rem; }
+}
 @media (max-width: 380px) {
   .sidebar-heading:has(.mobile-distribution-toggle:not([hidden])) { flex-wrap: wrap; gap: .25rem; }
   .sidebar-heading:has(.mobile-distribution-toggle:not([hidden])) .brand { gap: .3rem; font-size: 1.1rem; }

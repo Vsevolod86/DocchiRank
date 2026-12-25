@@ -54,7 +54,443 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Переключает формат через поле над коллажем. */
+function selectShareLayout(value: string) {
+  const field = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
+  field.value = value;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/** Выбирает категорию топа в панели или мобильном окне. */
+function selectStatisticsTop(host: string, value: string) {
+  const field = root.querySelector<HTMLSelectElement>(host + ' [name="statistics-top"]')!;
+  field.value = value;
+  field.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
 describe('границы оценок результата', () => {
+  it('открывает сетку 5 × 2 и рисует список с местами без оценок', () => {
+    const fillText = observePosterText();
+    rateAll(10);
+    button('[data-screen="share"]').click();
+    expect(root.querySelector<HTMLSelectElement>('[name="share-layout"]')!.value).toBe('wide');
+    expect(fillText.mock.calls.filter(([text]) => text === '—')).toHaveLength(4);
+    fillText.mockClear();
+    selectShareLayout('list');
+    expect(root.querySelector('.share-palette-group + .share-list-options [name="share-title"]')).not.toBeNull();
+    expect(root.querySelector('[name="share-score"]')).toBeNull();
+    const labels = fillText.mock.calls.map(([text]) => text);
+    expect(labels.filter(text => /^0\d$/.test(text))).toEqual(['01', '02', '03', '04']);
+    expect(labels).not.toContain('10');
+  });
+
+  it('распределяет по местам независимо от выставленных оценок', () => {
+    const text = observePosterText();
+    rateAll(10);
+    button('[data-screen="share"]').click();
+    text.mockClear();
+    selectShareLayout('tiers');
+    const levels = () => text.mock.calls.map(([label]) => label).filter(label => /^[SABCDF]$/.test(label));
+    expect(levels()).toEqual(['A', 'C', 'D', 'F']);
+    button('[data-screen="result"]').click();
+    rateAll(5);
+    text.mockClear();
+    button('[data-screen="share"]').click();
+    expect(levels()).toEqual(['A', 'C', 'D', 'F']);
+  });
+
+  it('сохраняет обмен и ручной выбор при изменении длины ряда и переходе между вкладками', async () => {
+    const order = LIST_FIXTURE.entries.map(entry => entry.workId);
+    const collection = createCollection({ ...LIST_FIXTURE, profile: store.get('ratings')!.profile }, order, 'ratings');
+    setOrder(collection, order.map(id => [id]));
+    expect(await store.set(collection)).toBe('saved');
+    await startApp();
+    observePosterText();
+    button('[data-screen="share"]').click();
+    selectShareLayout('tiers');
+    const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.share-work button')].map(cell => cell.value);
+    const canvas = root.querySelector('.share-preview canvas');
+    button(`.share-work button[value="${order[2]}"]`).click();
+    button(`.share-picker-options button[value="${order[3]}"]`).click();
+    const swapped = [order[0], order[1], order[3], order[2], ...order.slice(4)];
+    expect(cells()).toEqual(swapped);
+    expect(root.querySelector('.share-preview canvas')).toBe(canvas);
+    button('[data-screen="result"]').click();
+    button('[data-screen="share"]').click();
+    expect(cells()).toEqual(swapped);
+    const count = root.querySelector<HTMLSelectElement>('[name="tier-count"]')!;
+    expect([...count.options].map(option => option.value)).toEqual(['4', '5', '6', '7']);
+    expect(count.value).toBe('5');
+    count.value = '4';
+    const beforeResize = root.querySelector('.share-preview canvas');
+    count.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(root.querySelector('.share-preview canvas')).toBe(beforeResize);
+    expect(cells()).toEqual(swapped);
+    button('[data-screen="result"]').click();
+    button('[data-screen="share"]').click();
+    expect(root.querySelector<HTMLSelectElement>('[name="tier-count"]')!.value).toBe('4');
+  });
+
+  it('фильтрует топ по календарным годам и возвращает неизвестные даты только для всех лет', async () => {
+    const collection = store.get('ratings')!;
+    const fillText = observePosterText();
+    const year = new Date().getFullYear();
+    collection.works.find(work => work.id === ids[0])!.releaseDate = String(year - 2);
+    collection.works.find(work => work.id === ids[1])!.releaseDate = `${year - 1}-01-01`;
+    collection.works.find(work => work.id === ids[2])!.releaseDate = String(year + 1);
+    await store.set(collection);
+    await startApp();
+    button('[data-screen="share"]').click();
+    selectShareLayout('list');
+    const heading = root.querySelector<HTMLInputElement>('[name="share-heading"]')!;
+    const selectYears = (value: string) => {
+      fillText.mockClear();
+      const years = root.querySelector<HTMLSelectElement>('[name="share-years"]')!;
+      years.value = value;
+      years.dispatchEvent(new Event('input', { bubbles: true }));
+      return fillText.mock.calls.map(([text]) => text).filter(text => /^0\d$/.test(text));
+    };
+    expect(selectYears('1')).toEqual([]);
+    expect(root.querySelector('#share-top button')).toBeNull();
+    expect(selectYears('3')).toEqual(['01', '02']);
+    expect(heading.value).toBe('Мой аниме-топ за 3 года');
+    heading.value = 'Личные фавориты';
+    heading.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(selectYears('0')).toEqual(['01', '02', '03', '04']);
+    expect(fillText.mock.calls.map(([text]) => text)).toContain('Личные фавориты');
+    const canvas = root.querySelector('.share-preview canvas');
+    const reset = button('.share-heading-reset');
+    reset.click();
+    expect(heading.value).toBe('Мой аниме-топ за всё время');
+    expect(root.querySelector('.share-preview canvas')).toBe(canvas);
+    expect(reset.disabled).toBe(true);
+    selectYears('3');
+    expect(root.querySelector('.share-preview canvas')).toBe(canvas);
+    expect(heading.value).toBe('Мой аниме-топ за 3 года');
+  });
+
+  it('при фильтрации сетки обновляет только изменившиеся ячейки и заголовок', async () => {
+    const order = Array.from({ length: 11 }, (_, i) => String(i + 1));
+    const year = new Date().getFullYear();
+    const snapshot = {
+      ...LIST_FIXTURE, profile: store.get('ratings')!.profile,
+      works: order.map(id => ({ ...LIST_FIXTURE.works[0]!, id, russian: 'Тайтл ' + id, releaseDate: String(id === '10' ? year - 5 : year) })),
+      entries: order.map(id => ({ ...LIST_FIXTURE.entries[0]!, id, workId: id })),
+    };
+    const collection = createCollection(snapshot, order, 'ratings');
+    setOrder(collection, order.map(id => [id]));
+    expect(await store.set(collection)).toBe('saved');
+    await startApp();
+    const text = observePosterText();
+    button('[data-screen="share"]').click();
+    const years = root.querySelector<HTMLSelectElement>('[name="share-years"]')!;
+    text.mockClear();
+    years.value = '1';
+    years.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(text.mock.calls.map(([label]) => label).filter(label => label.startsWith('Тайтл'))).toEqual(['Тайтл 11']);
+    text.mockClear();
+    years.value = '3';
+    years.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(text.mock.calls.map(([label]) => label)).toEqual(['Мой аниме-топ за 3 года']);
+  });
+
+  it('меняет палитру на прежнем холсте и при вводе заголовка обновляет только шапку', async () => {
+    const collection = store.get('ratings')!;
+    collection.works.find(work => work.id === ids[0])!.genres = [{ id: '1', name: 'Драма' }];
+    await store.set(collection);
+    await startApp();
+    const text = observePosterText();
+    button('[data-screen="share"]').click();
+    const layout = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
+    const heading = root.querySelector<HTMLInputElement>('[name="share-heading"]')!;
+    for (const format of ['list', 'grid', 'wide', 'genres', 'tiers']) {
+      layout.value = format;
+      layout.dispatchEvent(new Event('input', { bubbles: true }));
+      const canvas = root.querySelector('.share-preview canvas');
+      expect(canvas).not.toBeNull();
+      const preview = root.querySelector<HTMLElement>('.share-preview')!;
+      const initialRatio = Number(preview.style.getPropertyValue('--ratio'));
+      const control = root.querySelector('.share-work button');
+      root.querySelector<HTMLInputElement>('[name="palette"][value="2"]')!.click();
+      expect(root.querySelector('.share-preview canvas')).toBe(canvas);
+      expect(root.querySelector('.share-work button')).toBe(control);
+      for (const value of ['Мои сериалы', 'Мои', '', '  ', 'Новый заголовок']) {
+        text.mockClear();
+        heading.value = value;
+        heading.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(root.querySelector('.share-preview canvas')).toBe(canvas);
+        const ratio = Number(preview.style.getPropertyValue('--ratio'));
+        if (value.trim()) expect(ratio).toBe(initialRatio);
+        else expect(ratio).toBeGreaterThan(initialRatio);
+        expect(text.mock.calls.map(([label]) => label)).toEqual([format === 'tiers' ? value.toUpperCase() : value]);
+      }
+    }
+  });
+
+  it('хранит настройки отдельно для каждого формата и показывает год только под горизонтальными обложками', async () => {
+    const collection = store.get('ratings')!;
+    collection.works.find(work => work.id === ids[0])!.releaseDate = '2009-04';
+    await store.set(collection);
+    await startApp();
+    const text = observePosterText();
+    button('[data-screen="share"]').click();
+    selectShareLayout('list');
+    const heading = root.querySelector<HTMLInputElement>('[name="share-heading"]')!;
+    heading.value = 'Мои фавориты';
+    heading.dispatchEvent(new Event('input', { bubbles: true }));
+    const layout = root.querySelector<HTMLSelectElement>('.share-page [name="share-layout"]')!;
+    const selectLayout = (value: string) => {
+      text.mockClear();
+      layout.value = value;
+      layout.dispatchEvent(new Event('input', { bubbles: true }));
+      return text.mock.calls.map(([label]) => label);
+    };
+    const grid = selectLayout('grid');
+    expect(grid).toContain('Мой аниме-топ');
+    expect(grid).not.toContain('2009');
+    const years = root.querySelector<HTMLSelectElement>('[name="share-years"]')!;
+    years.value = '5';
+    years.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(heading.value).toBe('Мой аниме-топ за 5 лет');
+    years.value = '0';
+    years.dispatchEvent(new Event('input', { bubbles: true }));
+    heading.value = '';
+    heading.dispatchEvent(new Event('input', { bubbles: true }));
+    root.querySelector<HTMLInputElement>('[name="palette"][value="2"]')!.click();
+    button('[data-zoom="in"]').click();
+    const horizontal = selectLayout('wide');
+    expect(horizontal).toContain('Мой аниме-топ');
+    expect(button('.share-zoom .text-button').textContent).toBe('100%');
+    expect(root.querySelector<HTMLInputElement>('[name="palette"]:checked')!.value).toBe('4');
+    expect(horizontal).toContain('2009');
+    expect(horizontal.filter(label => label === '—')).toHaveLength(3);
+    expect(selectLayout('list')).not.toContain('2009');
+    expect(heading.value).toBe('Мои фавориты');
+    selectLayout('grid');
+    expect(heading.value).toBe('');
+    button('.share-heading-reset').click();
+    expect(heading.value).toBe('Мой аниме-топ');
+    expect(root.querySelector<HTMLInputElement>('[name="palette"]:checked')!.value).toBe('2');
+    expect(button('.share-zoom .text-button').textContent).toBe('125%');
+    selectLayout('list');
+    expect(heading.value).toBe('Мои фавориты');
+  });
+
+  it('выбирает лидеров самых частых жанров, меняет жанры местами и учитывает период', async () => {
+    const collection = store.get('ratings')!;
+    const genres = Array.from({ length: 10 }, (_, i) => ({ id: String(i + 1), name: `Жанр ${i + 1}` }));
+    ids.forEach((id, i) => {
+      const work = collection.works.find(item => item.id === id)!;
+      work.genres = [genres.slice(8), genres.slice(0, 9), genres.slice(8, 9), genres.slice(8)][i]!;
+      if (i === 2) work.coverUrl = 'https://shikimori.io/uploads/poster/animes/123/main.webp';
+      work.russian = `Тайтл ${i}`;
+      work.releaseDate = i === 3 ? String(new Date().getFullYear()) : '2000';
+    });
+    await store.set(collection);
+    await startApp();
+    const text = observePosterText();
+    button('[data-screen="share"]').click();
+    const layout = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
+    layout.value = 'genres';
+    text.mockClear();
+    layout.dispatchEvent(new Event('input', { bubbles: true }));
+    const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.share-tags button[data-cell]')]
+      .sort((a, b) => Number(a.dataset.cell) - Number(b.dataset.cell));
+    const canvas = root.querySelector('.share-preview canvas')!;
+    expect(cells().map(cell => cell.value)).toEqual(['9', '10', '1', '2', '3', '4', '5', '6', '7'].map(id => 'genre:' + id));
+    const labels = () => text.mock.calls.map(([label]) => label).filter(label => /^(Тайтл|Жанр) /.test(label));
+    expect(labels().slice(0, 4)).toEqual(['Тайтл 0', 'Жанр 9', 'Тайтл 3', 'Жанр 10']);
+    button('.share-work button').click();
+    root.querySelector('.share-picker[open]')!.dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(root.querySelector('.share-picker[open]')).toBeNull();
+    expect(cells()[0]!.value).toBe('genre:9');
+    button('.share-work button').click();
+    const options = [...root.querySelectorAll<HTMLButtonElement>('.share-picker-options button')];
+    expect(options.map(option => option.value)).toEqual(ids.slice(0, 3));
+    expect(options[2]!.textContent).toContain('Тайтл 2');
+    expect(options[2]!.querySelector('img')?.src).toBe('https://shikimori.io/uploads/poster/animes/123/main.webp');
+    text.mockClear();
+    options[2]!.click();
+    expect(root.querySelector('.share-picker[open]')).toBeNull();
+    expect(root.querySelector('.share-preview canvas')).toBe(canvas);
+    expect(labels()).toEqual(['Тайтл 2', 'Жанр 9']);
+    const changeFirst = (value: string) => {
+      cells()[0]!.click();
+      text.mockClear();
+      button(`.share-tags button[value="genre:${value}"]`).click();
+    };
+    changeFirst('1');
+    expect(labels()).toEqual(['Тайтл 2', 'Жанр 9', 'Тайтл 1', 'Жанр 1']);
+    expect(cells()[2]!.value).toBe('genre:9');
+    changeFirst('8');
+    expect(labels().slice(0, 2)).toEqual(['Тайтл 1', 'Жанр 8']);
+    button('[data-screen="result"]').click();
+    text.mockClear();
+    button('[data-screen="share"]').click();
+    expect(labels().slice(0, 6)).toEqual(['Тайтл 1', 'Жанр 8', 'Тайтл 3', 'Жанр 10', 'Тайтл 2', 'Жанр 9']);
+    const years = root.querySelector<HTMLSelectElement>('[name="share-years"]')!;
+    years.value = '1';
+    text.mockClear();
+    years.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(labels()).toEqual(['Тайтл 3', 'Жанр 9', 'Тайтл 3', 'Жанр 10']);
+  });
+
+  it('исчерпав тройку, повторяет лидера вместо четвёртого и сохраняет ручные повторы', async () => {
+    const collection = store.get('ratings')!;
+    const genres = ids.map(id => ({ id, name: id }));
+    for (const work of collection.works) work.genres = genres;
+    await store.set(collection);
+    await startApp();
+    observePosterText();
+    button('[data-screen="share"]').click();
+    const layout = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
+    layout.value = 'genres';
+    layout.dispatchEvent(new Event('input', { bubbles: true }));
+    const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.share-work button')];
+    expect(cells().map(cell => cell.value)).toEqual([ids[0], ids[1], ids[2], ids[0]]);
+    cells()[1]!.click();
+    button('.share-picker-options button').click();
+    button('[data-screen="result"]').click();
+    button('[data-screen="share"]').click();
+    expect(cells().map(cell => cell.value)).toEqual([ids[0], ids[0], ids[2], ids[0]]);
+  });
+
+  it('предлагает тройку лидеров, открывает полный список и сохраняет ручной выбор за пределами тройки', async () => {
+    await persisted;
+    const order = LIST_FIXTURE.works.map(work => work.id);
+    const collection = createCollection({ ...LIST_FIXTURE, profile: store.get('ratings')!.profile }, order, 'ratings');
+    setOrder(collection, order.map(id => [id]));
+    for (const work of collection.works) work.genres = [{ id: '1', name: 'Драма' }];
+    collection.works[0]!.themes = [{ id: '2', name: 'Школа' }];
+    expect(await store.set(collection)).toBe('saved');
+    await startApp();
+    observePosterText();
+    button('[data-screen="share"]').click();
+    const layout = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
+    layout.value = 'genres';
+    layout.dispatchEvent(new Event('input', { bubbles: true }));
+    const cells = [...root.querySelectorAll<HTMLButtonElement>('.share-work button')];
+    expect(cells).toHaveLength(2);
+    cells[1]!.click();
+    expect(root.querySelector('#share-picker-title')!.textContent).toContain('Драма');
+    const cards = [...root.querySelectorAll<HTMLButtonElement>('.share-picker-options button')];
+    expect(cards.map(card => card.value)).toEqual(order.slice(0, 3));
+    expect(cards[0]!.querySelector('small')!.textContent).toContain('1');
+    expect(cards[1]!.querySelector('small')).toBeNull();
+    button('.share-picker-more').click();
+    const all = [...root.querySelectorAll<HTMLButtonElement>('.share-picker-options button')];
+    expect(all.map(card => card.value)).toEqual(order);
+    const search = root.querySelector<HTMLInputElement>('.share-picker input')!;
+    search.value = 'ТВОЁ';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(all.filter(card => !card.hidden).map(card => card.value)).toEqual([order[5]]);
+    all[5]!.click();
+    button('[data-screen="result"]').click();
+    button('[data-screen="share"]').click();
+    const restored = [...root.querySelectorAll<HTMLButtonElement>('.share-work button')];
+    expect(restored[1]!.value).toBe(order[5]);
+    restored[0]!.click();
+    expect(root.querySelector('.share-picker-more')).toBeNull();
+    expect(root.querySelector('#share-picker-title')!.textContent).toContain('Школа');
+    expect(root.querySelector('.share-picker-options small')).toBeNull();
+  });
+
+  it('размещает самые частые темы по углам и различает жанр и тему с одинаковым ID', async () => {
+    const collection = store.get('ratings')!;
+    const tags = Array.from({ length: 6 }, (_, index) => ({ id: String(index + 1), name: String(index + 1) }));
+    ids.forEach((id, i) => {
+      const work = collection.works.find(item => item.id === id)!;
+      work.genres = i === 0 ? tags : [];
+      work.themes = i === 0 ? [] : i === 1 ? tags : [tags[5]!];
+      work.russian = `Тайтл ${i}`;
+    });
+    await store.set(collection);
+    await startApp();
+    const text = observePosterText();
+    button('[data-screen="share"]').click();
+    const layout = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
+    layout.value = 'genres';
+    layout.dispatchEvent(new Event('input', { bubbles: true }));
+    const cells = [...root.querySelectorAll<HTMLButtonElement>('.share-tags button[data-cell]')]
+      .sort((a, b) => Number(a.dataset.cell) - Number(b.dataset.cell));
+    expect(cells.map(cell => cell.value)).toEqual([
+      'theme:6', 'genre:1', 'theme:1',
+      'genre:2', 'genre:3', 'genre:4',
+      'theme:2', 'genre:5', 'theme:3',
+    ]);
+    cells[1]!.click();
+    text.mockClear();
+    expect(root.querySelector('.share-picker')).toBeNull();
+    const replacement = button('.share-tags button[value="theme:4"]');
+    replacement.click();
+    expect(text.mock.calls.map(([label]) => label)).toEqual(['Тайтл 1', '4']);
+    expect(replacement.dataset.cell).toBe('2');
+    expect(cells[1]!.dataset.cell).toBeUndefined();
+  });
+
+  it('возвращает настройки коллажа и положение обеих вкладок после перехода', () => {
+    observePosterText();
+    const table = root.querySelector<HTMLElement>('.result-table-wrap')!;
+    table.scrollLeft = 74;
+    const fold = button('[data-result-fold]');
+    const score = fold.dataset.resultFold;
+    fold.click();
+    button('[data-screen="share"]').click();
+    const layout = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
+    layout.value = 'wide';
+    layout.dispatchEvent(new Event('input', { bubbles: true }));
+    root.querySelector<HTMLInputElement>('[name="palette"][value="2"]')!.click();
+    const heading = root.querySelector<HTMLInputElement>('[name="share-heading"]')!;
+    heading.value = 'Мой выбор';
+    heading.dispatchEvent(new Event('input', { bubbles: true }));
+    button('[data-zoom="in"]').click();
+    root.querySelector<HTMLElement>('.share-stage')!.scrollLeft = 90;
+    root.querySelector<HTMLElement>('.share-panel')!.scrollTop = 55;
+    button('[data-screen="result"]').click();
+    expect(root.querySelector('.result-table-wrap')!.scrollLeft).toBe(74);
+    expect(button(`[data-result-fold="${score}"]`).getAttribute('aria-expanded')).toBe('false');
+    button('[data-screen="share"]').click();
+    expect(root.querySelector<HTMLSelectElement>('[name="share-layout"]')!.value).toBe('wide');
+    expect(root.querySelector<HTMLInputElement>('[name="share-heading"]')!.value).toBe('Мой выбор');
+    expect(root.querySelector<HTMLInputElement>('[name="palette"]:checked')!.value).toBe('2');
+    expect(button('.share-zoom .text-button').textContent).toBe('125%');
+    expect(root.querySelector('.share-stage')!.scrollLeft).toBe(90);
+    expect(root.querySelector('.share-panel')!.scrollTop).toBe(55);
+  });
+
+  it('ограничивает увеличение коллажа кнопкой и колёсиком до 200%', () => {
+    observePosterText();
+    button('[data-screen="share"]').click();
+    const larger = button('[data-zoom="in"]');
+    for (let i = 0; i < 4; i++) larger.click();
+    expect(larger.disabled).toBe(true);
+    root.querySelector('.share-preview')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
+    expect(button('.share-zoom .text-button').textContent).toBe('200%');
+  });
+
+  it('меняет названия без перезагрузки обложек и сброса масштаба', async () => {
+    const collection = store.get('ratings')!;
+    collection.works.find(work => work.id === ids[0])!.coverUrl = 'https://shikimori.io/uploads/poster/animes/123/main.webp';
+    await store.set(collection);
+    await startApp();
+    const fillText = observePosterText();
+    button('[data-screen="share"]').click();
+    selectShareLayout('list');
+    const image = root.querySelector('.share-sheet img');
+    expect(image).not.toBeNull();
+    const wheel = new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true });
+    root.querySelector('.share-preview')!.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    fillText.mockClear();
+    root.querySelector<HTMLInputElement>('[name="share-title"][value="original"]')!.click();
+    const work = store.get('ratings')!.works.find(item => item.id === ids[0])!;
+    expect(root.querySelector('.share-sheet img')).toBe(image);
+    expect(fillText.mock.calls.map(([text]) => text)).toContain(work.name);
+    expect(button('.share-zoom .text-button').textContent).toBe('125%');
+    button('[data-zoom="out"]').click();
+    expect(button('.share-zoom .text-button').textContent).toBe('100%');
+  });
+
   it('загружает свежий список и экспортирует только оценки последнего применённого набора', async () => {
     const collection = store.get('ratings')!;
     collection.ratingSetIds = ids.slice(0, 3);
@@ -260,20 +696,25 @@ describe('границы оценок результата', () => {
     const panel = '#panel-statistics-options';
     const mobile = '#mobile-statistics-dialog';
     const counts = (host: string) => Array.from(root.querySelectorAll(`${host} .tag-movers`), list => list.children.length);
-    expect(counts(panel)).toEqual([5, 5]);
+    selectStatisticsTop(panel, 'genre');
+    expect(counts(panel)).toEqual([5]);
     button(`${panel} [data-panel-group="ratingChart"]`).click();
     button(`${panel} [data-panel-group="moreGenres"]`).click();
-    expect(counts(panel)).toEqual([7, 5]);
-    button(`${panel} [data-panel-group="rankedGenres"]`).click();
-    expect(counts(panel)).toEqual([5]);
-    button(`${panel} [data-panel-group="rankedGenres"]`).click();
+    expect(counts(panel)).toEqual([7]);
+    button(`${panel} [data-panel-group="statisticsTop"]`).click();
+    expect(counts(panel)).toEqual([]);
+    button(`${panel} [data-panel-group="statisticsTop"]`).click();
     button('[data-action="open-statistics"]').click();
     expect(root.querySelector(`${mobile} .rating-change-chart`)).toBeNull();
+    selectStatisticsTop(mobile, 'theme');
+    expect(counts(mobile)).toEqual([5]);
     button(`${mobile} [data-panel-group="moreThemes"]`).click();
-    expect(counts(mobile)).toEqual([7, 6]);
+    expect(counts(mobile)).toEqual([6]);
+    selectStatisticsTop(mobile, 'genre');
+    expect(counts(mobile)).toEqual([7]);
     button(`${mobile} [data-panel-group="moreGenres"]`).click();
     button(`${mobile} [data-panel-group="ratingChart"]`).click();
-    expect(counts(mobile)).toEqual([5, 6]);
+    expect(counts(mobile)).toEqual([5]);
     expect(root.querySelector(`${mobile} .rating-change-chart`)).not.toBeNull();
   });
 
@@ -302,14 +743,16 @@ describe('границы оценок результата', () => {
     expect(['new', '2', '0', '-2'].map(count)).toEqual([1, 1, 1, 1]);
     const movers = (panel: Element) => Array.from(panel.querySelectorAll('.rating-movers li'),
       row => row.textContent?.trim().replace(/\s+/g, ' '));
-    expect(movers(root.querySelector('#panel-statistics-options')!)).toEqual([
-      'Врата Штейна 4 → 8 +4', 'Унесённые призраками 9 → 7 -2',
-      'Драма (2) №2 → №1 +1', 'Комедия (1) №1 → №2 -1', 'Школа (1) №1 → №1 0',
-    ]);
-
-    button('[data-panel-group="ratingLosses"]').click();
-    expect(root.querySelectorAll('#panel-statistics-options .rating-mover-link')).toHaveLength(1);
-    button('[data-panel-group="ratingLosses"]').click();
+    const panel = '#panel-statistics-options';
+    const rows = () => movers(root.querySelector(panel)!);
+    expect(rows()).toEqual(['Врата Штейна 4 → 8 +4']);
+    selectStatisticsTop(panel, 'losses');
+    expect(rows()).toEqual(['Унесённые призраками 9 → 7 -2']);
+    selectStatisticsTop(panel, 'genre');
+    expect(rows()).toEqual(['Драма (2) №2 → №1 +1', 'Комедия (1) №1 → №2 -1']);
+    selectStatisticsTop(panel, 'theme');
+    expect(rows()).toEqual(['Школа (1) №1 → №1 0']);
+    selectStatisticsTop(panel, 'gains');
     button('#panel-statistics-options .rating-mover-link').click();
     expect(document.activeElement?.getAttribute('data-ordered-id')).toBe(ids[1]);
     moveBoundary(7, 4);
@@ -320,11 +763,13 @@ describe('границы оценок результата', () => {
     const statistics = root.querySelector<HTMLDialogElement>('#mobile-statistics-dialog')!;
     expect(statistics.open).toBe(true);
     expect(statistics.querySelector('.rating-change-chart')).not.toBeNull();
-    expect(movers(statistics)).toContain('Унесённые призраками 9 → 8 -1');
+    selectStatisticsTop('#mobile-statistics-dialog', 'genre');
     expect(movers(statistics)).toContain('Драма (2) №2 → №1 +1');
+    selectStatisticsTop('#mobile-statistics-dialog', 'losses');
+    expect(movers(statistics)).toContain('Унесённые призраками 9 → 8 -1');
     const row = root.querySelector<HTMLElement>(`[data-ordered-id="${ids[3]}"]`)!;
     const scroll = vi.spyOn(row, 'scrollIntoView');
-    statistics.querySelectorAll<HTMLButtonElement>('.rating-mover-link')[1]!.click();
+    statistics.querySelector<HTMLButtonElement>('.rating-mover-link')!.click();
     expect(statistics.open).toBe(false);
     expect(row.closest('tbody')!.hidden).toBe(false);
     expect(document.activeElement).toBe(row);
@@ -726,3 +1171,16 @@ function ratingPointer(grip: HTMLElement, type: string, y: number, pointerType =
 
 /** Находит кнопку после обновления интерфейса. */
 function button(selector: string): HTMLButtonElement { return root.querySelector<HTMLButtonElement>(selector)!; }
+
+/** Записывает видимые подписи постера в среде без Canvas. */
+function observePosterText() {
+  const fillText = vi.fn();
+  const context = {
+    fillText, scale: vi.fn(), arc: vi.fn(), lineTo: vi.fn(), roundRect: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn(), fill: vi.fn(),
+    measureText: () => ({ width: 100 }),
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    return { ...context, canvas: this } as unknown as CanvasRenderingContext2D;
+  });
+  return fillText;
+}

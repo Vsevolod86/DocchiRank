@@ -46,6 +46,7 @@ DocchiRank читает резервные копии формата 3. Сним
         "russian": "Врата Штейна", // Русское название или null.
         "url": "https://shikimori.io/animes/z9253-steins-gate",
         "communityScore": 9.07, // Дробная оценка сообщества или null.
+        "completedCount": 12345, // Число пользователей Shikimori со статусом completed (просмотрено или прочитано). Если статистика не загружена, поле отсутствует.
         "kind": "tv", // Тип аниме, например tv или movie. null означает неизвестный тип.
         "coverUrl": "https://shikimori.io/system/animes/original/9253.jpg", // HTTP(S)-ссылка или null.
         "releaseDate": "2011-04-06", // Дата начала выпуска. Если известен только год или месяц, хранится YYYY или YYYY-MM. Поле необязательно.

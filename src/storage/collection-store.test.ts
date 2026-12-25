@@ -192,6 +192,7 @@ describe('постоянные коллекции и резервная копи
     setSession(value, engine);
     value.entries[0]!.originalScore = 2;
     value.works[0]!.coverUrl = 'data:image/png;base64,AAAA';
+    value.works[0]!.completedCount = 0;
     value.works[0]!.releaseDate = '2008-03';
     value.works[0]!.franchise = 'example-series';
     value.works[0]!.themes = [{ id: '23', name: 'Школа' }];
@@ -206,6 +207,7 @@ describe('постоянные коллекции и резервная копи
     });
     const restored = parseCollectionBackup(backup);
     expect(restored.works[0]!.coverUrl).toBeNull();
+    expect(restored.works[0]!.completedCount).toBe(0);
     expect(restored.works[0]!.releaseDate).toBe('2008-03');
     expect(restored.works[0]!.franchise).toBe('example-series');
     expect(restored.works[0]!.themes).toEqual([{ id: '23', name: 'Школа' }]);

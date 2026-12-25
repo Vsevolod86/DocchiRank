@@ -15,6 +15,7 @@ export const SCREEN_DEFAULTS = {
         key: 'alphabet', // alphabet, my-score, community-score или status.
         reversed: false,
     },
+    statisticsTop: 'gains',
     collapsedGroups: { // true — подраздел свёрнут при открытии.
         status: false,
         kind: true, // Тип произведения.
@@ -29,10 +30,7 @@ export const SCREEN_DEFAULTS = {
         distribution: false, // Распределение оценок на экране результата.
         statistics: false, // Изменения оценок на экране результата.
         ratingChart: false,
-        ratingGains: false,
-        ratingLosses: false,
-        rankedGenres: false,
-        rankedThemes: false,
+        statisticsTop: false,
         moreGenres: true, // По умолчанию видны только первые пять мест.
         moreThemes: true,
     },

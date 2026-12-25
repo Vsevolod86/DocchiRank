@@ -77,7 +77,7 @@ describe('сравнение реальной коллекции', () => {
     await startApp();
     button('[data-action="resume-selection"]').click();
     expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('comparison');
-    expect(root.querySelectorAll('.nav-step')).toHaveLength(4);
+    expect(button('[data-screen="share"]').disabled).toBe(true);
     expect(root.querySelector('[data-comparison-carousel]')).not.toBeNull();
     expect(store.get(collection.id)!.session!.history.at(-1)?.answer).toBe('tie');
 

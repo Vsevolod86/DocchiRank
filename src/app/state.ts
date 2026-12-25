@@ -1,3 +1,4 @@
+import type { StatisticsTop } from '../widgets/result/rating-statistics';
 import type { AnimeDisplayFields } from '../entities/anime/anime-card';
 import type { TagRanking } from '../entities/collection/genres';
 import type { BackupPreview } from '../features/backup/collection-backups';
@@ -9,6 +10,7 @@ import type { ListSort } from '../features/selection/list-order';
 import type { ComparisonScenario } from '../features/collection/comparison-scenarios';
 import type { GroupDisplay } from '../features/collection/group-display';
 import type { PanelGroup } from '../widgets/panel-group-toggle';
+import type { ShareDrafts } from '../pages/share';
 
 /** Настройки отображения, которыми владеет оболочка приложения. */
 export interface ScreenPreferences {
@@ -18,6 +20,7 @@ export interface ScreenPreferences {
   groupDisplay: GroupDisplay;
   filters: DisplayFilters;
   listSort: ListSort;
+  statisticsTop: StatisticsTop;
   collapsedGroups: Record<PanelGroup, boolean>;
   selectionSettingsCollapsed: boolean;
   scenario: ComparisonScenario;
@@ -27,6 +30,7 @@ export interface ScreenPreferences {
 
 /** Состояние, подготовленное для отображения одного экрана. */
 export interface ViewState extends ScreenPreferences, CollectionView {
+  shareDrafts: ShareDrafts;
   selectedTag: Pick<TagRanking, 'kind' | 'tag'> | null;
   canResumeSelection: boolean;
   saveError: string | null;

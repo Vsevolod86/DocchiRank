@@ -1,6 +1,7 @@
 import './config/interface.css';
 import './app/layout.css';
 import './styles.css';
+import './pages/share.css';
 import './entities/anime/anime-card.css';
 import './widgets/anime-card-layout.css';
 import './widgets/comparison-history/history-view.css';

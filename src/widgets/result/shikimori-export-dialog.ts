@@ -4,7 +4,7 @@ import type { Collection, Score } from '../../entities/collection/model';
 import type { ListMetadataSource } from '../../integrations/list-source';
 import { parseProfileInput, SHIKIMORI_ORIGIN, shikimoriExportPath } from '../../integrations/shikimori-data';
 import { updateShikimoriExport } from '../../integrations/shikimori-json';
-import { downloadJson } from '../../shared/lib/download-json';
+import { downloadJson } from '../../shared/lib/download';
 import { renderButton } from '../../shared/ui/button';
 import { bindDialogClose } from '../../shared/ui/dialog';
 import { renderInput } from '../../shared/ui/input';

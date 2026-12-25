@@ -101,16 +101,24 @@ export function highlightResultLinks(container: ParentNode): void {
 
 /** При обновлении восстанавливает раскрытие секций и общую горизонтальную прокрутку. */
 export function replaceResultTables(slot: HTMLElement, markup: string): void {
+    const restore = rememberResultTable(slot);
+    slot.innerHTML = markup;
+    restore(slot);
+}
+
+/** Запоминает свёрнутые оценки и смещение таблицы без сохранения самих строк. */
+export function rememberResultTable(slot: HTMLElement): (target: HTMLElement) => void {
     const collapsed = new Set(Array.from(slot.querySelectorAll<HTMLButtonElement>('[data-result-fold][aria-expanded="false"]'),
         button => button.dataset.resultFold));
     const previousScroll = slot.querySelector('.result-table-wrap')?.scrollLeft ?? 0;
-    slot.innerHTML = markup;
-    const wrap = slot.querySelector<HTMLElement>('.result-table-wrap');
-    if (!wrap) return;
-    wrap.scrollLeft = previousScroll;
-    for (const toggle of wrap.querySelectorAll<HTMLButtonElement>('[data-result-fold]')) {
-        if (collapsed.has(toggle.dataset.resultFold)) setResultSectionExpanded(wrap, toggle, false);
-    }
+    return target => {
+        const wrap = target.querySelector<HTMLElement>('.result-table-wrap');
+        if (!wrap) return;
+        wrap.scrollLeft = previousScroll;
+        for (const toggle of wrap.querySelectorAll<HTMLButtonElement>('[data-result-fold]')) {
+            if (collapsed.has(toggle.dataset.resultFold)) setResultSectionExpanded(wrap, toggle, false);
+        }
+    };
 }
 
 /** Показывает или скрывает строки одной оценки, сохраняя заголовок в таблице. */

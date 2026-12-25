@@ -3,7 +3,7 @@ import type { Collection } from '../entities/collection/model';
 import type { CollectionView } from '../features/collection/collection-commands';
 import { canExportShikimori, type ResultViewData } from '../features/collection/result-view-data';
 import { ratingEditor, ratingEditorContent, ratingReevaluationDialog, replaceRatingReevaluationDialog } from '../widgets/result/rating-editor';
-import { ratingStatisticsContent, ratingStatistics } from '../widgets/result/rating-statistics';
+import { ratingStatisticsContent, ratingStatistics, type StatisticsTop } from '../widgets/result/rating-statistics';
 import { replaceResultTables, resultTables } from '../widgets/result/result-table';
 import { resultView, shikimoriExportButton } from '../widgets/result/result-view';
 import { comparisonSections } from './comparison-panel';
@@ -13,6 +13,7 @@ import type { PageView } from './page-view';
 /** Подготовленные данные виджетов результата и общей панели. */
 interface ResultPageOptions {
   data: ResultViewData;
+  statisticsTop: StatisticsTop;
   displayFields: Readonly<AnimeDisplayFields>;
   feedback: Parameters<typeof resultView>[1];
   editor: CollectionView['ratingEditor'];
@@ -20,12 +21,12 @@ interface ResultPageOptions {
 }
 
 /** Раскладывает результат, таблицу и секции боковой панели по независимым участкам. */
-export function resultPage(collection: Collection, { data, displayFields, feedback, editor, panel }: ResultPageOptions): PageView {
+export function resultPage(collection: Collection, { data, statisticsTop, displayFields, feedback, editor, panel }: ResultPageOptions): PageView {
   const { collapsedGroups } = panel.settings;
   const transition = data.transition;
   const conflict = transition?.conflict;
   const distribution = data.complete && !conflict ? ratingEditorContent(data.grades, editor) : undefined;
-  const statistics = data.complete ? ratingStatisticsContent(collection, data, collapsedGroups) : undefined;
+  const statistics = data.complete ? ratingStatisticsContent(collection, data, collapsedGroups, statisticsTop) : undefined;
   const table = data.groups.length > 0 ? resultTables(collection, displayFields, data) : '<p class="empty-state">Размещённых произведений пока нет.</p>';
   const exportControl = collection.profile.source === 'demo'
     ? null : shikimoriExportButton(!feedback.comparisonConflict && canExportShikimori(collection, data));

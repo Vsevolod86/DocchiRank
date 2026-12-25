@@ -5,6 +5,7 @@ import type { ComparisonPanelOptions } from '../pages/comparison-panel';
 import { importPage } from '../pages/import';
 import type { PageView } from '../pages/page-view';
 import { resultPage } from '../pages/result';
+import { sharePage } from '../pages/share';
 import { selectionPage } from '../pages/selection';
 import type { RatingEditorControls } from '../widgets/result/result-widgets';
 import { navigationAvailability, navigationMarkup, stepIcon } from './navigation';
@@ -24,7 +25,7 @@ export interface AppView extends PageView {
 
 /** Соединяет выбранную страницу с актуальным состоянием оболочки. */
 export function prepareAppView(screen: Screen, collection: Collection | null, state: ViewState): AppView {
-  const { screens, canCompare } = navigationAvailability(screen, collection, state.scenario, state.import.loading);
+  const { screens, canCompare } = navigationAvailability(screen, collection, state.scenario, state.import.loading, state);
   const page = preparePage(screen, collection, state, canCompare);
   return {
     ...page,
@@ -60,6 +61,8 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
     }, state.backup, stepIcon('import'));
   }
 
+  if (screen === 'share') return sharePage(collection, state.shareDrafts, sorting?.orderedGroups);
+
   const panel: ComparisonPanelOptions = {
     settings,
     history: { collapsed: collapsedGroups.history, answers: sorting?.activeAnswers ?? [], revisionOpen: comparisonRevision !== null },
@@ -74,7 +77,7 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
     });
   }
   return resultPage(collection, {
-    data: resultViewData(collection, sorting), displayFields, feedback: { sorting, comparisonError, comparisonConflict },
+    data: resultViewData(collection, sorting), statisticsTop: state.statisticsTop, displayFields, feedback: { sorting, comparisonError, comparisonConflict },
     editor: state.ratingEditor, panel,
   });
 }

@@ -152,6 +152,7 @@ function parseWork(value: unknown, media: ListMedia): Work {
     && (typeof communityScore !== 'number' || !Number.isFinite(communityScore) || communityScore < 0 || communityScore > 10)) {
     throw invalidResponse();
   }
+  const completedCount = parseCompletedCount(work.statusesStats);
   const releaseDate = parseReleaseDate(work.airedOn);
   const tags = parseWorkTags(work.genres);
   const poster = work.poster === null || work.poster === undefined ? null : record(work.poster);
@@ -161,9 +162,22 @@ function parseWork(value: unknown, media: ListMedia): Work {
     communityScore: communityScore === undefined || communityScore === null || communityScore === 0 ? null : communityScore as number,
     kind,
     ...(work.franchise !== undefined ? { franchise: optionalText(work.franchise) } : {}),
+    ...(completedCount !== undefined ? { completedCount } : {}),
     ...(releaseDate !== undefined ? { releaseDate } : {}),
     ...tags,
   };
+}
+
+/** Shikimori пропускает статусы с нулевым числом пользователей. */
+function parseCompletedCount(value: unknown): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value)) throw invalidResponse();
+  for (const raw of value) {
+    const { status, count } = record(raw);
+    if (!isListStatus(status) || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) throw invalidResponse();
+    if (status === 'completed') return count;
+  }
+  return 0;
 }
 
 /** Читает жанры и темы из общего поля каталога. */

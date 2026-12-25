@@ -10,6 +10,7 @@ export function cacheSnapshot(source: SourceSnapshot): SourceSnapshot {
     works: source.works.map(anime => ({
       id: anime.id, name: anime.name, russian: anime.russian, url: anime.url,
       communityScore: anime.communityScore, kind: anime.kind ?? null, coverUrl: httpUrl(anime.coverUrl) ? anime.coverUrl : null,
+      ...(anime.completedCount !== undefined ? { completedCount: anime.completedCount } : {}),
       ...(anime.franchise !== undefined ? { franchise: anime.franchise } : {}),
       ...(anime.releaseDate !== undefined ? { releaseDate: anime.releaseDate } : {}),
       ...(anime.genres !== undefined ? { genres: anime.genres.map(genre => ({ ...genre })) } : {}),
@@ -36,6 +37,7 @@ export function validSnapshot(value: unknown): value is SourceSnapshot {
       && typeof anime.name === 'string' && !!anime.name.trim() && (anime.russian === null || typeof anime.russian === 'string')
       && httpUrl(anime.url) && (anime.coverUrl === null || httpUrl(anime.coverUrl))
       && (anime.kind === null || isWorkKind(anime.kind, media))
+      && (anime.completedCount === undefined || Number.isSafeInteger(anime.completedCount) && anime.completedCount >= 0)
       && (anime.franchise === undefined || anime.franchise === null || typeof anime.franchise === 'string' && !!anime.franchise.trim())
       && (anime.releaseDate === undefined || typeof anime.releaseDate === 'string' && /^\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.test(anime.releaseDate))
       && validWorkTags(anime.genres) && validWorkTags(anime.themes)

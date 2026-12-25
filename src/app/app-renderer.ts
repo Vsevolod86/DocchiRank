@@ -2,7 +2,7 @@ import { exportCollectionButton } from '../features/backup/export-button';
 import type { PageDetail, SidePanelView } from '../pages/page-view';
 import { renderButton } from '../shared/ui/button';
 import { bindAnimeCardCoverHover, observeAnimeCardTitles } from '../widgets/anime-card-layout';
-import { setResultSectionExpanded } from '../widgets/result/result-table';
+import { rememberResultTable, setResultSectionExpanded } from '../widgets/result/result-table';
 import { startComparisonCarousels } from '../widgets/comparison/comparison-carousels';
 import { ResultWidgets } from '../widgets/result/result-widgets';
 import type { AppView } from './app-view';
@@ -29,6 +29,8 @@ export class AppRenderer {
     private readonly exportButton: HTMLButtonElement;
     private readonly sections = new Map<string, { markup: string; element: Element }>();
     private previous: AppView | null = null;
+    private readonly panelOffsets = new Map<AppView['screen'], number>();
+    private resultPosition: { top: number; restore: (target: HTMLElement) => void } | undefined;
     private contentChangedInPlace = false;
     private navigationChangedInPlace = false;
     private animeCardTitles: ResizeObserver | null = null;
@@ -212,6 +214,16 @@ export class AppRenderer {
         const focused = active instanceof HTMLElement && this.root.contains(active) ? active : null;
         const panelScroll = this.panel.scrollTop;
         const sameCollection = previous?.collectionId === view.collectionId;
+        const scrolling = this.root.ownerDocument.scrollingElement;
+        if (!sameCollection) {
+            this.panelOffsets.clear();
+            this.resultPosition = undefined;
+        } else if (previous && previous.screen !== view.screen) {
+            if (previous.screen === 'result' || previous.screen === 'share') this.panelOffsets.set(previous.screen, panelScroll);
+            if (previous.screen === 'result') {
+                this.resultPosition = { top: scrolling?.scrollTop ?? 0, restore: rememberResultTable(this.content) };
+            }
+        }
 
         if (previous?.navigation !== view.navigation || this.navigationChangedInPlace) {
             this.navigation.innerHTML = view.navigation;
@@ -228,19 +240,19 @@ export class AppRenderer {
             this.animeCardTitles = observeAnimeCardTitles(this.content);
             this.stopComparisonCarousels = startComparisonCarousels(this.content, view.comparisonWorks);
         }
+        this.updatePanel(view.panel);
         for (const detail of view.details) {
             if (replaceContent || previous?.details.find(item => item.id === detail.id)?.markup !== detail.markup) {
                 this.updateDetail(detail);
             }
         }
         if (previous?.footer !== view.footer) this.footer.innerHTML = view.footer ?? '';
-        this.updatePanel(view.panel);
         this.comparisonFocus.update(view.screen === 'comparison');
         if (this.distributionElement.open && view.mobileDistribution !== previous?.mobileDistribution) {
             this.distributionContent.innerHTML = view.mobileDistribution ?? '';
         }
         this.updateResultWidgets(view);
-        this.panel.scrollTop = previous?.screen === view.screen ? panelScroll : 0;
+        this.panel.scrollTop = previous?.screen === view.screen ? panelScroll : this.panelOffsets.get(view.screen) ?? 0;
         this.previous = view;
         this.contentChangedInPlace = false;
         this.navigationChangedInPlace = false;
@@ -248,6 +260,10 @@ export class AppRenderer {
 
         if (focusHeading) this.content.querySelector<HTMLElement>('h1')?.focus();
         else if (view.screen !== 'comparison' && focused && !this.root.contains(focused)) this.restoreFocus(focused);
+        if (view.screen === 'result' && previous?.screen !== 'result' && this.resultPosition) {
+            this.resultPosition.restore(this.content);
+            if (scrolling) scrolling.scrollTop = this.resultPosition.top;
+        }
     }
 
     /** Синхронизирует элементы управления в открытом окне или в боковой панели. */
@@ -288,7 +304,7 @@ export class AppRenderer {
     /** Обновляет подробности отдельно от остальной разметки страницы. */
     private updateDetail(detail: PageDetail): void {
         const slot = this.content.querySelector<HTMLElement>(`#${detail.id}`)!;
-        if (detail.replace) detail.replace(slot, detail.markup);
+        if (detail.replace) detail.replace(slot, detail.markup, this.panel);
         else slot.innerHTML = detail.markup;
     }
 

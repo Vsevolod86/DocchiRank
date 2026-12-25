@@ -9,7 +9,7 @@ export interface SidePanelView {
 export interface PageDetail {
   id: string;
   markup: string;
-  replace?: (slot: HTMLElement, markup: string) => void;
+  replace?: (slot: HTMLElement, markup: string, panel: HTMLElement) => void;
 }
 
 /** Разметка основного участка страницы, нижней и боковой панелей. */

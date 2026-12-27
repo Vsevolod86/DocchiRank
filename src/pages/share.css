@@ -396,6 +396,11 @@ main:has(.share-page) {
     overflow-wrap: anywhere;
 }
 .share-format .share-select svg { color: var(--on-accent); }
+.share-format-unseen .share-format .input-field {
+    --pulse-background: var(--accent-fill);
+    --pulse-highlight: color-mix(in srgb, var(--pulse-background), var(--on-accent) 24%);
+    animation: rating-distribution-pulse var(--rating-distribution-pulse-interval) ease-in-out infinite;
+}
 .share-format .share-select:hover { filter: brightness(.97); }
 .share-format .share-select select:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 3px; }
 .share-options .share-field[hidden] { display: none; }

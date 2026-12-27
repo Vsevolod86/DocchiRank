@@ -50,6 +50,7 @@ afterEach(() => {
     vi.useRealTimers();
     localStorage.removeItem('docchirank.rating-distribution-opened');
     localStorage.removeItem('docchirank.rating-center-used');
+    localStorage.removeItem('docchirank.share-format-opened');
     document.body.innerHTML = '';
     vi.restoreAllMocks();
 });
@@ -74,6 +75,17 @@ function toggleFilter(group: 'era' | 'popularity', value: string) {
 }
 
 describe('границы оценок результата', () => {
+    it('снимает подсветку формата при первом нажатии даже без смены коллажа', async () => {
+        button('[data-screen="share"]').click();
+        expect(root.querySelector('.share-format-unseen .share-format')).not.toBeNull();
+        root.querySelector('[name="share-layout"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        expect(root.querySelector('.share-format-unseen')).toBeNull();
+
+        await startApp();
+        expect(root.querySelector('.share-format-unseen')).toBeNull();
+        expect(root.querySelector('.rating-center-unseen')).not.toBeNull();
+    });
+
     it('открывает сетку 5 × 2 и переключается на список без оценок из заголовка страницы', () => {
         const fillText = observePosterText();
         rateAll(10);

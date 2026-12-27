@@ -8,10 +8,15 @@ interface SelectOption {
   disabled?: boolean;
 }
 
+interface SelectGroup {
+  label: string;
+  options: readonly SelectOption[];
+}
+
 interface SelectProps {
   name?: string;
   value?: string | undefined;
-  options: readonly SelectOption[];
+  options: readonly (SelectOption | SelectGroup)[];
   appearance?: 'outlined';
   disabled?: boolean;
   autofocus?: boolean;
@@ -23,7 +28,14 @@ export function renderSelect({ name, value, options, appearance, disabled, autof
   const markup = renderAttributes({
     ...attributes, name, disabled, autofocus, class: appearance ? `input-field input-field--${appearance}` : undefined,
   });
-  return `<select${markup}>${options.map(option => `<option${renderAttributes({
-    value: option.value, selected: option.value === value, disabled: option.disabled,
-  })}>${escapeHtml(option.label)}</option>`).join('')}</select>`;
+  return `<select${markup}>${options.map(item => 'options' in item
+    ? `<optgroup label="${escapeHtml(item.label)}">${item.options.map(renderOption).join('')}</optgroup>`
+    : renderOption(item)).join('')}</select>`;
+
+  /** Одинаково отмечает выбранное значение внутри группы и вне её. */
+  function renderOption(option: SelectOption): string {
+    return `<option${renderAttributes({
+      value: option.value, selected: option.value === value, disabled: option.disabled,
+    })}>${escapeHtml(option.label)}</option>`;
+  }
 }

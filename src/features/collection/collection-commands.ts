@@ -1,6 +1,7 @@
 import { RATING_DEFAULTS } from '../../config/ratings';
 import { beginComparison, comparisonView, trimComparisonArchive, updateComparisonSelection } from '../../entities/collection/comparison';
 import type { Collection, Score } from '../../entities/collection/model';
+import { popularityById, type PopularityById } from '../../entities/collection/popularity';
 import { fixedRatingCutoffs, moveRatingCutoff, presetRatingCutoffs, ratingAssignments, reconcileRatings, scaleFromCutoffs, scaleToCutoffs } from '../../entities/collection/ratings';
 import type { RatingCutoffs, RatingThreshold } from '../../entities/collection/ratings';
 import { PairwiseSorterEngine } from '../../entities/sorting/engine';
@@ -10,6 +11,7 @@ import type { Answer, CurrentPair, EngineView, MutationResult } from '../../enti
 
 /** Снимок текущего сравнения, пересмотра и команд оценивания. */
 export interface CollectionView {
+  popularity: PopularityById;
   sorting: EngineView | null;
   comparisonError: string | null;
   comparisonRevision: { eventId: string; leftId: string; rightId: string; previousAnswer: Relation } | null;
@@ -23,6 +25,7 @@ export class CollectionCommands {
   private engine: PairwiseSorterEngine | null = null;
   private readonly openedResults = new Set<string>();
   private readonly state: CollectionView = {
+    popularity: new Map(),
     sorting: null, comparisonError: null, comparisonRevision: null, comparisonConflict: null,
     ratingEditor: { center: RATING_DEFAULTS.center, method: 'manual', error: null },
   };
@@ -38,6 +41,7 @@ export class CollectionCommands {
 
   /** Принимает обновлённый снимок коллекции и подготавливает представление её сессии. */
   replaceCollection(collection: Collection): void {
+    const popularity = popularityById(collection.works);
     if (this.active?.id !== collection.id) {
       this.state.ratingEditor = { center: RATING_DEFAULTS.center, method: 'manual', error: null };
     }
@@ -45,6 +49,7 @@ export class CollectionCommands {
       this.engine = collection.session ? PairwiseSorterEngine.restore(collection.session) : null;
     }
     this.active = collection;
+    this.state.popularity = popularity;
     this.state.sorting = this.engine ? comparisonView(this.engine) : null;
   }
 
@@ -62,6 +67,7 @@ export class CollectionCommands {
     this.openedResults.delete(id);
     if (this.active?.id !== id) return;
     this.active = null;
+    this.state.popularity = new Map();
     this.engine = null;
     this.state.sorting = null;
     this.clearRevision();

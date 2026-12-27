@@ -13,6 +13,7 @@ import type { PageView } from './page-view';
 /** Подготовленные данные виджетов результата и общей панели. */
 interface ResultPageOptions {
   data: ResultViewData;
+  shareIcon: string;
   statisticsTop: StatisticsTop;
   displayFields: Readonly<AnimeDisplayFields>;
   feedback: Parameters<typeof resultView>[1];
@@ -21,7 +22,7 @@ interface ResultPageOptions {
 }
 
 /** Раскладывает результат, таблицу и секции боковой панели по независимым участкам. */
-export function resultPage(collection: Collection, { data, statisticsTop, displayFields, feedback, editor, panel }: ResultPageOptions): PageView {
+export function resultPage(collection: Collection, { data, shareIcon, statisticsTop, displayFields, feedback, editor, panel }: ResultPageOptions): PageView {
   const { collapsedGroups } = panel.settings;
   const transition = data.transition;
   const conflict = transition?.conflict;
@@ -30,6 +31,9 @@ export function resultPage(collection: Collection, { data, statisticsTop, displa
   const table = data.groups.length > 0 ? resultTables(collection, displayFields, data) : '<p class="empty-state">Размещённых произведений пока нет.</p>';
   const exportControl = collection.profile.source === 'demo'
     ? null : shikimoriExportButton(!feedback.comparisonConflict && canExportShikimori(collection, data));
+  const shareButton = shareIcon
+    ? `<button type="button" class="icon-button" data-screen="share" aria-label="Поделиться" title="Поделиться">${shareIcon}</button>`
+    : '';
   return {
     content: resultView(collection, feedback, data),
     ...(distribution ? { mobileDistribution: distribution } : {}),
@@ -45,8 +49,10 @@ export function resultPage(collection: Collection, { data, statisticsTop, displa
         markup: conflict ? ratingReevaluationDialog(collection, conflict, transition.affectedIds) : '',
         replace: replaceRatingReevaluationDialog,
       },
-      ...(exportControl === null ? [] : ['result-shikimori-export', 'result-shikimori-export-bottom']
-        .map(id => ({ id, markup: exportControl }))),
+      ...(exportControl === null ? [] : [
+        { id: 'result-shikimori-export', markup: shareButton + exportControl },
+        { id: 'result-shikimori-export-bottom', markup: exportControl },
+      ]),
     ],
     panel: {
       className: 'filter-panel result-panel',

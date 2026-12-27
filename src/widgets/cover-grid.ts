@@ -8,11 +8,11 @@ interface GridCell {
     h: number;
 }
 
-const vertical = { columns: 3, width: 1080, margin: 24, gap: 9, top: 164, height: 467, step: 476 };
-const byGenre = { ...vertical, margin: 30, gap: 18, top: 134, height: 446, step: 534 };
+const byGenre = { columns: 3, width: 1080, margin: 30, gap: 18, top: 134, height: 446, step: 534 };
 const horizontal = { columns: 5, width: 1600, margin: 40, gap: 15, top: 132, height: 395, step: 462 };
 
 const tierGrid = { columns: 5, width: 1080, margin: 26, gap: 5, top: 120, height: 238, step: 243 };
+const rowHeading = 86;
 
 /** Ограничивает высоту коротких рядов и уменьшает обложки в длинных. */
 function tierLayout(limit: number) {
@@ -21,16 +21,30 @@ function tierLayout(limit: number) {
     return { ...tierGrid, columns, height, step: height + tierGrid.gap };
 }
 
+/** Область буквы тира для отрисовки и управления длиной ряда. */
+export function tierLabelBox(y: number, limit: number): GridCell {
+    const { margin, height } = tierLayout(limit);
+    return { x: margin, y, w: 141, h: height };
+}
+
+/** Выделяет место под подпись каждого ряда. */
+function presetLayout({ columns }: Extract<TopImage, { rows: unknown }>) {
+    const height = columns === 5 ? 268 : 454;
+    const gap = 14;
+    return { ...byGenre, columns, height, gap, step: rowHeading + height + gap };
+}
+
 /** Рисует сетку с подписями вместо отсутствующих обложек и центрирует неполный ряд. */
 export function drawGrid(ctx: CanvasRenderingContext2D, top: TopImage, palette: Palette, cropPixels = 0,
     painted?: ReadonlyMap<number, GridCell>): GridCell[] {
     const wide = top.layout === 'wide';
-    const layout = top.layout === 'tiers' ? tierLayout(top.limit) : wide ? horizontal : top.layout === 'genres' ? byGenre : vertical;
+    const layout = 'rows' in top ? presetLayout(top)
+        : top.layout === 'tiers' ? tierLayout(top.limit) : wide ? horizontal : byGenre;
     const { columns, width, margin, gap, step } = layout;
     const count = top.items.length;
     const start = layout.top + (top.tag ? 56 : 0);
     const cellWidth = (width - 2 * margin + gap) / columns - gap;
-    const rows = top.layout === 'tiers' ? top.tiers.length : Math.ceil(count / columns);
+    const rows = 'rows' in top ? top.rows.length : top.layout === 'tiers' ? top.tiers.length : Math.ceil(count / columns);
     const bottom = start + rows * step - gap;
     const height = bottom + (wide ? 89 : 80);
     if (!painted) {
@@ -63,7 +77,8 @@ export function drawGrid(ctx: CanvasRenderingContext2D, top: TopImage, palette: 
     ctx.font = '700 36px "Segoe UI", sans-serif';
     ctx.fillText('DocchiRank', right, bottom + 40);
 
-    const boxes = top.layout === 'tiers' ? drawTierRows(ctx, top, palette, start, painted) : top.items.map((_, index) => {
+    const boxes = 'rows' in top ? drawPresetRows(ctx, top, palette, start)
+        : top.layout === 'tiers' ? drawTierRows(ctx, top, palette, start, painted) : top.items.map((_, index) => {
         const col = index % columns;
         const row = Math.floor(index / columns);
         const rowSize = Math.min(columns, count - row * columns);
@@ -75,23 +90,52 @@ export function drawGrid(ctx: CanvasRenderingContext2D, top: TopImage, palette: 
     });
     if (painted?.size) {
         ctx.restore();
-        if (top.layout === 'grid') {
-            for (const index of painted.keys()) drawRank(ctx, boxes[index]!, palette, top.items[index]!.rank);
-        }
     }
     return boxes;
+}
+
+/** Центрирует каждый ряд независимо, сохраняя порядок кнопок замены и обложек в PNG. */
+function drawPresetRows(ctx: CanvasRenderingContext2D, top: Extract<TopImage, { rows: unknown }>,
+    palette: Palette, start: number): GridCell[] {
+    const { width, margin, columns, step, gap, height } = presetLayout(top);
+    const stride = (width - 2 * margin + gap) / columns;
+    const cells: GridCell[] = [];
+    for (const [row, { label, count }] of top.rows.entries()) {
+        const y = start + row * step;
+        ctx.fillStyle = row % 2 ? palette.ink : palette.accent;
+        ctx.fillRect(margin, y + 14, 64, 52);
+        ctx.fillStyle = palette.paper;
+        ctx.textAlign = 'center';
+        ctx.font = '800 31px "Segoe UI", sans-serif';
+        ctx.fillText(String(row + 1).padStart(2, '0'), margin + 32, y + 39);
+        ctx.fillStyle = palette.ink;
+        ctx.textAlign = 'left';
+        ctx.font = '700 43px "Segoe UI", sans-serif';
+        ctx.fillText(label, margin + 84, y + 38);
+        const line = margin + 108 + ctx.measureText(label).width;
+        ctx.fillStyle = palette.line;
+        ctx.fillRect(line, y + 40, width - margin - line, 2);
+        for (let col = 0; col < count; col++) {
+            const x = margin + (col + (columns - count) / 2) * stride;
+            const cell = { x: Math.round(x), y: y + rowHeading, w: Math.round(stride - gap), h: height };
+            drawGridCell(ctx, cell, top, palette, cells.length);
+            cells.push(cell);
+        }
+    }
+    return cells;
 }
 
 /** Центрирует обложки каждого уровня в полосе справа от буквенной плашки. */
 function drawTierRows(ctx: CanvasRenderingContext2D, top: Extract<TopImage, { layout: 'tiers' }>,
     palette: Palette, start: number, painted?: ReadonlyMap<number, GridCell>): GridCell[] {
     const { margin, gap, height, step, width, columns } = tierLayout(top.limit);
-    const labelWidth = 141;
+    const labelWidth = tierLabelBox(start, top.limit).w;
     const left = margin + labelWidth + gap;
     const rowWidth = width - margin - left;
-    const stride = (rowWidth + gap) / columns;
     const cells: GridCell[] = [];
     top.tiers.forEach(({ letter, color, count }, row) => {
+        const slots = Math.max(columns, count);
+        const stride = (rowWidth + gap) / slots;
         const y = start + row * step;
         ctx.fillStyle = color;
         ctx.fillRect(margin, y, labelWidth, height);
@@ -102,7 +146,7 @@ function drawTierRows(ctx: CanvasRenderingContext2D, top: Extract<TopImage, { la
         ctx.fillStyle = palette.line;
         ctx.fillRect(left, y, rowWidth, height);
         for (let col = 0; col < count; col++) {
-            const x = Math.round(2 * (left + (col + (columns - count) / 2) * stride)) / 2;
+            const x = Math.round(2 * (left + (col + (slots - count) / 2) * stride)) / 2;
             const cell = { x, y, w: Math.round(2 * (stride - gap)) / 2, h: height };
             if (!painted?.has(cells.length)) drawGridCell(ctx, cell, top, palette, cells.length);
             cells.push(cell);
@@ -128,15 +172,14 @@ export function drawGridHeading(ctx: CanvasRenderingContext2D, top: TopImage, pa
         }
         return;
     }
-    const genres = top.layout === 'genres';
-    const { width, margin, top: headerHeight } = wide ? horizontal : genres ? byGenre : vertical;
+    const { width, margin, top: headerHeight } = wide ? horizontal : byGenre;
     const start = headerHeight + (top.tag ? 56 : 0);
     const right = width - margin;
     ctx.fillStyle = palette.paper;
     ctx.fillRect(0, 0, width, start);
     ctx.textAlign = 'left';
     ctx.fillStyle = palette.ink;
-    if (genres) {
+    if (!wide) {
         ctx.textAlign = 'center';
         ctx.font = '700 64px "Segoe UI", sans-serif';
         const rule = (width - ctx.measureText(top.heading).width) / 2 - margin - 32;
@@ -148,14 +191,13 @@ export function drawGridHeading(ctx: CanvasRenderingContext2D, top: TopImage, pa
         ctx.fillStyle = palette.ink;
         ctx.fillText(top.heading, width / 2, 64, right - margin);
     } else {
-        ctx.font = wide ? '900 67px "Segoe UI", sans-serif' : '700 75px Georgia, serif';
+        ctx.font = '900 67px "Segoe UI", sans-serif';
         ctx.fillText(top.heading, margin, 66, right - margin);
     }
     if (top.tag) {
         ctx.font = '700 32px "Segoe UI", sans-serif';
-        ctx.fillText(top.tag, genres ? width / 2 : margin, 136, right - margin);
+        ctx.fillText(top.tag, wide ? margin : width / 2, 136, right - margin);
     }
-    if (top.layout === 'grid' && (top.heading.trim() || top.tag)) ctx.fillRect(margin, start - 24, width - margin * 2, 4);
 }
 
 /** Восстанавливает фон и подпись одной ячейки перед загрузкой новой обложки. */
@@ -190,12 +232,12 @@ export function drawGridCell(ctx: CanvasRenderingContext2D, box: GridCell, top: 
         ctx.fillStyle = palette.ink;
         ctx.font = '600 27px "Segoe UI", sans-serif';
         ctx.fillText(String(item.year || '—'), middle + 42, baseline);
-    } else if (top.layout === 'grid') drawRank(ctx, box, palette, item.rank);
+    }
 }
 
 /** Вписывает постер целиком, заполняя поля размытой копией того же изображения. */
 export function drawGridCover(ctx: CanvasRenderingContext2D, box: GridCell, img: HTMLImageElement,
-    top: TopImage, palette: Palette, index: number): GridCell {
+    top: TopImage, palette: Palette): GridCell {
     const { x, y, w, h } = box;
     const sx = w / img.naturalWidth;
     const sy = h / img.naturalHeight;
@@ -215,7 +257,6 @@ export function drawGridCover(ctx: CanvasRenderingContext2D, box: GridCell, img:
     paint(Math.max(sx, sy) * 1.2);
     ctx.restore();
     paint(Math.min(sx, sy));
-    if (top.layout === 'grid') drawRank(ctx, box, palette, top.items[index]!.rank);
 
     return box;
 
@@ -229,14 +270,4 @@ export function drawGridCover(ctx: CanvasRenderingContext2D, box: GridCell, img:
         ctx.drawImage(img, left, upper, width, height);
         return { x: left, y: upper, w: width, h: height };
     }
-}
-
-/** Выделяет место на однотонной подложке в углу обложки. */
-function drawRank(ctx: CanvasRenderingContext2D, { x, y }: GridCell, palette: Palette, rank: number): void {
-    ctx.fillStyle = palette.accent;
-    ctx.fillRect(x, y, 66, 54);
-    ctx.fillStyle = palette.paper;
-    ctx.textAlign = 'center';
-    ctx.font = '900 32px "Segoe UI", sans-serif';
-    ctx.fillText(String(rank).padStart(2, '0'), x + 33, y + 27);
 }

@@ -1,5 +1,5 @@
 import type { Collection, Score, Work, WorkTagKind } from '../../entities/collection/model';
-import { workTags } from '../../entities/collection/genres';
+import { smoothedTagScore, workTags } from '../../entities/collection/genres';
 import { ratingAssignments, reconcileRatings } from '../../entities/collection/ratings';
 import type { ReconciledRatings } from '../../entities/collection/ratings';
 import type { EngineView } from '../../entities/sorting/session';
@@ -62,7 +62,6 @@ export function scorePairs(collection: Collection, data: ResultViewData): ScoreP
 /** Определяет прежнее и новое места всех жанров или тем по скорректированным средним. */
 export function topRatedTags(pairs: readonly ScorePair[], kind: WorkTagKind) {
     if (!pairs.length) return [];
-    const weight = 5;
     const totals = new Map<string, { name: string; count: number; before: number; after: number }>();
     let beforeSum = 0;
     let afterSum = 0;
@@ -79,8 +78,8 @@ export function topRatedTags(pairs: readonly ScorePair[], kind: WorkTagKind) {
     }
     const groups = [...totals.values()].map(({ name, count, before, after }) => ({
         name, count,
-        before: (before + weight * beforeSum / pairs.length) / (count + weight),
-        after: (after + weight * afterSum / pairs.length) / (count + weight),
+        before: smoothedTagScore(before, count, beforeSum, pairs.length),
+        after: smoothedTagScore(after, count, afterSum, pairs.length),
     }));
 
     /** При равных баллах отдаёт приоритет большей выборке, затем названию. */

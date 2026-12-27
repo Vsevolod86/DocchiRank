@@ -13,6 +13,10 @@ beforeEach(async () => {
   root = document.querySelector<HTMLElement>('#app')!;
   store = new MemoryCollectionStore();
   const fixture = structuredClone(LIST_FIXTURE);
+  fixture.works[0]!.completedCount = 0;
+  fixture.works[1]!.completedCount = 70_000;
+  Object.assign(fixture.works[2]!, { franchise: 'series', releaseDate: '2021' });
+  Object.assign(fixture.works[3]!, { franchise: 'series', releaseDate: '2023', completedCount: 120_000 });
   const drama = { id: '8', name: 'Драма' };
   const adventure = { id: '2', name: 'Приключения' };
   const fantasy = { id: '10', name: 'Фэнтези' };
@@ -54,7 +58,7 @@ describe('выбор групп и карточек', () => {
     expect(Array.from(root.querySelectorAll('#panel-settings-options h3'), heading => heading.textContent!.trim()))
       .toEqual(['Отображение', 'Сортировка', 'Фильтры']);
     expect(Array.from(root.querySelectorAll('#panel-filters-options h4'), heading => heading.textContent!.trim()))
-      .toEqual(['Статус', 'Тип произведения', 'Жанры', 'Темы', 'Моя оценка']);
+      .toEqual(['Статус', 'Тип произведения', 'Эпоха выпуска', 'Популярность', 'Жанры', 'Темы', 'Моя оценка']);
     expect(root.querySelector<HTMLElement>('#panel-settings-options')!.hidden).toBe(false);
     expect(root.querySelector<HTMLElement>('#panel-filters-options')!.hidden).toBe(false);
     expect(root.querySelector<HTMLElement>('#panel-display-options')!.hidden).toBe(true);
@@ -166,6 +170,32 @@ describe('выбор групп и карточек', () => {
     button('[data-action="reset-filters"]').click();
     expect(cardIds()).toHaveLength(6);
     expect(store.get('demo')!.selectedIds).toEqual(selected);
+  });
+
+  it('объединяет эпохи и возвращает неизвестные даты по флажку «Все эпохи»', () => {
+    button('[data-panel-group="era"]').click();
+    button('[data-filter-value="recent"]').click();
+    expect(cardIds()).toHaveLength(1);
+    button('[data-filter-value="old"]').click();
+    expect(cardIds()).toHaveLength(2);
+    button('[data-filter-group="era"][data-filter-value="all"]').click();
+    expect(cardIds()).toHaveLength(6);
+  });
+
+  it('фильтрует по популярности до сравнения и сохраняет отметки скрытых тайтлов, включая тайтлы без охвата', () => {
+    button('[data-panel-group="popularity"]').click();
+    button('[data-filter-value="niche"]').click();
+    expect(cardIds()).toEqual(['5114']);
+    button('[data-filter-value="popular"]').click();
+    expect(cardIds().sort()).toEqual(['199', '5114']);
+    button('[data-filter-value="movie"]').click();
+    expect(cardIds()).toEqual(['199']);
+    button('[data-action="select-all"]').click();
+    expect(store.get('demo')!.selectedIds).toEqual(['5114', '9253', '1', '33352', '32281']);
+    button('[data-action="reset-filters"]').click();
+    expect(cardIds()).toHaveLength(6);
+    button('[data-action="select-filter-group"][data-filter-group="popularity"]').click();
+    expect(cardIds().sort()).toEqual(['199', '5114', '9253']);
   });
 
   it('отбирает тайтлы по любому отмеченному жанру и сохраняет отметки при фильтрации', () => {
@@ -449,12 +479,12 @@ describe('выбор групп и карточек', () => {
   });
 
   it('переключает обычные флажки и снимает ограничение после выключения последнего', () => {
-    expect(root.querySelectorAll('input[data-action="cycle-filter"]:checked')).toHaveLength(0);
+    expect(root.querySelectorAll('input[data-action="cycle-filter"][data-filter-group="status"]:checked')).toHaveLength(0);
     button('[data-filter-value="completed"]').click();
     expect(root.querySelector<HTMLInputElement>('[data-filter-value="completed"]')!.type).toBe('checkbox');
-    expect(root.querySelectorAll('input[data-action="cycle-filter"]:checked')).toHaveLength(1);
+    expect(root.querySelectorAll('input[data-action="cycle-filter"][data-filter-group="status"]:checked')).toHaveLength(1);
     button('[data-filter-value="completed"]').click();
-    expect(root.querySelectorAll('input[data-action="cycle-filter"]:checked')).toHaveLength(0);
+    expect(root.querySelectorAll('input[data-action="cycle-filter"][data-filter-group="status"]:checked')).toHaveLength(0);
     expect(root.querySelectorAll('.anime-choice')).toHaveLength(6);
   });
 

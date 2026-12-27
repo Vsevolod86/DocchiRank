@@ -75,6 +75,26 @@ describe('карточки импорта и восстановление выб
         expect(source.enrich).not.toHaveBeenCalled();
     });
 
+    it('обновляет популярность при повторной загрузке списка с активным фильтром', async () => {
+        const snapshot = profileSnapshot();
+        snapshot.works[0]!.completedCount = 70_000;
+        vi.mocked(source.load).mockResolvedValueOnce(snapshot);
+        root.querySelector<HTMLInputElement>('#profile-input')!.value = 'public-user';
+        root.querySelector<HTMLFormElement>('#profile-form')!.requestSubmit();
+        await vi.waitFor(() => expect(root.querySelector('[data-panel-group="popularity"]')).not.toBeNull());
+        button('[data-panel-group="popularity"]').click();
+        button('[data-filter-value="medium"]').click();
+        expect(root.querySelector<HTMLElement>('.anime-choice')?.dataset.anime).toBe('5114');
+
+        const updated = profileSnapshot();
+        updated.works[0]!.completedCount = 150_000;
+        updated.works[1]!.completedCount = 70_000;
+        vi.mocked(source.load).mockResolvedValueOnce(updated);
+        button('[data-action="refresh"]').click();
+        await vi.waitFor(() => expect(root.querySelector<HTMLElement>('.anime-choice')?.dataset.anime).toBe('9253'));
+        expect(root.querySelectorAll('.anime-choice')).toHaveLength(1);
+    });
+
     it('показывает отсутствие профиля в диалоге и после закрытия возвращает фокус к нику', async () => {
         vi.mocked(source.load).mockRejectedValueOnce(new ImportError('not-found', 'Профиль не найден или недоступен.\nПроверь ник.'));
         root.querySelector<HTMLInputElement>('#profile-input')!.value = 'missing';
@@ -116,6 +136,7 @@ describe('карточки импорта и восстановление выб
         await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('Не удалось подгрузить'));
         expect(store.get(collectionId)!.entries[0]).toMatchObject({ workId: '5114', originalScore: 9 });
         expect(store.get(collectionId)!.works[0]!.url).toBe(`https://shikimori.io/${catalog}/5114`);
+        expect(root.querySelector('#panel-popularity-options input')).toBeNull();
         expect(selections.get()).toEqual({ collectionId });
         expect(root.querySelectorAll('.anime-choice')).toHaveLength(targetType === 'Anime' ? 0 : 1);
         button('[data-action="reset-filters"]').click();

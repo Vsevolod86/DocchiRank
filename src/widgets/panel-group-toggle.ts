@@ -1,7 +1,7 @@
 import { escapeHtml } from '../shared/lib/escape-html';
 
 /** Группы, которые можно независимо сворачивать в боковой панели. */
-export type PanelGroup = 'status' | 'kind' | 'genre' | 'theme' | 'score' | 'sort' | 'settings' | 'display' | 'filters' | 'history' | 'distribution' | 'statistics'
+export type PanelGroup = 'status' | 'kind' | 'era' | 'popularity' | 'genre' | 'theme' | 'score' | 'sort' | 'settings' | 'display' | 'filters' | 'history' | 'distribution' | 'statistics'
     | 'ratingChart' | 'statisticsTop' | 'moreGenres' | 'moreThemes';
 
 /** Связывает доступный с клавиатуры заголовок с содержимым группы. */

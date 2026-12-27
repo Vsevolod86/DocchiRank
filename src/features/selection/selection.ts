@@ -3,13 +3,14 @@ import { checkpointAnswers } from '../../entities/sorting/checkpoint';
 import { activeActions, effectiveAnswers, isRelation } from '../../entities/sorting/journal';
 import { selectedRankingIds, taggedTitleIds, tagRanking } from '../../entities/collection/genres';
 import type { Collection } from '../../entities/collection/model';
+import type { PopularityById } from '../../entities/collection/popularity';
 import type { ComparisonScenario } from '../collection/comparison-scenarios';
 import { visibleEntries } from './filters';
 import type { DisplayFilters } from './filters';
 
 /** Готовит видимые записи и состояние выборки для счётчика и массового действия. */
-export function selectionDetails(collection: Collection, filters: DisplayFilters, scenario: ComparisonScenario) {
-  const visible = visibleEntries(collection, filters);
+export function selectionDetails(collection: Collection, filters: DisplayFilters, scenario: ComparisonScenario, popularity: PopularityById) {
+  const visible = visibleEntries(collection, filters, popularity);
   const ranking = tagRanking(collection);
   const candidates = ranking ? taggedTitleIds(collection, ranking) : scenario === 'tag' ? new Set<string>() : null;
   const entries = candidates ? visible.filter(entry => candidates.has(entry.workId)) : visible;
@@ -62,8 +63,8 @@ export function selectAnime(collection: Collection, id: string, checked: boolean
 }
 
 /** Переключает видимые отметки, сохраняя выбор скрытых произведений. */
-export function toggleVisibleSelection(collection: Collection, filters: DisplayFilters, scenario: ComparisonScenario): boolean {
-  const { entries, selected, allSelected } = selectionDetails(collection, filters, scenario);
+export function toggleVisibleSelection(collection: Collection, filters: DisplayFilters, scenario: ComparisonScenario, popularity: PopularityById): boolean {
+  const { entries, selected, allSelected } = selectionDetails(collection, filters, scenario, popularity);
   if (entries.length === 0) return false;
   for (const { workId } of entries) {
     if (allSelected) selected.delete(workId);

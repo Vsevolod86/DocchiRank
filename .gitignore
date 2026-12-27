@@ -5,3 +5,5 @@ coverage/
 *.local
 data/
 docs/plans
+tmp/
+terms.md

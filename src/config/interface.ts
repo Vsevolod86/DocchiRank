@@ -19,6 +19,8 @@ export const SCREEN_DEFAULTS = {
     collapsedGroups: { // true — подраздел свёрнут при открытии.
         status: false,
         kind: true, // Тип произведения.
+        era: true, // Эпоха выпуска.
+        popularity: true, // Фильтр популярности.
         genre: true, // Фильтр жанров.
         theme: true, // Фильтр тем.
         score: true, // Фильтр личной оценки.

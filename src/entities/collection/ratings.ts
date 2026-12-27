@@ -158,6 +158,11 @@ export function reconcileRatings(groups: readonly (readonly string[])[], scale: 
   return { scale: scaleFromCutoffs(groups, cutoffs), assignments, conflict: null, affectedIds: [] };
 }
 
+/** Отклоняет дробные, отсутствующие и выходящие за шкалу оценки. */
+export function validateScore(score: unknown): asserts score is Score {
+  if (!Number.isInteger(score) || Number(score) < 1 || Number(score) > 10) throw new Error('Оценка должна быть целым числом от 1 до 10.');
+}
+
 /** Отмечает обе стороны каждого нарушения порядка и группы с несовместимыми баллами. */
 function conflictingAnchorGroups(grades: readonly Score[][]): Set<number> {
   const conflicts = new Set<number>();
@@ -207,11 +212,6 @@ function boundaryPosition(ids: readonly string[], aboveId: string | null, belowI
   const below = belowId === null ? ids.length : ids.indexOf(belowId);
   if (aboveId !== null && above < 0 || belowId !== null && below < 0 || above + 1 !== below) throw new Error('Опоры границы отсутствуют или не соседствуют.');
   return below;
-}
-
-/** Отклоняет дробные, отсутствующие и выходящие за шкалу оценки. */
-function validateScore(score: unknown): asserts score is Score {
-  if (!Number.isInteger(score) || Number(score) < 1 || Number(score) > 10) throw new Error('Оценка должна быть целым числом от 1 до 10.');
 }
 
 /** Создаёт независимый набор нулевых порогов. */

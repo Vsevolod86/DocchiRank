@@ -2,6 +2,7 @@ import { SELECTION_DEFAULTS } from '../../config/selection';
 import { tagOptions, workTags } from '../../entities/collection/genres';
 import { LIST_KINDS, LIST_STATUSES } from '../../entities/collection/model';
 import type { Collection, ListEntry, ListMedia, ListStatus, Score, Work, WorkKind } from '../../entities/collection/model';
+import { ERAS, matchesEra, type Era, popularityById, type Popularity } from '../../entities/collection/popularity';
 
 export type FilterMode = 'neutral' | 'include' | 'exclude';
 /** Границы личной оценки и независимый режим просмотра тайтлов без оценок. */
@@ -18,17 +19,19 @@ export function kindFilters(media: ListMedia): KindFilter[] {
   return [...LIST_KINDS[media], unknownKind(media)];
 }
 
-/** Условия статуса, типа, жанра, темы, оценки и отметки выбора. */
+/** Условия отображения тайтлов без изменения самого набора. */
 export interface DisplayFilters {
   status: Record<ListStatus, boolean>;
   score: ScoreRange;
   kind: Record<KindFilter, boolean>;
+  era: Record<Era, boolean>;
+  popularity: Record<Popularity['group'], boolean>;
   genre: Record<string, boolean>;
   theme: Record<string, boolean>;
   selection: FilterMode;
 }
 
-export type BinaryFilterGroup = 'status' | 'kind' | 'genre' | 'theme';
+export type BinaryFilterGroup = 'status' | 'kind' | 'era' | 'popularity' | 'genre' | 'theme';
 
 /** Оставляет все группы без ограничений с выключенными флагами. */
 export function createDisplayFilters(): DisplayFilters {
@@ -36,6 +39,8 @@ export function createDisplayFilters(): DisplayFilters {
     status: Object.fromEntries(LIST_STATUSES.map(status => [status, false])) as Record<ListStatus, boolean>,
     score: { min: 1, max: 10, unratedOnly: false },
     kind: Object.fromEntries(allKindFilters.map(kind => [kind, false])) as Record<KindFilter, boolean>,
+    era: { ancient: false, old: false, recent: false },
+    popularity: { niche: false, medium: false, popular: false },
     genre: {},
     theme: {},
     selection: 'neutral',
@@ -55,9 +60,14 @@ export function initialDisplayFilters(media: ListMedia): DisplayFilters {
 /** Проверяет условие из DOM и переключает бинарное значение либо тройной флаг отметки. */
 export function cycleDisplayFilter(filters: DisplayFilters, group: string | undefined, value: string | undefined,
   works: readonly Work[] = []): boolean {
-  if (group === 'status' && LIST_STATUSES.some(status => status === value)) {
-    const status = value as ListStatus;
-    filters.status[status] = !filters.status[status];
+  if ((group === 'status' || group === 'era' || group === 'popularity') && value !== undefined) {
+    const conditions: Record<string, boolean> = filters[group];
+    if (group === 'era' && value === 'all') {
+      for (const key of Object.keys(conditions)) conditions[key] = false;
+      return true;
+    }
+    if (!Object.hasOwn(conditions, value)) return false;
+    conditions[value] = !conditions[value];
     return true;
   }
   if (group === 'selection' && value === 'selected') {
@@ -80,11 +90,10 @@ export function cycleDisplayFilter(filters: DisplayFilters, group: string | unde
 /** Включает всю группу, а при полностью включённой группе очищает её. */
 export function toggleFilterGroup(filters: DisplayFilters, group: string | undefined, media: ListMedia = 'anime',
   works: readonly Work[] = []): boolean {
-  if (group !== 'status' && group !== 'kind' && group !== 'genre' && group !== 'theme') return false;
+  if (group !== 'status' && group !== 'kind' && group !== 'era' && group !== 'popularity' && group !== 'genre' && group !== 'theme') return false;
   const conditions: Record<string, boolean> = filters[group];
-  const values = group === 'kind' ? kindFilters(media)
-    : group === 'status' ? LIST_STATUSES
-      : tagOptions(works, group).map(tag => tag.id);
+  const values = group === 'genre' || group === 'theme' ? tagOptions(works, group).map(tag => tag.id)
+    : group === 'kind' ? kindFilters(media) : Object.keys(conditions);
   if (values.length === 0) return false;
   const enabled = !values.every(value => conditions[value]);
   for (const value of values) conditions[value] = enabled;
@@ -103,24 +112,35 @@ export function withScoreBound(range: ScoreRange, bound: 'min' | 'max', value: n
 }
 
 /** Не ограничивает пустые группы; активные группы пересекаются. */
-export function visibleEntries(collection: Pick<Collection, 'entries' | 'selectedIds' | 'works' | 'media'>, filters: DisplayFilters): ListEntry[] {
+export function visibleEntries(collection: Pick<Collection, 'entries' | 'selectedIds' | 'works' | 'media'>,
+  filters: DisplayFilters, popularity = popularityById(collection.works)): ListEntry[] {
   const selected = new Set(collection.selectedIds);
   const statusesActive = Object.values(filters.status).some(Boolean);
   const { min, max, unratedOnly } = filters.score;
   const media = collection.media;
   const kindsActive = kindFilters(media).some(kind => filters.kind[kind]);
+  const eras = ERAS.filter(key => filters.era[key]);
+  const popularityActive = popularity.size > 0 && Object.values(filters.popularity).some(Boolean);
   const unknown = unknownKind(media);
   const works = new Map(collection.works.map(work => [work.id, work]));
   const activeTagFilters = (['genre', 'theme'] as const)
     .filter(group => Object.values(filters[group]).some(Boolean))
     .map(group => (work: Work | undefined) => workTags(work, group).some(tag => filters[group][tag.id]))
     .filter(matches => collection.works.some(matches));
-  return collection.entries.filter(entry => (!statusesActive || entry.status !== null && filters.status[entry.status])
-    && (entry.originalScore === null ? unratedOnly || min === 1 && max === 10
-      : !unratedOnly && entry.originalScore >= min && entry.originalScore <= max)
-    && (!kindsActive || filters.kind[works.get(entry.workId)?.kind ?? unknown])
-    && activeTagFilters.every(matches => matches(works.get(entry.workId)))
-    && (filters.selection === 'neutral' || selected.has(entry.workId) === (filters.selection === 'include')));
+  return collection.entries.filter(entry => {
+    if (popularityActive) {
+      const group = popularity.get(entry.workId)?.group;
+      if (!group || !filters.popularity[group]) return false;
+    }
+    const work = works.get(entry.workId);
+    if (!matchesEra(Number(work?.releaseDate?.slice(0, 4)), eras)) return false;
+    return (!statusesActive || entry.status !== null && filters.status[entry.status])
+      && (entry.originalScore === null ? unratedOnly || min === 1 && max === 10
+        : !unratedOnly && entry.originalScore >= min && entry.originalScore <= max)
+      && (!kindsActive || filters.kind[work?.kind ?? unknown])
+      && activeTagFilters.every(matches => matches(work))
+      && (filters.selection === 'neutral' || selected.has(entry.workId) === (filters.selection === 'include'));
+  });
 }
 
 /** Хранит фильтр неизвестного типа отдельно для каждого каталога. */

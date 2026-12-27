@@ -3,6 +3,7 @@ import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
 import { tagOptions } from '../../entities/collection/genres';
 import { LIST_STATUSES } from '../../entities/collection/model';
 import type { Collection } from '../../entities/collection/model';
+import { ERA_LABELS, POPULARITY_LABELS } from '../../entities/collection/popularity';
 import { GROUP_DISPLAYS } from '../../features/collection/group-display';
 import type { GroupDisplay } from '../../features/collection/group-display';
 import { kindFilters } from '../../features/selection/filters';
@@ -77,6 +78,7 @@ function groupDisplayOptions(selected: GroupDisplay, disabled: boolean): string 
 function filterControls(state: SettingsOptions, collection: Pick<Collection, 'media' | 'works'>): string {
     const media = collection.media;
     const statuses = statusLabels(media);
+    const popularity = collection.works.some(work => work.completedCount !== undefined) ? Object.entries(POPULARITY_LABELS) : [];
     const genres = tagOptions(collection.works, 'genre');
     const themes = tagOptions(collection.works, 'theme');
     return `<section class="settings-subgroup filter-section ${state.collapsedGroups.filters ? 'is-collapsed' : ''}" aria-labelledby="filter-panel-heading">
@@ -86,6 +88,8 @@ function filterControls(state: SettingsOptions, collection: Pick<Collection, 'me
     <div class="selection-filter">${selectionFilterToggle(state.filters.selection, state.loading)}</div>
     ${filterGroup('status', 'Статус', LIST_STATUSES.map(value => [value, statuses[value]]), state)}
     ${filterGroup('kind', 'Тип произведения', kindFilters(media).map(value => [value, KIND_LABELS[value]]), state)}
+    ${filterGroup('era', 'Эпоха выпуска', Object.entries(ERA_LABELS), state)}
+    ${filterGroup('popularity', 'Популярность', popularity, state)}
     ${filterGroup('genre', 'Жанры', genres.map(({ id, name }) => [id, name]), state)}
     ${filterGroup('theme', 'Темы', themes.map(({ id, name }) => [id, name]), state)}
     ${scoreFilter(state.filters.score, state.collapsedGroups.score, state.loading)}
@@ -114,7 +118,7 @@ function filterGroup(group: BinaryFilterGroup, label: string, options: [string, 
     const actionLabel = allActive ? 'Убрать всё' : 'Выбрать всё';
     return `<section class="filter-group" aria-labelledby="filter-${group}-label">
     <div class="panel-section-heading"><h4 id="filter-${group}-label">${panelGroupToggle(group, label, state.collapsedGroups[group])}</h4>
-      ${options.length ? renderButton({
+      ${options.length && group !== 'era' ? renderButton({
         label: actionLabel, variant: 'text', disabled: state.loading,
         attributes: {
             'data-action': 'select-filter-group', 'data-filter-group': group, 'aria-label': `${actionLabel}: ${label}`,
@@ -122,9 +126,10 @@ function filterGroup(group: BinaryFilterGroup, label: string, options: [string, 
         },
     }) : ''}</div>
     <div id="panel-${group}-options" class="filter-options" ${state.collapsedGroups[group] ? 'hidden' : ''}>${options.length
-        ? options.map(([value, caption]) => filterOption(group, value, caption, `${label}: ${caption}`,
+        ? (group === 'era' ? filterOption(group, 'all', 'Все эпохи', 'Все эпохи',
+            !active || allActive ? 'include' : 'exclude', state.loading) : '') + options.map(([value, caption]) => filterOption(group, value, caption, `${label}: ${caption}`,
             !active ? 'neutral' : conditions[value] ? 'include' : 'exclude', state.loading)).join('')
-        : `<p class="muted small">${label} пока недоступны.</p>`}</div>
+        : `<p class="muted small">${group === 'popularity' ? 'Нет данных об охвате Shikimori.' : label + ' пока недоступны.'}</p>`}</div>
   </section>`;
 }
 

@@ -1,10 +1,10 @@
+import type { CollagePreset } from '../features/collection/collage-presets';
+
 export const palettes = [
-    { name: 'Бумага', paper: '#f9f4e9', ink: '#241f1a', accent: '#c53420', line: '#cec3b1' },
-    { name: 'Ночь', paper: '#101622', ink: '#f3f5ff', accent: '#a9ebca', line: '#364459' },
-    { name: 'Сирень', paper: '#f1ecff', ink: '#272044', accent: '#6941bc', line: '#cfc4e4' },
-    { name: 'Неон', paper: '#0e1016', ink: '#ffffff', accent: '#ccff3e', line: '#44454d' },
     { name: 'Кобальт', paper: '#f6f7fc', ink: '#0c101a', accent: '#2346df', line: '#a2aabf' },
+    { name: 'Бумага', paper: '#f9f4e9', ink: '#241f1a', accent: '#c53420', line: '#cec3b1' },
     { name: 'Классика', paper: '#0e0e10', ink: '#fafaff', accent: '#ff7776', line: '#222225' },
+    { name: 'Сирень', paper: '#f1ecff', ink: '#272044', accent: '#6941bc', line: '#cfc4e4' },
 ] as const;
 
 export type Palette = typeof palettes[number];
@@ -23,10 +23,13 @@ export type TopImage = {
     heading: string;
     tag: string;
     author: string;
-    items: { rank: number; title: string; year: number; cover: string | null; caption?: string }[];
+    items: {
+        rank: number; title: string; year: number; cover: string | null; caption?: string;
+    }[];
 } & (
-    | { layout: 'list' | 'grid' | 'wide' | 'genres' }
-    | { layout: 'tiers'; limit: number; tiers: { letter: string; color: string; count: number }[] }
+    | { layout: 'list' | 'wide' | 'genres' }
+    | { layout: 'tiers'; limit: number; tiers: { letter: string; color: string; count: number; maximum: number }[] }
+    | { layout: CollagePreset; columns: number; rows: { label: string; count: number }[] }
 );
 
 /** Рисует рейтинг и возвращает области для обложек в координатах PNG. */

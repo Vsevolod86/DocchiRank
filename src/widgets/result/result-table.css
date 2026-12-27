@@ -4,6 +4,17 @@
 #result-shikimori-export {
     display: flex;
     justify-content: flex-end;
+    gap: .5rem;
+}
+#result-shikimori-export .icon-button {
+    flex: 0 0 46px;
+    height: auto;
+    border-radius: 9px;
+    color: var(--text-secondary);
+}
+#result-shikimori-export .icon-button:hover {
+    color: var(--accent);
+    background: var(--accent-surface);
 }
 #result-shikimori-export-bottom { display: contents; }
 

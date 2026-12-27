@@ -2,6 +2,7 @@ import { cardLink, renderAnimeCard, statusLabels, title } from '../../entities/a
 import { MIN_COMPARISON_TITLES } from '../../config/selection';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
 import type { Collection, ListEntry, ListMedia, Work } from '../../entities/collection/model';
+import type { PopularityById } from '../../entities/collection/popularity';
 import { COMPARISON_MINIMUM_HINT, importedRanking } from '../../entities/collection/comparison';
 import { tagOptions, tagRanking } from '../../entities/collection/genres';
 import type { TagRanking } from '../../entities/collection/genres';
@@ -23,6 +24,7 @@ export interface SelectionViewOptions {
     cardLayout: 'compact' | 'large' | 'list';
     displayFields: Readonly<AnimeDisplayFields>;
     filters: DisplayFilters;
+    popularity: PopularityById;
     listSort: ListSort;
     scenario: ComparisonScenario;
     tagPickerOpen: boolean;
@@ -48,7 +50,7 @@ export function selectionEstimateLabel(collection: Collection, scenario: Compari
 /** Показывает доступные произведения с независимыми флажками выбора. */
 export function selectionView(collection: Collection, state: SelectionViewOptions, canCompare: boolean): string {
     const media = collection.media;
-    const details = selectionDetails(collection, state.filters, state.scenario);
+    const details = selectionDetails(collection, state.filters, state.scenario, state.popularity);
     const entries = sortEntries(collection, details.entries, state.listSort);
     const works = new Map(collection.works.map(anime => [anime.id, anime]));
     const refresh = collection.profile.source === 'shikimori' ? renderButton({

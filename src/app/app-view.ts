@@ -25,14 +25,14 @@ export interface AppView extends PageView {
 
 /** Соединяет выбранную страницу с актуальным состоянием оболочки. */
 export function prepareAppView(screen: Screen, collection: Collection | null, state: ViewState): AppView {
-  const { screens, canCompare } = navigationAvailability(screen, collection, state.scenario, state.import.loading, state);
-  const page = preparePage(screen, collection, state, canCompare);
+  const availability = navigationAvailability(screen, collection, state.scenario, state.import.loading, state);
+  const page = preparePage(screen, collection, state, availability);
   return {
     ...page,
     screen,
     comparisonWorks: screen === 'comparison' && collection && state.showCommonTags ? collection.works : [],
     collectionId: collection?.id ?? null,
-    navigation: navigationMarkup(screen, screens),
+    navigation: navigationMarkup(screen, availability.screens),
     saveError: state.saveError,
     offerExport: collection !== null && !page.panel?.sections.history,
     ratingEditor: page.panel?.sections.distribution ? state.ratingEditor : null,
@@ -40,12 +40,13 @@ export function prepareAppView(screen: Screen, collection: Collection | null, st
 }
 
 /** Передаёт страницам нужные им данные от приложения и сценариев. */
-function preparePage(screen: Screen, collection: Collection | null, state: ViewState, canCompare: boolean): PageView {
+function preparePage(screen: Screen, collection: Collection | null, state: ViewState,
+  { canCompare, screens }: ReturnType<typeof navigationAvailability>): PageView {
   const { displayFields, filters, listSort, collapsedGroups, sorting, comparisonError, comparisonConflict, comparisonRevision } = state;
   const settings = { displayFields, filters, listSort, collapsedGroups, loading: state.import.loading };
   if (screen === 'selection') {
     return selectionPage(collection, {
-      cardLayout: state.cardLayout, displayFields, filters, listSort,
+      cardLayout: state.cardLayout, displayFields, filters, listSort, popularity: state.popularity,
       scenario: state.scenario, tagPickerOpen: state.tagPickerOpen, selectedTag: state.selectedTag,
       canResumeSelection: state.canResumeSelection, remainingEstimate: sorting?.remainingEstimate,
       import: state.import, comparisonError, comparisonComplete: sorting?.status === 'complete',
@@ -61,7 +62,7 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
     }, state.backup, stepIcon('import'));
   }
 
-  if (screen === 'share') return sharePage(collection, state.shareDrafts, sorting?.orderedGroups);
+  if (screen === 'share') return sharePage(collection, state.shareDrafts, resultViewData(collection, sorting), state.popularity);
 
   const panel: ComparisonPanelOptions = {
     settings,
@@ -77,6 +78,7 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
     });
   }
   return resultPage(collection, {
+    shareIcon: screens.share ? stepIcon('share') : '',
     data: resultViewData(collection, sorting), statisticsTop: state.statisticsTop, displayFields, feedback: { sorting, comparisonError, comparisonConflict },
     editor: state.ratingEditor, panel,
   });

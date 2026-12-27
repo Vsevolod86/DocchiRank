@@ -1,3 +1,4 @@
+import { RATING_STATISTICS_TAG_WEIGHT } from '../../config/classification';
 import type { Collection, Work, WorkTag, WorkTagKind } from './model';
 
 const alphabet = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
@@ -45,4 +46,10 @@ export function selectedRankingIds(collection: Collection): string[] {
 /** Возвращает теги одной категории, если метаданные уже загружены. */
 export function workTags(work: Work | undefined, kind: WorkTagKind): readonly WorkTag[] {
   return work?.[`${kind}s`] ?? [];
+}
+
+/** Сглаживает среднюю тега по общей выборке, в которой есть хотя бы одна оценка. */
+export function smoothedTagScore(sum: number, count: number, total: number, size: number,
+    weight = RATING_STATISTICS_TAG_WEIGHT): number {
+  return (sum + weight * total / size) / (count + weight);
 }

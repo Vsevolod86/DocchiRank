@@ -283,7 +283,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       return;
     }
     if (target.dataset.action === 'select-all') {
-      if (!toggleVisibleSelection(collection, state.filters, state.scenario)) return;
+      if (!toggleVisibleSelection(collection, state.filters, state.scenario, commands.view.popularity)) return;
       void saveSelection();
       render();
       root.querySelector<HTMLButtonElement>(`[data-action="${target.dataset.action}"]`)?.focus();
@@ -708,7 +708,9 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   function updateSelection(): void {
     const collection = commands.collection;
     if (!collection) return;
-    const { selected, selectedCount, countLabel, actionLabel } = selectionDetails(collection, state.filters, state.scenario);
+    const { selected, selectedCount, countLabel, actionLabel } = selectionDetails(
+      collection, state.filters, state.scenario, commands.view.popularity,
+    );
     const { screens, canCompare } = navigationAvailability(navigation.screen, collection, state.scenario, imports.status.loading, commands.view);
     const count = root.querySelector('#selection-count');
     if (count) count.textContent = countLabel;

@@ -16,17 +16,17 @@ q('[data-action="resume-selection"]').click()
 q('[data-screen="share"]').click()
 const rect=s=>q(s).getBoundingClientRect()
 const samples=[innerWidth,innerHeight,document.documentElement.scrollWidth,document.documentElement.scrollHeight]
-const measure=()=>['.share-stage','canvas','.share-actions .primary'].map(s=>{const r=rect(s);return [r.x,r.y,r.width,r.height].map(Math.round)})
+const measure=()=>['.collage-stage','canvas','.collage-actions .primary'].map(s=>{const r=rect(s);return [r.x,r.y,r.width,r.height].map(Math.round)})
 if(location.search){
 samples.push(measure())
 q('[data-zoom=in]').click()
 document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'+',ctrlKey:true,cancelable:true,bubbles:true}))
-q('[name=share-title][value=original]').click()
-samples.push(measure(),q('.share-preview img').alt)
-q('.share-zoom .text-button').click()
+q('[name=collage-title][value=original]').click()
+samples.push(measure(),q('.collage-preview img').alt)
+q('.collage-zoom .text-button').click()
 for(const value of [1,5,0]){
-q('[name=share-years][value="'+value+'"]').click()
-samples.push(document.querySelectorAll('.share-preview img').length)
+q('[name=collage-years][value="'+value+'"]').click()
+samples.push(document.querySelectorAll('.collage-preview img').length)
 }
 samples.push(measure())
 parent.postMessage(JSON.stringify(samples),location.origin)
@@ -34,11 +34,11 @@ parent.postMessage(JSON.stringify(samples),location.origin)
 HTMLAnchorElement.prototype.click=async function(){
 const file=await (await fetch(this.href)).blob();
 const reader=new FileReader()
-reader.onload=()=>document.body.textContent='REPORT'+JSON.stringify([[0,q('.share-actions [role=status]').textContent,reader.result]])+'ENDREPORT'
+reader.onload=()=>document.body.textContent='REPORT'+JSON.stringify([[0,q('.collage-actions [role=status]').textContent,reader.result]])+'ENDREPORT'
 reader.readAsDataURL(file)
 }
 q('[data-zoom=in]').click()
-q('.share-actions .primary').click()
+q('.collage-actions .primary').click()
 }
 }catch(e){parent.postMessage(JSON.stringify([e.stack]),location.origin)}
 </script>

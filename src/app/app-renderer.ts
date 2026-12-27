@@ -127,9 +127,9 @@ export class AppRenderer {
         this.shell.addEventListener('focusin', handleCenterInteraction);
         this.navigation = root.querySelector('nav')!;
         this.content = root.querySelector('.screen-content')!;
-        const markFormatOpened = trackFirstInteraction(this.shell, 'share-format-unseen', 'docchirank.share-format-opened');
+        const markFormatOpened = trackFirstInteraction(this.shell, 'collage-format-unseen', 'docchirank.share-format-opened');
         const handleFormatInteraction = (event: Event): void => {
-            if (event.target instanceof Element && event.target.closest('.share-format')) markFormatOpened();
+            if (event.target instanceof Element && event.target.closest('.collage-format')) markFormatOpened();
         };
         this.content.addEventListener('pointerdown', handleFormatInteraction);
         this.content.addEventListener('click', handleFormatInteraction);

@@ -2,11 +2,11 @@ const MAX_ZOOM = 2;
 
 /** Масштабирует предпросмотр вокруг указателя или центра окна, сохраняя разрешение PNG. */
 export function bindZoom(slot: HTMLElement): void {
-    const stage = slot.querySelector<HTMLElement>('.share-stage')!;
-    const preview = slot.querySelector<HTMLElement>('.share-preview')!;
+    const stage = slot.querySelector<HTMLElement>('.collage-stage')!;
+    const preview = slot.querySelector<HTMLElement>('.collage-preview')!;
     const smaller = slot.querySelector<HTMLButtonElement>('[data-zoom="out"]')!;
     const larger = slot.querySelector<HTMLButtonElement>('[data-zoom="in"]')!;
-    const reset = slot.querySelector<HTMLButtonElement>('.share-zoom .text-button')!;
+    const reset = slot.querySelector<HTMLButtonElement>('.collage-zoom .text-button')!;
     let zoom = Number(slot.style.getPropertyValue('--zoom')) || 1;
     smaller.onclick = () => apply(zoom - .25);
     larger.onclick = () => apply(zoom + .25);

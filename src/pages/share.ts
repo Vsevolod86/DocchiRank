@@ -99,34 +99,34 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
     const tag = tagRanking(collection)?.tag.name ?? '';
     const author = collection.profile.nickname;
     return {
-        content: `<section class="share-page">
+        content: `<section class="collage-page">
             <div class="section-heading">
                 <h1 tabindex="-1">Поделись впечатлениями</h1>
-                <label class="share-format" title="Формат коллажа">
+                <label class="collage-format" title="Формат коллажа">
                     <span class="visually-hidden">Формат коллажа</span>
                     ${layoutSelect()}
                 </label>
             </div>
-            <div id="share-top"></div>
+            <div id="collage-top"></div>
         </section>`,
         panel: {
-            className: 'filter-panel share-panel', label: 'Настройки коллажа',
+            className: 'filter-panel collage-panel', label: 'Настройки коллажа',
             sections: { settings: shareOptions(collageFilters(ranked, collection.profile.source === 'shikimori')) },
         },
-        details: [{ id: 'share-top', markup: JSON.stringify({ ranked, heading, tag, author }), replace: mount }],
+        details: [{ id: 'collage-top', markup: JSON.stringify({ ranked, heading, tag, author }), replace: mount }],
     };
 
     /** Привязывает настройки к текущему рейтингу и сохраняет масштаб при их смене. */
     function mount(slot: HTMLElement, markup: string, panel: HTMLElement): void {
-        const settings = panel.querySelector<HTMLFormElement>('.share-options')!;
-        const field = settings.querySelector<HTMLInputElement>('[name="share-heading"]')!;
-        const resetHeading = settings.querySelector<HTMLButtonElement>('.share-heading-reset')!;
-        const layoutField = slot.closest('.share-page')!.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
-        const listOptions = settings.querySelector<HTMLElement>('.share-list-options')!;
-        const paletteField = settings.querySelector<HTMLElement>('.share-palettes')!;
-        const tagPanel = settings.querySelector<HTMLElement>('.share-tags')!;
-        const tierPanel = settings.querySelector<HTMLElement>('.share-tier-options')!;
-        const presetPanel = settings.querySelector<HTMLElement>('.share-preset-options')!;
+        const settings = panel.querySelector<HTMLFormElement>('.collage-options')!;
+        const field = settings.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
+        const resetHeading = settings.querySelector<HTMLButtonElement>('.collage-heading-reset')!;
+        const layoutField = slot.closest('.collage-page')!.querySelector<HTMLSelectElement>('[name="collage-layout"]')!;
+        const listOptions = settings.querySelector<HTMLElement>('.collage-list-options')!;
+        const paletteField = settings.querySelector<HTMLElement>('.collage-palettes')!;
+        const tagPanel = settings.querySelector<HTMLElement>('.collage-tags')!;
+        const tierPanel = settings.querySelector<HTMLElement>('.collage-tier-options')!;
+        const presetPanel = settings.querySelector<HTMLElement>('.collage-preset-options')!;
         const selections = new Map<string, TagSelection>();
         const groups = [...settings.querySelectorAll('details')];
         const initiallyOpen = groups.map(group => group.open);
@@ -181,7 +181,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
 
         /** Запоминает форму и положение коллажа до переключения формата или вкладки. */
         function saveFormat(): void {
-            const stage = slot.querySelector<HTMLElement>('.share-stage');
+            const stage = slot.querySelector<HTMLElement>('.collage-stage');
             formats.set(activeLayout, {
                 fields: new FormData(settings), edited: !!field.dataset.edited,
                 expanded: groups.map(group => group.open), zoom: slot.style.getPropertyValue('--zoom'),
@@ -221,7 +221,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
             slot.replaceChildren();
             slot.style.setProperty('--zoom', saved?.zoom ?? '');
             update();
-            const stage = slot.querySelector<HTMLElement>('.share-stage');
+            const stage = slot.querySelector<HTMLElement>('.collage-stage');
             if (saved && stage) {
                 stage.scrollLeft = saved.left;
                 stage.scrollTop = saved.top;
@@ -241,7 +241,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
             presetPanel.hidden = layout !== 'opinion';
             const { filtered, selectionKey } = filterCollageTitles(settings, ranked, preset);
             tierPanel.querySelector('output')!.value = String(options.get('tier-count'));
-            const original = options.get('share-title') === 'original';
+            const original = options.get('collage-title') === 'original';
             if (!filtered.length) {
                 tagPanel.hidden = true;
                 preview = undefined;
@@ -392,9 +392,9 @@ function shareOptions(filters: string): string {
 
 /** Выводит выбор формата рядом с заголовком страницы. */
 function layoutSelect(): string {
-    return `<span class="share-select share-group">
+    return `<span class="collage-select collage-group">
         <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/></svg>
-        ${renderSelect({ name: 'share-layout', value: 'wide', options: [
+        ${renderSelect({ name: 'collage-layout', value: 'wide', options: [
             { value: 'wide', label: 'Мой топ (5×2)' }, { value: 'list', label: 'Мой топ' },
             { value: 'tiers', label: 'Тир-лист' }, { value: 'genres', label: 'Жанры и темы' },
             { value: 'taste', label: presetNames.taste }, { value: 'opinion', label: presetNames.opinion },
@@ -406,42 +406,42 @@ function layoutSelect(): string {
 
 /** Объединяет поля, которые сохраняются отдельно для каждого формата. */
 function formatSettings(filters: string): string {
-    return `<form class="share-options">
-        <div class="share-field">
-            <label for="share-heading">Заголовок коллажа</label>
-            <div class="share-heading-row">
-                ${renderInput({ type: 'text', name: 'share-heading', value: '', autocomplete: 'off', appearance: 'outlined',
-                    attributes: { id: 'share-heading' } })}
+    return `<form class="collage-options">
+        <div class="collage-field">
+            <label for="collage-heading">Заголовок коллажа</label>
+            <div class="collage-heading-row">
+                ${renderInput({ type: 'text', name: 'collage-heading', value: '', autocomplete: 'off', appearance: 'outlined',
+                    attributes: { id: 'collage-heading' } })}
                 ${renderButton({
-                    label: 'Сбросить заголовок', variant: 'icon', className: 'share-heading-reset',
+                    label: 'Сбросить заголовок', variant: 'icon', className: 'collage-heading-reset',
                     attributes: { title: 'Вернуть автоматический заголовок' },
                     iconPaths: '<path d="M20 10a8.25 8.25 0 1 0 .1 4M20 4v6h-6"/>',
                 })}
             </div>
         </div>
-        <details class="share-palette-group" open>
+        <details class="collage-palette-group" open>
             <summary>Палитра</summary>
-            <fieldset class="share-palettes" aria-label="Палитра">${paletteOptions('wide')}</fieldset>
+            <fieldset class="collage-palettes" aria-label="Палитра">${paletteOptions('wide')}</fieldset>
         </details>
         ${filters}
         ${tierOptions()}
-        <div class="share-preset-options" hidden>
-            <label class="share-field">Тайтлов в ряду
+        <div class="collage-preset-options" hidden>
+            <label class="collage-field">Тайтлов в ряду
                 ${renderSelect({ name: 'opinion-count', value: '3', appearance: 'outlined',
                     options: [{ value: '3', label: '3' }, { value: '5', label: '5' }] })}
             </label>
         </div>
-        <div class="share-list-options">
-            <fieldset class="share-switch"><legend>Названия тайтлов</legend>
-                <label><input type="radio" name="share-title" value="russian" checked>Русские</label>
-                <label><input type="radio" name="share-title" value="original">Оригинальные</label>
+        <div class="collage-list-options">
+            <fieldset class="collage-switch"><legend>Названия тайтлов</legend>
+                <label><input type="radio" name="collage-title" value="russian" checked>Русские</label>
+                <label><input type="radio" name="collage-title" value="original">Оригинальные</label>
             </fieldset>
         </div>
-        <details class="share-tags" open hidden>
+        <details class="collage-tags" open hidden>
             <summary>Выбор категорий</summary>
             <p role="status"></p>
-            <details><summary>Жанры</summary><div class="share-tag-list" data-kind="genre"></div></details>
-            <details><summary>Темы</summary><div class="share-tag-list" data-kind="theme"></div></details>
+            <details><summary>Жанры</summary><div class="collage-tag-list" data-kind="genre"></div></details>
+            <details><summary>Темы</summary><div class="collage-tag-list" data-kind="theme"></div></details>
         </details>
     </form>`;
 }
@@ -617,7 +617,7 @@ function mountCategories(panel: HTMLElement, { cells, options }: TagSelection, r
 function addCellSelect(preview: HTMLElement, cells: TitleCell[], index: number, position: string,
     redraw: (index: number) => void): () => void {
     const control = document.createElement('span');
-    control.className = 'share-work';
+    control.className = 'collage-work';
     control.style.cssText = position;
     const trigger = document.createElement('button');
     trigger.type = 'button';
@@ -626,7 +626,7 @@ function addCellSelect(preview: HTMLElement, cells: TitleCell[], index: number, 
     trigger.onpointerdown = event => event.stopPropagation();
     trigger.onclick = () => {
         const cell = cells[index]!;
-        showCellOptions(preview.closest<HTMLElement>('#share-top')!, cells, index, work => {
+        showCellOptions(preview.closest<HTMLElement>('#collage-top')!, cells, index, work => {
             if (cell.remember) {
                 const occupied = cells.findIndex(other => other.works === cell.works && other.chosen.id === work.id);
                 if (occupied >= 0) {
@@ -677,7 +677,7 @@ function byPersonalScore(a: RankedTitle, b: RankedTitle): number {
 /** Показывает крайние группы охвата и оценки Shikimori независимо друг от друга. */
 function addPickerBadges(poster: HTMLElement, { popularity, ratings }: RankedTitle): void {
     const badges = document.createElement('span');
-    badges.className = 'share-picker-badges';
+    badges.className = 'collage-picker-badges';
     if (popularity === 'popular') badge('popular', 'Популярное', 'Высокий охват на Shikimori');
     if (popularity === 'niche') badge('niche', 'Нишевое', 'Низкий охват на Shikimori');
     if (ratings?.group.endsWith('-high')) badge('high', 'Признание', 'Оценка Shikimori выше ориентира по жанрам и темам');
@@ -699,25 +699,25 @@ function addPickerBadges(poster: HTMLElement, { popularity, ratings }: RankedTit
 function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, choose: (work: RankedTitle) => void): void {
     const cell = cells[index]!;
     const dialog = document.createElement('dialog');
-    dialog.className = 'settings-dialog share-picker';
+    dialog.className = 'settings-dialog collage-picker';
     const works = replacementOptions(cell, cells);
     const quick = works.slice(0, QUICK_CHOICES);
     dialog.style.setProperty('--card-count', String(quick.length));
-    dialog.setAttribute('aria-labelledby', 'share-picker-title');
+    dialog.setAttribute('aria-labelledby', 'collage-picker-title');
     dialog.innerHTML = `<header class="settings-dialog-heading">
-        <h2 id="share-picker-title"></h2>
+        <h2 id="collage-picker-title"></h2>
         ${renderButton({ label: 'Закрыть', variant: 'icon', iconPaths: '<path d="m6 6 12 12M18 6 6 18"/>' })}
     </header>
-    <div class="share-picker-body">
-        <div class="share-picker-options"></div>
+    <div class="collage-picker-body">
+        <div class="collage-picker-options"></div>
     </div>`;
     dialog.querySelector('h2')!.textContent = `Смена тайтла · ${cell.label}`;
-    const list = dialog.querySelector<HTMLElement>('.share-picker-options')!;
+    const list = dialog.querySelector<HTMLElement>('.collage-picker-options')!;
     quick.forEach(addCard);
     if (works.length > quick.length) {
         const more = document.createElement('button');
         more.type = 'button';
-        more.className = 'text-button share-picker-more';
+        more.className = 'text-button collage-picker-more';
         const current = works.indexOf(cell.chosen);
         more.textContent = `Показать все (${works.length})` + (!quick.includes(cell.chosen) ? ` · выбран №${current + 1}` : '');
         list.after(more);
@@ -759,7 +759,7 @@ function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, c
         card.value = work.id;
         card.setAttribute('aria-pressed', String(work === cell.chosen));
         const poster = document.createElement('span');
-        poster.className = 'share-picker-poster';
+        poster.className = 'collage-picker-poster';
         poster.textContent = 'Нет обложки';
         if (work.cover && exportCover(work.cover)) {
             const image = new Image();
@@ -797,12 +797,12 @@ function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, c
 function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, top: TopImage, palette: Palette,
     selection?: (TagSelection & { panel: HTMLElement }) | { cells: TitleCell[]; resize?: (letter: string, count: number) => void }) {
     const urls = top.items.map(item => exportCover(item.cover));
-    const reuse = !!slot.querySelector('.share-stage');
-    if (!reuse) slot.innerHTML = `<div class="share-stage" tabindex="0" role="region" aria-label="Предпросмотр рейтинга">
-        <div class="share-preview"><div class="share-sheet"><canvas aria-label="Рейтинг"></canvas></div></div>
+    const reuse = !!slot.querySelector('.collage-stage');
+    if (!reuse) slot.innerHTML = `<div class="collage-stage" tabindex="0" role="region" aria-label="Предпросмотр рейтинга">
+        <div class="collage-preview"><div class="collage-sheet"><canvas aria-label="Рейтинг"></canvas></div></div>
     </div>
-    <div class="share-actions">
-        <div class="share-zoom">
+    <div class="collage-actions">
+        <div class="collage-zoom">
             ${zoomButton('out', 'Уменьшить')}
             <button type="button" class="text-button" title="Вписать в окно" aria-label="Вписать в окно">100%</button>
             ${zoomButton('in', 'Увеличить')}
@@ -810,8 +810,8 @@ function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, top:
         <p class="small" role="status"></p>
         ${renderButton({ label: 'Скачать PNG', variant: 'primary' })}
     </div>`;
-    const preview = slot.querySelector<HTMLElement>('.share-preview')!;
-    const sheet = preview.querySelector<HTMLElement>('.share-sheet')!;
+    const preview = slot.querySelector<HTMLElement>('.collage-preview')!;
+    const sheet = preview.querySelector<HTMLElement>('.collage-sheet')!;
     const canvas = preview.querySelector('canvas')!;
     const status = slot.querySelector<HTMLElement>('[role="status"]')!;
     const button = slot.querySelector<HTMLButtonElement>('.primary')!;
@@ -823,7 +823,7 @@ function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, top:
     }
     button.disabled = false;
     status.textContent = '';
-    sheet.querySelectorAll('.share-work, .tier-adjust').forEach(control => control.remove());
+    sheet.querySelectorAll('.collage-work, .tier-adjust').forEach(control => control.remove());
     const grid = top.layout !== 'list';
     const painted = new Map<number, ReturnType<typeof drawGridCover>>();
     const sources = new Set(top.items.map(item => item.cover));

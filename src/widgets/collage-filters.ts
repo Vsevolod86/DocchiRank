@@ -11,18 +11,18 @@ export function collageFilters(ranked: readonly FilterableTitle[], canRefresh: b
     const counted = ranked.some(item => item.popularity);
     const coverageHint = canRefresh ? 'Нет данных об охвате. Обнови список на странице «Набор».'
         : 'В рейтинге нет данных об охвате Shikimori.';
-    return `<details class="share-filters" open>
+    return `<details class="collage-filters" open>
         <summary>Фильтры <span aria-live="polite"></span></summary>
-        <details class="share-eras">
+        <details class="collage-eras">
             <summary>Период выпуска</summary>
             ${Object.entries(ERA_LABELS).map(([value, label]) =>
-                `<label><input type="checkbox" name="share-era" value="${value}" ${dated ? '' : 'disabled'}>${label}</label>`).join('')}
+                `<label><input type="checkbox" name="collage-era" value="${value}" ${dated ? '' : 'disabled'}>${label}</label>`).join('')}
         </details>
         ${dated ? '' : '<p class="small muted">Годы выпуска неизвестны.</p>'}
-        <details class="share-popularity">
+        <details class="collage-popularity">
             <summary>Популярность</summary>
             ${counted ? Object.entries(POPULARITY_LABELS).map(([value, label]) =>
-                `<label><input type="checkbox" name="share-popularity" value="${value}">${label}<span></span></label>`
+                `<label><input type="checkbox" name="collage-popularity" value="${value}">${label}<span></span></label>`
             ).join('') : `<p class="small muted">${coverageHint}</p>`}
         </details>
     </details>`;
@@ -32,9 +32,9 @@ export function collageFilters(ranked: readonly FilterableTitle[], canRefresh: b
 export function filterCollageTitles<T extends FilterableTitle>(
     settings: HTMLFormElement, ranked: readonly T[], preset?: CollagePreset,
 ) {
-    const eras = ERAS.filter(key => settings.querySelector(`[name="share-era"][value="${key}"]:checked`));
+    const eras = ERAS.filter(key => settings.querySelector(`[name="collage-era"][value="${key}"]:checked`));
     const all = !eras.length || eras.length === ERAS.length;
-    const group = settings.querySelector<HTMLElement>('.share-popularity')!;
+    const group = settings.querySelector<HTMLElement>('.collage-popularity')!;
     group.hidden = preset === 'taste';
     const fields = [...group.querySelectorAll<HTMLInputElement>('input')];
     const popularity = fields.filter(input => input.checked && !group.hidden).map(input => input.value);
@@ -49,6 +49,6 @@ export function filterCollageTitles<T extends FilterableTitle>(
     for (const input of fields) {
         input.nextElementSibling!.textContent = String(counts.get(input.value) ?? 0);
     }
-    settings.querySelector('.share-filters summary span')!.textContent = `${filtered.length} из ${ranked.length}`;
+    settings.querySelector('.collage-filters summary span')!.textContent = `${filtered.length} из ${ranked.length}`;
     return { filtered, selectionKey: `${all ? 'all' : eras.join(',')}:${popularity.join(',')}` };
 }

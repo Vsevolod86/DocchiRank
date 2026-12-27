@@ -57,7 +57,7 @@ afterEach(() => {
 
 /** Переключает формат в настройках коллажа. */
 function selectShareLayout(value: string) {
-    const field = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
+    const field = root.querySelector<HTMLSelectElement>('[name="collage-layout"]')!;
     field.value = value;
     field.dispatchEvent(new Event('input', { bubbles: true }));
 }
@@ -71,18 +71,18 @@ function selectStatisticsTop(host: string, value: string) {
 
 /** Переключает один из флажков фильтра коллажа. */
 function toggleFilter(group: 'era' | 'popularity', value: string) {
-    root.querySelector<HTMLInputElement>(`[name="share-${group}"][value="${value}"]`)!.click();
+    root.querySelector<HTMLInputElement>(`[name="collage-${group}"][value="${value}"]`)!.click();
 }
 
 describe('границы оценок результата', () => {
     it('снимает подсветку формата при первом нажатии даже без смены коллажа', async () => {
         button('[data-screen="share"]').click();
-        expect(root.querySelector('.share-format-unseen .share-format')).not.toBeNull();
-        root.querySelector('[name="share-layout"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-        expect(root.querySelector('.share-format-unseen')).toBeNull();
+        expect(root.querySelector('.collage-format-unseen .collage-format')).not.toBeNull();
+        root.querySelector('[name="collage-layout"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        expect(root.querySelector('.collage-format-unseen')).toBeNull();
 
         await startApp();
-        expect(root.querySelector('.share-format-unseen')).toBeNull();
+        expect(root.querySelector('.collage-format-unseen')).toBeNull();
         expect(root.querySelector('.rating-center-unseen')).not.toBeNull();
     });
 
@@ -90,16 +90,16 @@ describe('границы оценок результата', () => {
         const fillText = observePosterText();
         rateAll(10);
         button('#result-shikimori-export [data-screen="share"]').click();
-        expect(root.querySelector<HTMLSelectElement>('.share-page .section-heading [name="share-layout"]')!.value).toBe('wide');
-        expect(root.querySelector('[name="share-category"], [name="share-layout"] optgroup')).toBeNull();
-        expect(root.querySelector('.share-popularity p')!.textContent).toContain('охвате');
+        expect(root.querySelector<HTMLSelectElement>('.collage-page .section-heading [name="collage-layout"]')!.value).toBe('wide');
+        expect(root.querySelector('[name="collage-category"], [name="collage-layout"] optgroup')).toBeNull();
+        expect(root.querySelector('.collage-popularity p')!.textContent).toContain('охвате');
         expect(fillText.mock.calls.filter(([text]) => text === '—')).toHaveLength(4);
         fillText.mockClear();
         selectShareLayout('list');
         button('[data-action="open-settings"]').click();
-        expect(root.querySelector('#mobile-settings-dialog[open] [name="share-layout"]')).toBeNull();
-        expect(root.querySelector('.share-list-options [name="share-title"]')).not.toBeNull();
-        expect(root.querySelector('[name="share-score"]')).toBeNull();
+        expect(root.querySelector('#mobile-settings-dialog[open] [name="collage-layout"]')).toBeNull();
+        expect(root.querySelector('.collage-list-options [name="collage-title"]')).not.toBeNull();
+        expect(root.querySelector('[name="collage-score"]')).toBeNull();
         const labels = fillText.mock.calls.map(([text]) => text);
         expect(labels.filter(text => /^0\d$/.test(text))).toEqual(['01', '02', '03', '04']);
         expect(labels).not.toContain('10');
@@ -120,19 +120,19 @@ describe('границы оценок результата', () => {
         await startApp();
         const text = observePosterText();
         button('[data-screen="share"]').click();
-        const count = () => root.querySelector('.share-filters summary span')!.textContent;
+        const count = () => root.querySelector('.collage-filters summary span')!.textContent;
         for (const layout of ['wide', 'list', 'genres', 'tiers']) {
             selectShareLayout(layout);
             expect(count()).toBe('4 из 4');
             toggleFilter('era', 'old');
             expect(count()).toBe('2 из 4');
-            expect(root.querySelector('[name="share-popularity"][value="niche"] + span')!.textContent).toBe('1');
+            expect(root.querySelector('[name="collage-popularity"][value="niche"] + span')!.textContent).toBe('1');
             text.mockClear();
             toggleFilter('popularity', 'niche');
             expect(text.mock.calls.map(([label]) => label).filter(label => /^Тайтл /.test(label))).toEqual(['Тайтл 1']);
             toggleFilter('era', 'old');
             toggleFilter('era', 'ancient');
-            expect(root.querySelector('#share-top button')).toBeNull();
+            expect(root.querySelector('#collage-top button')).toBeNull();
             expect(count()).toBe('0 из 4');
             toggleFilter('era', 'ancient');
             toggleFilter('era', 'old');
@@ -164,23 +164,23 @@ describe('границы оценок результата', () => {
         observePosterText();
         button('[data-screen="share"]').click();
         selectShareLayout('genres');
-        button('.share-work button[aria-label*="Драма"]').click();
-        const cards = () => [...root.querySelectorAll<HTMLButtonElement>('.share-picker-options button:not([hidden])')];
+        button('.collage-work button[aria-label*="Драма"]').click();
+        const cards = () => [...root.querySelectorAll<HTMLButtonElement>('.collage-picker-options button:not([hidden])')];
         // Более высокое место «Врат Штейна» перевешивает небольшое преимущество «Ковбоя Бибопа» по σ.
         expect(cards().slice(0, 2).map(card => card.value)).toEqual([order[1], order[2]]);
         const badges = (card: HTMLElement) => [...card.querySelectorAll<HTMLElement>('[data-badge]')].map(item => item.dataset.badge);
         expect(badges(cards()[0]!)).toEqual(['popular', 'high']);
         expect(badges(cards()[1]!)).toEqual(['niche', 'low']);
-        button('.share-picker-more').click();
+        button('.collage-picker-more').click();
         expect(cards()[0]!.value).toBe(order[1]);
         expect(cards().at(-1)!.value).toBe(order[0]);
-        expect(cards().at(-1)!.querySelector('.share-picker-badges')).toBeNull();
-        const search = root.querySelector<HTMLInputElement>('.share-picker input')!;
+        expect(cards().at(-1)!.querySelector('.collage-picker-badges')).toBeNull();
+        const search = root.querySelector<HTMLInputElement>('.collage-picker input')!;
         search.value = 'Ковбой';
         search.dispatchEvent(new Event('input'));
         expect(cards().map(card => card.value)).toEqual([order[2]]);
         cards()[0]!.click();
-        expect(button('.share-work button[aria-label*="Драма"]').value).toBe(order[2]);
+        expect(button('.collage-work button[aria-label*="Драма"]').value).toBe(order[2]);
     });
 
     it('скрывает оценки в обоих тематических коллажах и сохраняет их фильтры отдельно', async () => {
@@ -197,13 +197,13 @@ describe('границы оценок результата', () => {
         await startApp();
         const text = observePosterText();
         button('[data-screen="share"]').click();
-        const covers = () => [...root.querySelectorAll<HTMLButtonElement>('.share-work button')].map(button => button.value);
+        const covers = () => [...root.querySelectorAll<HTMLButtonElement>('.collage-work button')].map(button => button.value);
         const labels = () => text.mock.calls.map(([label]) => label);
         selectShareLayout('opinion');
         expect(covers()).toEqual([order[2], order[3]]);
         expect(labels()).toEqual(expect.arrayContaining(['Люблю вопреки', 'Не разделяю восторга']));
         expect(labels().some(label => /^(Я|Shiki)\s+\d/.test(label))).toBe(false);
-        expect(root.querySelector('[name="share-scores"]')).toBeNull();
+        expect(root.querySelector('[name="collage-scores"]')).toBeNull();
         toggleFilter('popularity', 'niche');
         expect(covers()).toEqual([order[2]]);
         text.mockClear();
@@ -211,7 +211,7 @@ describe('границы оценок результата', () => {
         expect(covers()).toEqual(order.slice(0, 3));
         expect(labels()).toEqual(expect.arrayContaining(['Люблю вместе со всеми', 'Скрытые жемчужины', 'Люблю вопреки']));
         expect(labels()).not.toContain('Shiki  5,00');
-        expect(root.querySelector('.share-preset-options')!.hasAttribute('hidden')).toBe(true);
+        expect(root.querySelector('.collage-preset-options')!.hasAttribute('hidden')).toBe(true);
         toggleFilter('era', 'recent');
         expect(covers()).toEqual([order[0]]);
         selectShareLayout('opinion');
@@ -219,7 +219,7 @@ describe('границы оценок результата', () => {
         selectShareLayout('taste');
         expect(covers()).toEqual([order[0]]);
         selectShareLayout('wide');
-        expect(root.querySelector('.share-popularity[hidden]')).toBeNull();
+        expect(root.querySelector('.collage-popularity[hidden]')).toBeNull();
     });
 
     it('показывает взвешенный порядок смены тайтла в обоих тематических коллажах', async () => {
@@ -235,20 +235,20 @@ describe('границы оценок результата', () => {
         await startApp();
         observePosterText();
         button('[data-screen="share"]').click();
-        const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-work button'), item => item.value);
-        const options = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-picker-options button'), item => item.value);
+        const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.collage-work button'), item => item.value);
+        const options = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.collage-picker-options button'), item => item.value);
         selectShareLayout('taste');
         expect(covers()).toEqual([order[1], order[2], order[3]]);
         // Заменяем лидера по баллу, иначе его возврат при повторном открытии останется незаметным.
-        button(`.share-work button[value="${order[3]}"]`).click();
+        button(`.collage-work button[value="${order[3]}"]`).click();
         expect(options()).toEqual([order[3], order[2], order[1]]);
-        button('.share-picker-more').click();
+        button('.collage-picker-more').click();
         expect(options()).toEqual([order[3], order[2], order[1], order[0]]);
-        button(`.share-picker-options button[value="${order[0]}"]`).click();
+        button(`.collage-picker-options button[value="${order[0]}"]`).click();
         selectShareLayout('opinion');
-        button('.share-work button').click();
+        button('.collage-work button').click();
         expect(options()).toEqual([order[5], order[4]]);
-        button('.share-picker-options button').click();
+        button('.collage-picker-options button').click();
         selectShareLayout('taste');
         expect(covers()).toEqual([order[1], order[2], order[0]]);
     });
@@ -272,12 +272,12 @@ describe('границы оценок результата', () => {
         observePosterText();
         button('[data-screen="share"]').click();
         selectShareLayout('opinion');
-        const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-work button'), item => item.value);
+        const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.collage-work button'), item => item.value);
         const before = covers();
         expect(before[0]).toBe('1');
-        button(`.share-work button[value="${before[3]}"]`).click();
-        button('.share-picker-more').click();
-        button('.share-picker-options button[value="10"]').click();
+        button(`.collage-work button[value="${before[3]}"]`).click();
+        button('.collage-picker-more').click();
+        button('.collage-picker-options button[value="10"]').click();
         const edited = [...before];
         edited[3] = '10';
         toggleFilter('era', 'old');
@@ -323,13 +323,13 @@ describe('границы оценок результата', () => {
         observePosterText();
         button('[data-screen="share"]').click();
         selectShareLayout('tiers');
-        const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.share-work button')].map(cell => cell.value);
-        const canvas = root.querySelector('.share-preview canvas');
-        button(`.share-work button[value="${order[2]}"]`).click();
-        button(`.share-picker-options button[value="${order[3]}"]`).click();
+        const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.collage-work button')].map(cell => cell.value);
+        const canvas = root.querySelector('.collage-preview canvas');
+        button(`.collage-work button[value="${order[2]}"]`).click();
+        button(`.collage-picker-options button[value="${order[3]}"]`).click();
         const swapped = [order[0], order[1], order[3], order[2], ...order.slice(4)];
         expect(cells()).toEqual(swapped);
-        expect(root.querySelector('.share-preview canvas')).toBe(canvas);
+        expect(root.querySelector('.collage-preview canvas')).toBe(canvas);
         toggleFilter('popularity', 'popular');
         expect(cells()).toEqual(order);
         toggleFilter('popularity', 'popular');
@@ -346,9 +346,9 @@ describe('границы оценок результата', () => {
         expect([count.type, count.min, count.max]).toEqual(['range', '4', '7']);
         expect(count.value).toBe('5');
         count.value = '4';
-        const beforeResize = root.querySelector('.share-preview canvas');
+        const beforeResize = root.querySelector('.collage-preview canvas');
         count.dispatchEvent(new Event('input', { bubbles: true }));
-        expect(root.querySelector('.share-preview canvas')).toBe(beforeResize);
+        expect(root.querySelector('.collage-preview canvas')).toBe(beforeResize);
         expect(cells()).toEqual(swapped);
         button('[data-screen="result"]').click();
         button('[data-screen="share"]').click();
@@ -368,25 +368,25 @@ describe('границы оценок результата', () => {
         observePosterText();
         button('[data-screen="share"]').click();
         selectShareLayout('tiers');
-        const row = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-work button[aria-label*="Тир D"]'),
+        const row = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.collage-work button[aria-label*="Тир D"]'),
             cell => cell.value);
         button('[data-tier="D"] button:last-child').click();
         expect(row()).toEqual(['15', '16', '17', '18']);
         button('[data-tier="D"] button:last-child').click();
-        button('.share-work button[value="16"]').click();
-        const options = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-picker-options button'), item => item.value);
+        button('.collage-work button[value="16"]').click();
+        const options = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.collage-picker-options button'), item => item.value);
         expect(options()).toEqual(['16', '18', '14']);
-        button('.share-picker-more').click();
+        button('.collage-picker-more').click();
         expect(options()).toEqual(['16', '18', '14', '15', '17', '19']);
-        button('.share-picker-options button[value="18"]').click();
+        button('.collage-picker-options button[value="18"]').click();
         expect(row()).toEqual(['15', '18', '17']);
         button('[data-tier="D"] button:first-child').click();
         expect(row()).toEqual(['15', '18', '16', '17']);
 
         // После расширения вторая ячейка занята вручную, а третья вернулась из автоподбора.
-        button('.share-work button[value="18"]').click();
-        button('.share-picker-more').click();
-        button('.share-picker-options button[value="19"]').click();
+        button('.collage-work button[value="18"]').click();
+        button('.collage-picker-more').click();
+        button('.collage-picker-options button[value="19"]').click();
         expect(row()).toEqual(['15', '19', '16', '17']);
         selectShareLayout('wide');
         selectShareLayout('tiers');
@@ -406,14 +406,14 @@ describe('границы оценок результата', () => {
         await startApp();
         button('[data-screen="share"]').click();
         selectShareLayout('list');
-        const heading = root.querySelector<HTMLInputElement>('[name="share-heading"]')!;
+        const heading = root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
         const selectEra = (value: string) => {
             fillText.mockClear();
             toggleFilter('era', value);
             return fillText.mock.calls.map(([text]) => text).filter(text => /^0\d$/.test(text));
         };
         expect(selectEra('recent')).toEqual([]);
-        expect(root.querySelector('#share-top button')).toBeNull();
+        expect(root.querySelector('#collage-top button')).toBeNull();
         toggleFilter('era', 'recent');
         expect(selectEra('old')).toEqual(['01', '02']);
         expect(heading.value).toBe('Мой топ аниме');
@@ -421,14 +421,14 @@ describe('границы оценок результата', () => {
         heading.dispatchEvent(new Event('input', { bubbles: true }));
         expect(selectEra('old')).toEqual(['01', '02', '03', '04']);
         expect(fillText.mock.calls.map(([text]) => text)).toContain('Личные фавориты');
-        const canvas = root.querySelector('.share-preview canvas');
-        const reset = button('.share-heading-reset');
+        const canvas = root.querySelector('.collage-preview canvas');
+        const reset = button('.collage-heading-reset');
         reset.click();
         expect(heading.value).toBe('Мой топ аниме');
-        expect(root.querySelector('.share-preview canvas')).toBe(canvas);
+        expect(root.querySelector('.collage-preview canvas')).toBe(canvas);
         expect(reset.disabled).toBe(true);
         selectEra('old');
-        expect(root.querySelector('.share-preview canvas')).toBe(canvas);
+        expect(root.querySelector('.collage-preview canvas')).toBe(canvas);
         expect(heading.value).toBe('Мой топ аниме');
     });
 
@@ -445,7 +445,7 @@ describe('границы оценок результата', () => {
         await startApp();
         const text = observePosterText();
         button('[data-screen="share"]').click();
-        const heading = root.querySelector<HTMLInputElement>('[name="share-heading"]')!;
+        const heading = root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
         const initial = heading.value;
         text.mockClear();
         toggleFilter('era', 'recent');
@@ -476,24 +476,24 @@ describe('границы оценок результата', () => {
         await startApp();
         const text = observePosterText();
         button('[data-screen="share"]').click();
-        const layout = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
-        const heading = root.querySelector<HTMLInputElement>('[name="share-heading"]')!;
+        const layout = root.querySelector<HTMLSelectElement>('[name="collage-layout"]')!;
+        const heading = root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
         for (const format of ['list', 'wide', 'genres', 'tiers']) {
             layout.value = format;
             layout.dispatchEvent(new Event('input', { bubbles: true }));
-            const canvas = root.querySelector('.share-preview canvas');
+            const canvas = root.querySelector('.collage-preview canvas');
             expect(canvas).not.toBeNull();
-            const preview = root.querySelector<HTMLElement>('.share-preview')!;
+            const preview = root.querySelector<HTMLElement>('.collage-preview')!;
             const initialRatio = Number(preview.style.getPropertyValue('--ratio'));
-            const control = root.querySelector('.share-work button');
+            const control = root.querySelector('.collage-work button');
             root.querySelector<HTMLInputElement>('[name="palette"]:not(:checked)')!.click();
-            expect(root.querySelector('.share-preview canvas')).toBe(canvas);
-            expect(root.querySelector('.share-work button')).toBe(control);
+            expect(root.querySelector('.collage-preview canvas')).toBe(canvas);
+            expect(root.querySelector('.collage-work button')).toBe(control);
             for (const value of ['Мои сериалы', 'Мои', '', '  ', 'Новый заголовок']) {
                 text.mockClear();
                 heading.value = value;
                 heading.dispatchEvent(new Event('input', { bubbles: true }));
-                expect(root.querySelector('.share-preview canvas')).toBe(canvas);
+                expect(root.querySelector('.collage-preview canvas')).toBe(canvas);
                 const ratio = Number(preview.style.getPropertyValue('--ratio'));
                 if (value.trim()) expect(ratio).toBe(initialRatio);
                 else expect(ratio).toBeGreaterThan(initialRatio);
@@ -510,10 +510,10 @@ describe('границы оценок результата', () => {
         const text = observePosterText();
         button('[data-screen="share"]').click();
         selectShareLayout('list');
-        const heading = root.querySelector<HTMLInputElement>('[name="share-heading"]')!;
+        const heading = root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
         heading.value = 'Мои фавориты';
         heading.dispatchEvent(new Event('input', { bubbles: true }));
-        const layout = root.querySelector<HTMLSelectElement>('.share-page [name="share-layout"]')!;
+        const layout = root.querySelector<HTMLSelectElement>('.collage-page [name="collage-layout"]')!;
         const selectLayout = (value: string) => {
             text.mockClear();
             layout.value = value;
@@ -528,7 +528,7 @@ describe('границы оценок результата', () => {
         button('[data-zoom="in"]').click();
         const horizontal = selectLayout('wide');
         expect(horizontal).toContain('Мой топ аниме');
-        expect(button('.share-zoom .text-button').textContent).toBe('100%');
+        expect(button('.collage-zoom .text-button').textContent).toBe('100%');
         expect(root.querySelector<HTMLInputElement>('[name="palette"]:checked')!.value).toBe('0');
         expect(horizontal).toContain('2009');
         expect(horizontal.filter(label => label === '—')).toHaveLength(3);
@@ -536,10 +536,10 @@ describe('границы оценок результата', () => {
         expect(heading.value).toBe('Мои фавориты');
         selectLayout('tiers');
         expect(heading.value).toBe('');
-        button('.share-heading-reset').click();
+        button('.collage-heading-reset').click();
         expect(heading.value).toBe('Мой тир-лист');
         expect(root.querySelector<HTMLInputElement>('[name="palette"]:checked')!.value).toBe('3');
-        expect(button('.share-zoom .text-button').textContent).toBe('125%');
+        expect(button('.collage-zoom .text-button').textContent).toBe('125%');
         selectLayout('list');
         expect(heading.value).toBe('Мои фавориты');
     });
@@ -561,30 +561,30 @@ describe('границы оценок результата', () => {
         button('[data-screen="share"]').click();
         text.mockClear();
         selectShareLayout('genres');
-        const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.share-tags button[data-cell]')]
+        const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.collage-tags button[data-cell]')]
             .sort((a, b) => Number(a.dataset.cell) - Number(b.dataset.cell));
-        const canvas = root.querySelector('.share-preview canvas')!;
+        const canvas = root.querySelector('.collage-preview canvas')!;
         expect(cells().map(cell => cell.value)).toEqual(['genre:9', 'genre:10', 'genre:1']);
         const labels = () => text.mock.calls.map(([label]) => label).filter(label => /^(Тайтл|Жанр) /.test(label));
         expect(labels()).toEqual(['Тайтл 0', 'Жанр 9', 'Тайтл 3', 'Жанр 10', 'Тайтл 1', 'Жанр 1']);
-        button('.share-work button').click();
-        root.querySelector('.share-picker[open]')!.dispatchEvent(new Event('cancel', { cancelable: true }));
-        expect(root.querySelector('.share-picker[open]')).toBeNull();
+        button('.collage-work button').click();
+        root.querySelector('.collage-picker[open]')!.dispatchEvent(new Event('cancel', { cancelable: true }));
+        expect(root.querySelector('.collage-picker[open]')).toBeNull();
         expect(cells()[0]!.value).toBe('genre:9');
-        button('.share-work button').click();
-        const options = [...root.querySelectorAll<HTMLButtonElement>('.share-picker-options button')];
+        button('.collage-work button').click();
+        const options = [...root.querySelectorAll<HTMLButtonElement>('.collage-picker-options button')];
         expect(options.map(option => option.value)).toEqual(ids.slice(0, 3));
         expect(options[2]!.textContent).toContain('Тайтл 2');
         expect(options[2]!.querySelector('img')?.src).toBe('https://shikimori.io/uploads/poster/animes/123/main.webp');
         text.mockClear();
         options[2]!.click();
-        expect(root.querySelector('.share-picker[open]')).toBeNull();
-        expect(root.querySelector('.share-preview canvas')).toBe(canvas);
+        expect(root.querySelector('.collage-picker[open]')).toBeNull();
+        expect(root.querySelector('.collage-preview canvas')).toBe(canvas);
         expect(labels()).toEqual(['Тайтл 2', 'Жанр 9']);
         const changeFirst = (value: string) => {
             cells()[0]!.click();
             text.mockClear();
-            button(`.share-tags button[value="genre:${value}"]`).click();
+            button(`.collage-tags button[value="genre:${value}"]`).click();
         };
         changeFirst('1');
         expect(labels()).toEqual(['Тайтл 2', 'Жанр 9', 'Тайтл 1', 'Жанр 1']);
@@ -592,9 +592,9 @@ describe('границы оценок результата', () => {
         changeFirst('8');
         expect(labels().slice(0, 2)).toEqual(['Тайтл 1', 'Жанр 8']);
         toggleFilter('popularity', 'niche');
-        button('.share-work button').click();
-        expect([...root.querySelectorAll<HTMLButtonElement>('.share-picker-options button')].map(item => item.value)).toEqual([ids[3]]);
-        button('.share-picker-options button').click();
+        button('.collage-work button').click();
+        expect([...root.querySelectorAll<HTMLButtonElement>('.collage-picker-options button')].map(item => item.value)).toEqual([ids[3]]);
+        button('.collage-picker-options button').click();
         toggleFilter('popularity', 'niche');
         button('[data-screen="result"]').click();
         text.mockClear();
@@ -626,14 +626,14 @@ describe('границы оценок результата', () => {
         selectShareLayout('genres');
 
         // «Школа» занимает первый тайтл. Второй из той же франшизы уступает третьему с такой же σ.
-        const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-work button'), cell => cell.value);
+        const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.collage-work button'), cell => cell.value);
         expect(covers()).toEqual([order[0], order[2]]);
-        button('.share-work button[aria-label*="Драма"]').click();
-        const cards = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-picker-options button'), card => card.value);
+        button('.collage-work button[aria-label*="Драма"]').click();
+        const cards = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.collage-picker-options button'), card => card.value);
         expect(cards()).toEqual(order.slice(0, 3));
-        button('.share-picker-more').click();
+        button('.collage-picker-more').click();
         expect(cards()).toEqual(order);
-        button(`.share-picker-options button[value="${order[1]}"]`).click();
+        button(`.collage-picker-options button[value="${order[1]}"]`).click();
         expect(covers()).toEqual([order[0], order[1]]);
     });
 
@@ -656,10 +656,10 @@ describe('границы оценок результата', () => {
         observePosterText();
         button('[data-screen="share"]').click();
         selectShareLayout('genres');
-        const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-work button'), cell => cell.value);
+        const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.collage-work button'), cell => cell.value);
         expect(covers()).toEqual(['1', '4']);
-        button('.share-work button[aria-label*="Школа"]').click();
-        button('.share-picker-options button[value="2"]').click();
+        button('.collage-work button[aria-label*="Школа"]').click();
+        button('.collage-picker-options button[value="2"]').click();
         expect(covers()).toEqual(['2', '4']);
         button('[data-screen="result"]').click();
         rateAll(10);
@@ -679,12 +679,12 @@ describe('границы оценок результата', () => {
         observePosterText();
         button('[data-screen="share"]').click();
         selectShareLayout('genres');
-        const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.share-work button')];
-        expect(root.querySelector('.share-tags details[open]')).toBeNull();
-        expect(root.querySelector<HTMLInputElement>('[name="share-heading"]')!.value).toBe('Лучшие в своём жанре');
+        const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.collage-work button')];
+        expect(root.querySelector('.collage-tags details[open]')).toBeNull();
+        expect(root.querySelector<HTMLInputElement>('[name="collage-heading"]')!.value).toBe('Лучшие в своём жанре');
         expect(cells().map(cell => cell.value)).toEqual(ids);
         cells()[1]!.click();
-        button(`.share-picker-options button[value="${ids[2]}"]`).click();
+        button(`.collage-picker-options button[value="${ids[2]}"]`).click();
         const manual = [ids[0], ids[2], ids[2], ids[3]];
         expect(cells().map(cell => cell.value)).toEqual(manual);
         toggleFilter('era', 'recent');
@@ -709,33 +709,33 @@ describe('границы оценок результата', () => {
         await startApp();
         observePosterText();
         button('[data-screen="share"]').click();
-        const layout = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
+        const layout = root.querySelector<HTMLSelectElement>('[name="collage-layout"]')!;
         layout.value = 'genres';
         layout.dispatchEvent(new Event('input', { bubbles: true }));
-        const cells = [...root.querySelectorAll<HTMLButtonElement>('.share-work button')];
+        const cells = [...root.querySelectorAll<HTMLButtonElement>('.collage-work button')];
         expect(cells).toHaveLength(2);
         cells[1]!.click();
-        expect(root.querySelector('#share-picker-title')!.textContent).toContain('Драма');
-        const cards = [...root.querySelectorAll<HTMLButtonElement>('.share-picker-options button')];
+        expect(root.querySelector('#collage-picker-title')!.textContent).toContain('Драма');
+        const cards = [...root.querySelectorAll<HTMLButtonElement>('.collage-picker-options button')];
         expect(cards.map(card => card.value)).toEqual(order.slice(0, 3));
         expect(cards[0]!.querySelector('small')!.textContent).toContain('1');
         expect(cards[1]!.querySelector('small')).toBeNull();
-        button('.share-picker-more').click();
-        const all = [...root.querySelectorAll<HTMLButtonElement>('.share-picker-options button')];
+        button('.collage-picker-more').click();
+        const all = [...root.querySelectorAll<HTMLButtonElement>('.collage-picker-options button')];
         expect(all.map(card => card.value)).toEqual(order);
-        const search = root.querySelector<HTMLInputElement>('.share-picker input')!;
+        const search = root.querySelector<HTMLInputElement>('.collage-picker input')!;
         search.value = 'ТВОЁ';
         search.dispatchEvent(new Event('input', { bubbles: true }));
         expect(all.filter(card => !card.hidden).map(card => card.value)).toEqual([order[5]]);
         all[5]!.click();
         button('[data-screen="result"]').click();
         button('[data-screen="share"]').click();
-        const restored = [...root.querySelectorAll<HTMLButtonElement>('.share-work button')];
+        const restored = [...root.querySelectorAll<HTMLButtonElement>('.collage-work button')];
         expect(restored[1]!.value).toBe(order[5]);
         restored[0]!.click();
-        expect(root.querySelector('.share-picker-more')).toBeNull();
-        expect(root.querySelector('#share-picker-title')!.textContent).toContain('Школа');
-        expect(root.querySelector('.share-picker-options small')).toBeNull();
+        expect(root.querySelector('.collage-picker-more')).toBeNull();
+        expect(root.querySelector('#collage-picker-title')!.textContent).toContain('Школа');
+        expect(root.querySelector('.collage-picker-options small')).toBeNull();
     });
 
     it('размещает самые частые темы по углам и различает жанр и тему с одинаковым ID', async () => {
@@ -754,7 +754,7 @@ describe('границы оценок результата', () => {
         const text = observePosterText();
         button('[data-screen="share"]').click();
         selectShareLayout('genres');
-        const cells = [...root.querySelectorAll<HTMLButtonElement>('.share-tags button[data-cell]')]
+        const cells = [...root.querySelectorAll<HTMLButtonElement>('.collage-tags button[data-cell]')]
             .sort((a, b) => Number(a.dataset.cell) - Number(b.dataset.cell));
         expect(cells.map(cell => cell.value)).toEqual([
             'theme:6', 'genre:1', 'theme:1',
@@ -763,8 +763,8 @@ describe('границы оценок результата', () => {
         ]);
         cells[1]!.click();
         text.mockClear();
-        expect(root.querySelector('.share-picker')).toBeNull();
-        const replacement = button('.share-tags button[value="theme:4"]');
+        expect(root.querySelector('.collage-picker')).toBeNull();
+        const replacement = button('.collage-tags button[value="theme:4"]');
         replacement.click();
         expect(text.mock.calls.map(([label]) => label)).toEqual(['Тайтл 1', '4']);
         expect(replacement.dataset.cell).toBe('2');
@@ -779,26 +779,26 @@ describe('границы оценок результата', () => {
         const score = fold.dataset.resultFold;
         fold.click();
         button('[data-screen="share"]').click();
-        const layout = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
+        const layout = root.querySelector<HTMLSelectElement>('[name="collage-layout"]')!;
         layout.value = 'wide';
         layout.dispatchEvent(new Event('input', { bubbles: true }));
         root.querySelector<HTMLInputElement>('[name="palette"][value="3"]')!.click();
-        const heading = root.querySelector<HTMLInputElement>('[name="share-heading"]')!;
+        const heading = root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
         heading.value = 'Мой выбор';
         heading.dispatchEvent(new Event('input', { bubbles: true }));
         button('[data-zoom="in"]').click();
-        root.querySelector<HTMLElement>('.share-stage')!.scrollLeft = 90;
-        root.querySelector<HTMLElement>('.share-panel')!.scrollTop = 55;
+        root.querySelector<HTMLElement>('.collage-stage')!.scrollLeft = 90;
+        root.querySelector<HTMLElement>('.collage-panel')!.scrollTop = 55;
         button('[data-screen="result"]').click();
         expect(root.querySelector('.result-table-wrap')!.scrollLeft).toBe(74);
         expect(button(`[data-result-fold="${score}"]`).getAttribute('aria-expanded')).toBe('false');
         button('[data-screen="share"]').click();
-        expect(root.querySelector<HTMLSelectElement>('[name="share-layout"]')!.value).toBe('wide');
-        expect(root.querySelector<HTMLInputElement>('[name="share-heading"]')!.value).toBe('Мой выбор');
+        expect(root.querySelector<HTMLSelectElement>('[name="collage-layout"]')!.value).toBe('wide');
+        expect(root.querySelector<HTMLInputElement>('[name="collage-heading"]')!.value).toBe('Мой выбор');
         expect(root.querySelector<HTMLInputElement>('[name="palette"]:checked')!.value).toBe('3');
-        expect(button('.share-zoom .text-button').textContent).toBe('125%');
-        expect(root.querySelector('.share-stage')!.scrollLeft).toBe(90);
-        expect(root.querySelector('.share-panel')!.scrollTop).toBe(55);
+        expect(button('.collage-zoom .text-button').textContent).toBe('125%');
+        expect(root.querySelector('.collage-stage')!.scrollLeft).toBe(90);
+        expect(root.querySelector('.collage-panel')!.scrollTop).toBe(55);
     });
 
     it('ограничивает увеличение коллажа кнопкой и колёсиком до 200%', () => {
@@ -807,8 +807,8 @@ describe('границы оценок результата', () => {
         const larger = button('[data-zoom="in"]');
         for (let i = 0; i < 4; i++) larger.click();
         expect(larger.disabled).toBe(true);
-        root.querySelector('.share-preview')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
-        expect(button('.share-zoom .text-button').textContent).toBe('200%');
+        root.querySelector('.collage-preview')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
+        expect(button('.collage-zoom .text-button').textContent).toBe('200%');
     });
 
     it('меняет названия без перезагрузки обложек и сброса масштаба', async () => {
@@ -819,19 +819,19 @@ describe('границы оценок результата', () => {
         const fillText = observePosterText();
         button('[data-screen="share"]').click();
         selectShareLayout('list');
-        const image = root.querySelector('.share-sheet img');
+        const image = root.querySelector('.collage-sheet img');
         expect(image).not.toBeNull();
         const wheel = new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true });
-        root.querySelector('.share-preview')!.dispatchEvent(wheel);
+        root.querySelector('.collage-preview')!.dispatchEvent(wheel);
         expect(wheel.defaultPrevented).toBe(true);
         fillText.mockClear();
-        root.querySelector<HTMLInputElement>('[name="share-title"][value="original"]')!.click();
+        root.querySelector<HTMLInputElement>('[name="collage-title"][value="original"]')!.click();
         const work = store.get('ratings')!.works.find(item => item.id === ids[0])!;
-        expect(root.querySelector('.share-sheet img')).toBe(image);
+        expect(root.querySelector('.collage-sheet img')).toBe(image);
         expect(fillText.mock.calls.map(([text]) => text)).toContain(work.name);
-        expect(button('.share-zoom .text-button').textContent).toBe('125%');
+        expect(button('.collage-zoom .text-button').textContent).toBe('125%');
         button('[data-zoom="out"]').click();
-        expect(button('.share-zoom .text-button').textContent).toBe('100%');
+        expect(button('.collage-zoom .text-button').textContent).toBe('100%');
     });
 
     it('загружает свежий список и экспортирует только оценки последнего применённого набора', async () => {

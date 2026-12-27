@@ -16,9 +16,9 @@ export const POPULARITY_LABELS: Record<Popularity['group'], string> = {
 
 const { oldFrom, newFrom, oldWeight, newWeight, radius, nicheP, popularP } = POPULARITY_SETTINGS;
 export const ERA_LABELS = {
-    ancient: 'Ретро',
-    old: 'Старые',
-    recent: 'Новые',
+    ancient: 'Классика',
+    old: 'Современные',
+    recent: 'Новинки',
 };
 export type Era = keyof typeof ERA_LABELS;
 export const ERAS = Object.keys(ERA_LABELS) as Era[];

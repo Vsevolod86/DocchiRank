@@ -14,7 +14,7 @@ export function collageFilters(ranked: readonly FilterableTitle[], canRefresh: b
     return `<details class="share-filters" open>
         <summary>Фильтры <span aria-live="polite"></span></summary>
         <details class="share-eras">
-            <summary>Эпоха выпуска</summary>
+            <summary>Период выпуска</summary>
             ${Object.entries(ERA_LABELS).map(([value, label]) =>
                 `<label><input type="checkbox" name="share-era" value="${value}" ${dated ? '' : 'disabled'}>${label}</label>`).join('')}
         </details>
@@ -28,13 +28,12 @@ export function collageFilters(ranked: readonly FilterableTitle[], canRefresh: b
     </details>`;
 }
 
-/** Сохраняет порядок рейтинга и считает популярность с учётом эпох и формата. */
+/** Сохраняет порядок рейтинга и считает популярность с учётом периодов выпуска и формата. */
 export function filterCollageTitles<T extends FilterableTitle>(
     settings: HTMLFormElement, ranked: readonly T[], preset?: CollagePreset,
 ) {
     const eras = ERAS.filter(key => settings.querySelector(`[name="share-era"][value="${key}"]:checked`));
     const all = !eras.length || eras.length === ERAS.length;
-    const period = all ? '' : eras.map(key => ERA_LABELS[key]).join(', ');
     const group = settings.querySelector<HTMLElement>('.share-popularity')!;
     group.hidden = preset === 'taste';
     const fields = [...group.querySelectorAll<HTMLInputElement>('input')];
@@ -51,5 +50,5 @@ export function filterCollageTitles<T extends FilterableTitle>(
         input.nextElementSibling!.textContent = String(counts.get(input.value) ?? 0);
     }
     settings.querySelector('.share-filters summary span')!.textContent = `${filtered.length} из ${ranked.length}`;
-    return { filtered, period, selectionKey: `${all ? 'all' : eras.join(',')}:${popularity.join(',')}` };
+    return { filtered, selectionKey: `${all ? 'all' : eras.join(',')}:${popularity.join(',')}` };
 }

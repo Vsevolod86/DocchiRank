@@ -3,9 +3,10 @@ import { classifyTitles } from '../entities/collection/classification';
 import { tagOptions, tagRanking, workTags } from '../entities/collection/genres';
 import type { Collection, WorkTagKind } from '../entities/collection/model';
 import type { PopularityById } from '../entities/collection/popularity';
+import { categoryCoverOptions } from '../features/collection/category-covers';
 import { isCollagePreset, presetGroups, presetNames, type ClassifiedTitle } from '../features/collection/collage-presets';
 import type { ResultViewData } from '../features/collection/result-view-data';
-import { tierEnds, tierPositions } from '../features/collection/tier-list';
+import { tierCoverPositions, tierEnds, tierReplacementOptions, type TierLetter } from '../features/collection/tier-list';
 import { downloadBlob } from '../shared/lib/download';
 import { renderButton } from '../shared/ui/button';
 import { bindDialogClose } from '../shared/ui/dialog';
@@ -20,10 +21,25 @@ import type { PageView } from './page-view';
 
 const QUICK_CHOICES = 3;
 
-/** Сохраняет раскладку и выбранные тайтлы по идентификаторам. */
+/** Пока данные рейтинга те же, восстанавливаем всю сетку. При изменении сохраняем ручной выбор. */
 interface SavedTags {
+    source: string;
     cells: string[];
-    titles: Map<string, string>;
+    titles: Map<string, { id: string; manual: boolean }>;
+}
+
+/** Видимый ряд привязан к результату автоподбора, а ручные позиции сохраняются и при изменении длины. */
+interface SavedTier {
+    automatic: string[];
+    visible: string[];
+    manual: Map<number, string>;
+}
+
+/** В тематическом коллаже штраф за франшизу связывает все ряды одной раскладки. */
+interface SavedPreset {
+    source: string;
+    visible: Map<string, string>;
+    manual: Map<string, string>;
 }
 
 interface ShareDraft {
@@ -31,8 +47,8 @@ interface ShareDraft {
     formats: Map<string, FormatDraft>;
     tags: Map<string, SavedTags>;
     tierCounts: Map<string, number>;
-    tierTitles: Map<string, string>;
-    presetTitles: Map<string, Map<string, string>>;
+    tierTitles: Map<string, SavedTier>;
+    presetTitles: Map<string, SavedPreset>;
 }
 
 interface FormatDraft {
@@ -76,7 +92,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
         return {
             id, place: places.get(id) ?? index, genres: work.genres, themes: work.themes, russian: title(work), original: work.name,
             cover: work.coverUrl, year: Number(work.releaseDate?.slice(0, 4)),
-            ratings, popularity: popularity?.group, franchise: work.franchise ?? null,
+            ratings, popularity: popularity?.group, popularityIndex: popularity?.index, franchise: work.franchise ?? null,
         };
     });
     const heading = collection.media === 'anime' ? 'Мой топ аниме' : 'Мой топ манги и ранобэ';
@@ -101,7 +117,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
     };
 
     /** Привязывает настройки к текущему рейтингу и сохраняет масштаб при их смене. */
-    function mount(slot: HTMLElement, _markup: string, panel: HTMLElement): void {
+    function mount(slot: HTMLElement, markup: string, panel: HTMLElement): void {
         const settings = panel.querySelector<HTMLFormElement>('.share-options')!;
         const field = settings.querySelector<HTMLInputElement>('[name="share-heading"]')!;
         const resetHeading = settings.querySelector<HTMLButtonElement>('.share-heading-reset')!;
@@ -109,7 +125,6 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
         const listOptions = settings.querySelector<HTMLElement>('.share-list-options')!;
         const paletteField = settings.querySelector<HTMLElement>('.share-palettes')!;
         const tagPanel = settings.querySelector<HTMLElement>('.share-tags')!;
-        const repeats = settings.querySelector<HTMLButtonElement>('.share-repeats')!;
         const tierPanel = settings.querySelector<HTMLElement>('.share-tier-options')!;
         const presetPanel = settings.querySelector<HTMLElement>('.share-preset-options')!;
         const selections = new Map<string, TagSelection>();
@@ -120,8 +135,10 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
             const tags = new Map(draft?.tags);
             for (const [key, selection] of selections) {
                 tags.set(key, {
+                    source: markup,
                     cells: selection.cells.map(cell => cell.id),
-                    titles: new Map(selection.options.filter(tag => tag.assigned).map(tag => [tag.id, tag.chosen.id])),
+                    titles: new Map(selection.options.filter(tag => tag.assigned).map(tag =>
+                        [tag.id, { id: tag.chosen.id, manual: tag.assigned === 'manual' }])),
                 });
             }
             return { layout: activeLayout, formats, tags, tierCounts, tierTitles, presetTitles };
@@ -139,12 +156,6 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
             field.value = automaticHeading;
             resetHeading.disabled = true;
             preview?.heading(field.value);
-        };
-        repeats.onclick = () => {
-            repeats.setAttribute('aria-checked', String(repeats.getAttribute('aria-checked') !== 'true'));
-            const scrollTop = panel.scrollTop;
-            update(true);
-            panel.scrollTop = scrollTop;
         };
         settings.onsubmit = event => event.preventDefault();
         layoutField.oninput = () => {
@@ -171,10 +182,8 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
         /** Запоминает форму и положение коллажа до переключения формата или вкладки. */
         function saveFormat(): void {
             const stage = slot.querySelector<HTMLElement>('.share-stage');
-            const fields = new FormData(settings);
-            fields.set('repeats', repeats.getAttribute('aria-checked')!);
             formats.set(activeLayout, {
-                fields, edited: !!field.dataset.edited,
+                fields: new FormData(settings), edited: !!field.dataset.edited,
                 expanded: groups.map(group => group.open), zoom: slot.style.getPropertyValue('--zoom'),
                 left: stage?.scrollLeft ?? 0, top: stage?.scrollTop ?? 0,
             });
@@ -186,7 +195,6 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
             layoutField.value = activeLayout;
             layoutField.nextElementSibling!.textContent = layoutField.selectedOptions[0]!.textContent;
             settings.reset();
-            repeats.setAttribute('aria-checked', String(saved?.fields.get('repeats') === 'true'));
             paletteField.innerHTML = paletteOptions(activeLayout);
             if (saved) {
                 for (const input of settings.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')) {
@@ -200,8 +208,14 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
                     else input.value = value;
                 }
             }
+            automaticHeading = isCollagePreset(activeLayout) ? presetNames[activeLayout]
+                : activeLayout === 'tiers' ? 'Мой тир-лист' : activeLayout === 'genres' ? 'Лучшие в своём жанре' : heading;
+            resetHeading.disabled = !saved?.edited;
             if (saved?.edited) field.dataset.edited = 'true';
-            else delete field.dataset.edited;
+            else {
+                delete field.dataset.edited;
+                field.value = automaticHeading;
+            }
             groups.forEach((group, i) => { group.open = saved?.expanded[i] ?? initiallyOpen[i]!; });
             preview = undefined;
             slot.replaceChildren();
@@ -215,7 +229,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
         }
 
         /** Формирует коллаж и списки ручных замен из одной выборки в порядке рейтинга. */
-        function update(rebuildCategories = false): void {
+        function update(): void {
             const options = new FormData(settings);
             const value = activeLayout;
             const layout = value === 'wide' || value === 'genres' || value === 'tiers' || isCollagePreset(value)
@@ -224,14 +238,9 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
             tierPanel.hidden = layout !== 'tiers';
             listOptions.hidden = layout !== 'list';
             tagPanel.hidden = layout !== 'genres';
-            repeats.hidden = layout !== 'genres';
             presetPanel.hidden = layout !== 'opinion';
-            const { filtered, period, selectionKey } = filterCollageTitles(settings, ranked, preset);
+            const { filtered, selectionKey } = filterCollageTitles(settings, ranked, preset);
             tierPanel.querySelector('output')!.value = String(options.get('tier-count'));
-            const name = preset ? presetNames[preset] : layout === 'tiers' ? 'Мой тир-лист' : layout === 'genres' ? 'Лучшие в своём жанре' : heading;
-            automaticHeading = period && layout !== 'list' ? `${name} · ${period}` : name;
-            resetHeading.disabled = !field.dataset.edited;
-            if (!field.dataset.edited) field.value = automaticHeading;
             const original = options.get('share-title') === 'original';
             if (!filtered.length) {
                 tagPanel.hidden = true;
@@ -245,18 +254,32 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
             const palette = palettes[Number(options.get('palette'))]!;
             if (isCollagePreset(layout)) {
                 const key = layout + ':' + selectionKey;
-                const saved = presetTitles.get(key) ?? new Map<string, string>();
-                presetTitles.set(key, saved);
+                const previous = presetTitles.get(key);
+                const manual = new Map(previous?.manual);
+                // Обновление названий и обложек не должно запускать повторный подбор.
+                const source = JSON.stringify([result.groups.length, filtered.map(item => [
+                    item.id, item.place, item.ratings?.user.zScore, item.ratings?.community.zScore,
+                    item.popularityIndex, item.franchise,
+                ])]);
+                const visible = new Map(previous?.source === source ? previous.visible : manual);
                 const columns = layout === 'opinion' && options.get('opinion-count') === '5' ? 5 : 3;
                 const candidates = filtered.map((item, index) => ({
                     ...item, rank: index + 1, title: item.russian,
                 }));
-                const groups = presetGroups(layout, candidates, columns, saved);
+                const groups = presetGroups(layout, candidates, columns, visible, result.groups.length);
                 const rows = groups.map(group => ({ label: group.label, count: group.chosen.length }));
-                const cells: TitleCell[] = groups.flatMap(group => group.chosen.map((chosen, i) => ({
-                    label: group.label, chosen, works: group.works,
-                    remember: (id: string) => saved.set(group.key + ':' + i, id),
-                })));
+                const cells: TitleCell[] = groups.flatMap(group => group.chosen.map((chosen, i) => {
+                    const position = group.key + ':' + i;
+                    visible.set(position, chosen.id);
+                    return {
+                        label: group.label, chosen, works: group.works,
+                        remember(id: string) {
+                            manual.set(position, id);
+                            visible.set(position, id);
+                            presetTitles.set(key, { source, visible, manual });
+                        },
+                    };
+                }));
                 preview = mountTop(slot, covers, {
                     layout, heading: field.value, tag, author, rows, columns, items: cells.map(cellItem),
                 }, palette, { cells });
@@ -274,7 +297,8 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
                     const maximum = Math.min(row.length, 7);
                     const count = Math.min(maximum, tierCounts.get(letter) ?? limit);
                     tiers.push({ letter, color, count, maximum });
-                    cells.push(...tierCells(row, count, letter, selectionKey, tierTitles));
+                    const positions = tierCoverPositions(letter, row, count);
+                    cells.push(...tierCells(row, positions, letter, selectionKey, tierTitles));
                 }
                 const items = cells.map(cellItem);
                 preview = mountTop(slot, covers, { layout, heading: field.value, tag, author, tiers, items, limit }, palette, {
@@ -287,54 +311,55 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
                 return;
             }
             if (layout === 'genres') {
-                const allowRepeats = repeats.getAttribute('aria-checked') === 'true';
-                const key = `${selectionKey}:${allowRepeats}`;
-                let selection = rebuildCategories ? undefined : selections.get(key);
+                let selection = selections.get(selectionKey);
                 if (!selection) {
                     const candidates = filtered.map(item => works.get(item.id)!);
                     const entries = filtered.map((item, index) => ({ ...item, rank: index + 1, title: item.russian }));
                     const categories = (kind: WorkTagKind): Category[] => tagOptions(candidates, kind).map(tag => {
                         const matches = entries.filter((_, i) => workTags(candidates[i], kind).some(t => t.id === tag.id));
                         return {
-                            id: `${kind}:${tag.id}`, label: tag.name, kind, allowRepeats,
-                            works: matches, chosen: matches[0]!, assigned: false,
+                            id: `${kind}:${tag.id}`, label: tag.name, kind,
+                            works: matches, chosen: matches[0]!, assigned: undefined,
                         };
                     });
                     const genres = categories('genre');
                     const themes = categories('theme');
                     const options = [...genres, ...themes];
-                    const previous = selections.get(`${selectionKey}:${!allowRepeats}`);
-                    const saved = rebuildCategories ? undefined : draft?.tags.get(key);
-                    const order = saved?.cells ?? previous?.cells.map(cell => cell.id) ?? [];
+                    const saved = draft?.tags.get(selectionKey);
+                    const restoreGrid = saved?.source === markup;
                     const cells = defaultCells(genres, themes);
                     if (saved) {
                         for (const tag of options) {
-                            const chosen = tag.works.find(work => work.id === saved.titles.get(tag.id));
+                            const title = saved.titles.get(tag.id);
+                            if (!title || (!restoreGrid && !title.manual)) continue;
+                            const chosen = tag.works.find(work => work.id === title.id);
                             if (chosen) {
                                 tag.chosen = chosen;
-                                tag.assigned = true;
+                                tag.assigned = title.manual ? 'manual' : 'auto';
                             }
                         }
+                        saved.cells.forEach((id, index) => {
+                            const tag = options.find(option => option.id === id);
+                            if (!tag || index >= cells.length) return;
+                            const other = cells.indexOf(tag);
+                            if (other >= 0) cells[other] = cells[index]!;
+                            cells[index] = tag;
+                        });
                     }
-                    order.forEach((id, index) => {
-                        const tag = options.find(option => option.id === id);
-                        if (!tag || index >= cells.length) return;
-                        const other = cells.indexOf(tag);
-                        if (other >= 0) cells[other] = cells[index]!;
-                        cells[index] = tag;
-                    });
-                    if (!allowRepeats) {
-                        cells.push(...options.filter(tag => !cells.includes(tag)));
-                    }
-                    const used = new Set<string>();
+                    // При ручном повторе освобождается тайтл, но сетка должна сохранить прежний размер.
+                    if (restoreGrid) cells.length = saved.cells.length;
+                    else cells.push(...options.filter(tag => !cells.includes(tag)));
+                    const occupied = cells.filter(cell => cell.assigned && saved?.cells.includes(cell.id));
                     selection = { options, cells: [] };
                     for (const cell of cells) {
-                        if (!assignCategory(cell, used)) continue;
+                        if (!occupied.includes(cell)) {
+                            if (!assignCategory(cell, occupied)) continue;
+                            occupied.push(cell);
+                        }
                         selection.cells.push(cell);
-                        used.add(cell.chosen.id);
                         if (selection.cells.length === 9) break;
                     }
-                    selections.set(key, selection);
+                    selections.set(selectionKey, selection);
                 }
                 if (!selection.cells.length) {
                     tagPanel.hidden = true;
@@ -343,16 +368,15 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
                     return;
                 }
                 const items = selection.cells.map(cellItem);
-                preview = mountTop(slot, covers, { layout, heading: field.value, tag, author, items }, palette, { ...selection, panel: tagPanel });
+                preview = mountTop(slot, covers, { layout, heading: field.value, tag, author, items }, palette, {
+                    ...selection, panel: tagPanel,
+                });
                 return;
             }
             const items = filtered.slice(0, 10).map((item, index) => ({
                 rank: index + 1, title: original ? item.original : item.russian, cover: item.cover, year: item.year,
             }));
-            if (preview?.updateItems(items)) {
-                preview.heading(field.value);
-                return;
-            }
+            if (preview?.updateItems(items)) return;
             preview = mountTop(slot, covers, { layout, heading: field.value, tag, author, items }, palette);
         }
     }
@@ -413,7 +437,6 @@ function formatSettings(filters: string): string {
                 <label><input type="radio" name="share-title" value="original">Оригинальные</label>
             </fieldset>
         </div>
-        <button type="button" class="share-repeats" role="switch" aria-checked="false" hidden>Повторы</button>
         <details class="share-tags" open hidden>
             <summary>Выбор категорий</summary>
             <p role="status"></p>
@@ -447,36 +470,54 @@ type RankedTitle = TopImage['items'][number] & ClassifiedTitle;
 /** Выбор тайтла из списка своей категории или тира. */
 interface TitleCell {
     label: string;
+    tier?: TierLetter;
     works: RankedTitle[];
     chosen: RankedTitle;
     remember?: (id: string) => void;
 }
 
 /** Сохраняет ручные позиции, пока тайтл входит в тир, и заполняет остальные без повторов. */
-function tierCells(works: RankedTitle[], count: number, letter: string, selectionKey: string, saved: Map<string, string>): TitleCell[] {
+function tierCells(works: RankedTitle[], positions: readonly number[], letter: TierLetter,
+    selectionKey: string, saved: Map<string, SavedTier>): TitleCell[] {
+    const key = `${selectionKey}:${letter}`;
+    const previous = saved.get(key);
+    const manual = previous?.manual ?? new Map<number, string>();
+    const defaults = positions.map(position => works[position]!.id);
+    const restoreRow = previous?.automatic.length === defaults.length
+        && defaults.every((id, i) => id === previous.automatic[i])
+        && previous.visible.every(id => works.some(work => work.id === id));
     const used = new Set<string>();
-    const slots = tierPositions(letter, works.length, count).map((position, index) => {
-        const key = `${selectionKey}:${letter}:${index}`;
+    const slots = positions.map((position, index) => {
         // После расширения ряда ранее скрытый тайтл уже может занимать видимую позицию.
-        const id = saved.get(key);
+        const id = restoreRow ? previous.visible[index] : manual.get(index);
         const chosen = id && !used.has(id) ? works.find(work => work.id === id) : undefined;
         if (chosen) used.add(chosen.id);
-        return { key, chosen, position };
+        return { chosen, preferred: works[position]! };
     });
-    return slots.map(({ key, chosen, position }) => {
-        const preferred = works[position]!;
-        const work = chosen ?? (used.has(preferred.id) ? works.find(option => !used.has(option.id))! : preferred);
-        used.add(work.id);
-        return { label: 'Тир ' + letter, works, chosen: work, remember: id => saved.set(key, id) };
-    });
+
+    // Если ряд вырос и ручной выбор попал в автоподбор, вернём вытесненную обложку в свободные ячейки.
+    const displaced = slots.filter(slot => slot.chosen && !used.has(slot.preferred.id));
+    const automatic = slots.filter(slot => !slot.chosen)
+        .map(({ preferred }) => used.has(preferred.id) ? displaced.shift()!.preferred : preferred)
+        .sort((a, b) => a.rank - b.rank);
+    const row = slots.map(({ chosen }) => chosen ?? automatic.shift()!);
+    const visible = row.map(work => work.id);
+    return row.map((chosen, index) => ({
+        label: 'Тир ' + letter, tier: letter, works, chosen,
+        remember(id) {
+            manual.set(index, id);
+            visible[index] = id;
+            // Смена длины сама по себе не должна затирать последнюю отредактированную раскладку.
+            saved.set(key, { automatic: defaults, visible, manual });
+        },
+    }));
 }
 
 /** Ручной выбор остаётся за категорией при перестановке ячеек. */
 interface Category extends TitleCell {
     id: string;
     kind: WorkTagKind;
-    assigned: boolean;
-    allowRepeats: boolean;
+    assigned: 'auto' | 'manual' | undefined;
 }
 
 /** Доступные категории и текущая раскладка для одного сочетания фильтров. */
@@ -498,13 +539,15 @@ function defaultCells(genres: Category[], themes: Category[]): Category[] {
     return cells.map(cell => cell ?? extra.shift()).filter((cell): cell is Category => !!cell);
 }
 
-/** Сохраняет выбор категории, если он совместим с режимом повторов. */
-function assignCategory(cell: Category, used: ReadonlySet<string>): boolean {
-    if (cell.assigned && (cell.allowRepeats || !used.has(cell.chosen.id))) return true;
-    const chosen = cell.allowRepeats ? cell.works[0] : cell.works.find(work => !used.has(work.id));
+/** Выбирает свободный тайтл, по возможности сохраняя прежний выбор категории. */
+function assignCategory(cell: Category, others: readonly Category[]): boolean {
+    const selected = others.map(other => other.chosen);
+    const available = (work: RankedTitle) => !selected.some(other => other.id === work.id);
+    if (cell.assigned && available(cell.chosen)) return true;
+    const chosen = categoryCoverOptions(cell.works, selected).find(available);
     if (!chosen) return false;
     cell.chosen = chosen;
-    cell.assigned = true;
+    cell.assigned = 'auto';
     return true;
 }
 
@@ -535,9 +578,9 @@ function mountCategories(panel: HTMLElement, { cells, options }: TagSelection, r
             else {
                 const incoming = first < 0 ? pending : second < 0 ? tag : undefined;
                 if (incoming) {
-                    const used = new Set(cells.filter((_, i) => i !== Math.max(first, second)).map(cell => cell.chosen.id));
-                    if (!assignCategory(incoming, used)) {
-                        hint.textContent = 'Для этой категории нет свободных тайтлов. Выбери другую или включи повторы.';
+                    const others = cells.filter((_, i) => i !== Math.max(first, second));
+                    if (!assignCategory(incoming, others)) {
+                        hint.textContent = 'Для этой категории нет свободных тайтлов. Выбери другую.';
                         return;
                     }
                 }
@@ -594,6 +637,7 @@ function addCellSelect(preview: HTMLElement, cells: TitleCell[], index: number, 
                 }
                 cell.remember(work.id);
             }
+            if ('assigned' in cell) cell.assigned = 'manual';
             cell.chosen = work;
             redraw(index);
             trigger.focus({ preventScroll: true });
@@ -610,6 +654,18 @@ function addCellSelect(preview: HTMLElement, cells: TitleCell[], index: number, 
         trigger.value = cell.chosen.id;
         trigger.setAttribute('aria-label', `Смена тайтла · ${cell.label}: ${cell.chosen.title}`);
     }
+}
+
+/** Считает заменяемую ячейку свободной, сохраняя общий массив тира для обмена обложками. */
+function replacementOptions(cell: TitleCell, cells: readonly TitleCell[]): RankedTitle[] {
+    const { tier, works } = cell;
+    if ('kind' in cell) return categoryCoverOptions(works);
+    if (!tier) return works;
+    if (tier === 'S' || tier === 'A') return [...works].sort(byPersonalScore);
+
+    const occupied = cells.filter(other => other !== cell && other.works === works)
+        .map(other => other.chosen.rank - 1);
+    return tierReplacementOptions(tier, works, occupied);
 }
 
 /** Ставит известные личные отклонения первыми, сохраняя исходный порядок при равенстве. */
@@ -644,8 +700,7 @@ function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, c
     const cell = cells[index]!;
     const dialog = document.createElement('dialog');
     dialog.className = 'settings-dialog share-picker';
-    // Порядок внутри коллажа и общий массив для обмена обложками должны сохраниться.
-    const works = [...cell.works].sort(byPersonalScore);
+    const works = replacementOptions(cell, cells);
     const quick = works.slice(0, QUICK_CHOICES);
     dialog.style.setProperty('--card-count', String(quick.length));
     dialog.setAttribute('aria-labelledby', 'share-picker-title');
@@ -720,7 +775,6 @@ function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, c
         description.textContent = work.title;
         const used = cells.flatMap((other, i) => i !== index && other.chosen.id === work.id ? [i + 1] : []);
         if (used.length) {
-            if ('allowRepeats' in cell && !cell.allowRepeats) card.disabled = true;
             const note = document.createElement('small');
             note.textContent = cell.remember ? 'Поменять местами' : `${used.length === 1 ? 'В ячейке' : 'В ячейках'} ${used.join(', ')}`;
             description.append(note);

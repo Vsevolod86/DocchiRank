@@ -58,7 +58,7 @@ describe('выбор групп и карточек', () => {
     expect(Array.from(root.querySelectorAll('#panel-settings-options h3'), heading => heading.textContent!.trim()))
       .toEqual(['Отображение', 'Сортировка', 'Фильтры']);
     expect(Array.from(root.querySelectorAll('#panel-filters-options h4'), heading => heading.textContent!.trim()))
-      .toEqual(['Статус', 'Тип произведения', 'Эпоха выпуска', 'Популярность', 'Жанры', 'Темы', 'Моя оценка']);
+      .toEqual(['Статус', 'Тип произведения', 'Период выпуска', 'Популярность', 'Жанры', 'Темы', 'Моя оценка']);
     expect(root.querySelector<HTMLElement>('#panel-settings-options')!.hidden).toBe(false);
     expect(root.querySelector<HTMLElement>('#panel-filters-options')!.hidden).toBe(false);
     expect(root.querySelector<HTMLElement>('#panel-display-options')!.hidden).toBe(true);
@@ -172,7 +172,7 @@ describe('выбор групп и карточек', () => {
     expect(store.get('demo')!.selectedIds).toEqual(selected);
   });
 
-  it('объединяет эпохи и возвращает неизвестные даты по флажку «Все эпохи»', () => {
+  it('объединяет периоды выпуска и возвращает неизвестные даты по флажку «Все периоды»', () => {
     button('[data-panel-group="era"]').click();
     button('[data-filter-value="recent"]').click();
     expect(cardIds()).toHaveLength(1);

@@ -88,7 +88,7 @@ function filterControls(state: SettingsOptions, collection: Pick<Collection, 'me
     <div class="selection-filter">${selectionFilterToggle(state.filters.selection, state.loading)}</div>
     ${filterGroup('status', 'Статус', LIST_STATUSES.map(value => [value, statuses[value]]), state)}
     ${filterGroup('kind', 'Тип произведения', kindFilters(media).map(value => [value, KIND_LABELS[value]]), state)}
-    ${filterGroup('era', 'Эпоха выпуска', Object.entries(ERA_LABELS), state)}
+    ${filterGroup('era', 'Период выпуска', Object.entries(ERA_LABELS), state)}
     ${filterGroup('popularity', 'Популярность', popularity, state)}
     ${filterGroup('genre', 'Жанры', genres.map(({ id, name }) => [id, name]), state)}
     ${filterGroup('theme', 'Темы', themes.map(({ id, name }) => [id, name]), state)}
@@ -126,7 +126,7 @@ function filterGroup(group: BinaryFilterGroup, label: string, options: [string, 
         },
     }) : ''}</div>
     <div id="panel-${group}-options" class="filter-options" ${state.collapsedGroups[group] ? 'hidden' : ''}>${options.length
-        ? (group === 'era' ? filterOption(group, 'all', 'Все эпохи', 'Все эпохи',
+        ? (group === 'era' ? filterOption(group, 'all', 'Все периоды', 'Все периоды',
             !active || allActive ? 'include' : 'exclude', state.loading) : '') + options.map(([value, caption]) => filterOption(group, value, caption, `${label}: ${caption}`,
             !active ? 'neutral' : conditions[value] ? 'include' : 'exclude', state.loading)).join('')
         : `<p class="muted small">${group === 'popularity' ? 'Нет данных об охвате Shikimori.' : label + ' пока недоступны.'}</p>`}</div>

@@ -148,7 +148,7 @@ describe('границы оценок результата', () => {
         expect(count()).toBe('1 из 4');
     });
 
-    it('сортирует замену по личной σ, сохраняет поиск и независимо показывает крайние группы', async () => {
+    it('учитывает место в жанре вместе с личной σ, сохраняет поиск и независимо показывает крайние группы', async () => {
         const works = LIST_FIXTURE.works.map((work, i) => ({
             ...work, communityScore: [null, 9, 5, 9, 5, 5][i]!, completedCount: [70000, 200000, 1000, 70000, 0, 0][i]!,
             genres: [{ id: '1', name: 'Драма' }],
@@ -166,21 +166,21 @@ describe('границы оценок результата', () => {
         selectShareLayout('genres');
         button('.share-work button[aria-label*="Драма"]').click();
         const cards = () => [...root.querySelectorAll<HTMLButtonElement>('.share-picker-options button:not([hidden])')];
-        // При равном балле общий тег с низко оценённым тайтлом снижает ориентир для Ковбоя Бибопа.
-        expect(cards().slice(0, 2).map(card => card.value)).toEqual([order[2], order[1]]);
+        // Более высокое место «Врат Штейна» перевешивает небольшое преимущество «Ковбоя Бибопа» по σ.
+        expect(cards().slice(0, 2).map(card => card.value)).toEqual([order[1], order[2]]);
         const badges = (card: HTMLElement) => [...card.querySelectorAll<HTMLElement>('[data-badge]')].map(item => item.dataset.badge);
-        expect(badges(cards()[0]!)).toEqual(['niche', 'low']);
-        expect(badges(cards()[1]!)).toEqual(['popular', 'high']);
+        expect(badges(cards()[0]!)).toEqual(['popular', 'high']);
+        expect(badges(cards()[1]!)).toEqual(['niche', 'low']);
         button('.share-picker-more').click();
-        expect(cards()[0]!.value).toBe(order[2]);
+        expect(cards()[0]!.value).toBe(order[1]);
         expect(cards().at(-1)!.value).toBe(order[0]);
         expect(cards().at(-1)!.querySelector('.share-picker-badges')).toBeNull();
         const search = root.querySelector<HTMLInputElement>('.share-picker input')!;
-        search.value = 'Врата';
+        search.value = 'Ковбой';
         search.dispatchEvent(new Event('input'));
-        expect(cards().map(card => card.value)).toEqual([order[1]]);
+        expect(cards().map(card => card.value)).toEqual([order[2]]);
         cards()[0]!.click();
-        expect(button('.share-work button[aria-label*="Драма"]').value).toBe(order[1]);
+        expect(button('.share-work button[aria-label*="Драма"]').value).toBe(order[2]);
     });
 
     it('скрывает оценки в обоих тематических коллажах и сохраняет их фильтры отдельно', async () => {
@@ -220,6 +220,82 @@ describe('границы оценок результата', () => {
         expect(covers()).toEqual([order[0]]);
         selectShareLayout('wide');
         expect(root.querySelector('.share-popularity[hidden]')).toBeNull();
+    });
+
+    it('показывает взвешенный порядок смены тайтла в обоих тематических коллажах', async () => {
+        const works = LIST_FIXTURE.works.map((work, i) => ({
+            ...work, communityScore: [7.8, 8.15, 8.5, 9.1, 8.3, 9.1][i]!, completedCount: 200000,
+        }));
+        const order = works.map(work => work.id);
+        const collection = createCollection({ ...LIST_FIXTURE, works, profile: store.get('ratings')!.profile }, order, 'ratings');
+        const tied = [order.slice(0, 4), order.slice(4)];
+        setOrder(collection, tied);
+        collection.ratings = scaleFromCutoffs(tied, { ...fixedRatingCutoffs(tied, 3), 4: 4, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4 });
+        await store.set(collection);
+        await startApp();
+        observePosterText();
+        button('[data-screen="share"]').click();
+        const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-work button'), item => item.value);
+        const options = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-picker-options button'), item => item.value);
+        selectShareLayout('taste');
+        expect(covers()).toEqual([order[1], order[2], order[3]]);
+        // Заменяем лидера по баллу, иначе его возврат при повторном открытии останется незаметным.
+        button(`.share-work button[value="${order[3]}"]`).click();
+        expect(options()).toEqual([order[3], order[2], order[1]]);
+        button('.share-picker-more').click();
+        expect(options()).toEqual([order[3], order[2], order[1], order[0]]);
+        button(`.share-picker-options button[value="${order[0]}"]`).click();
+        selectShareLayout('opinion');
+        button('.share-work button').click();
+        expect(options()).toEqual([order[5], order[4]]);
+        button('.share-picker-options button').click();
+        selectShareLayout('taste');
+        expect(covers()).toEqual([order[1], order[2], order[0]]);
+    });
+
+    it('восстанавливает оба ряда «Вопреки обществу» без повторного штрафа за франшизу', async () => {
+        const scores = [6.8, 6.9, 7, 7.1, 9.1, 8.9, 8.7, 8.6, 8.5, 8.15];
+        const order = scores.map((_, i) => String(i + 1));
+        const collection = createCollection({
+            ...LIST_FIXTURE, profile: store.get('ratings')!.profile,
+            works: order.map((id, i) => ({
+                ...LIST_FIXTURE.works[0]!, id, communityScore: scores[i]!, releaseDate: '2005',
+                franchise: i === 0 || i === 9 ? 'series' : null,
+            })),
+            entries: order.map(id => ({ ...LIST_FIXTURE.entries[0]!, id, workId: id })),
+        }, order, 'ratings');
+        const tied = [order.slice(0, 4), order.slice(4)];
+        setOrder(collection, tied);
+        collection.ratings = scaleFromCutoffs(tied, { ...fixedRatingCutoffs(tied, 8), 9: 4 });
+        expect(await store.set(collection)).toBe('saved');
+        await startApp();
+        observePosterText();
+        button('[data-screen="share"]').click();
+        selectShareLayout('opinion');
+        const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-work button'), item => item.value);
+        const before = covers();
+        expect(before[0]).toBe('1');
+        button(`.share-work button[value="${before[3]}"]`).click();
+        button('.share-picker-more').click();
+        button('.share-picker-options button[value="10"]').click();
+        const edited = [...before];
+        edited[3] = '10';
+        toggleFilter('era', 'old');
+        expect(covers()).toEqual(before);
+        toggleFilter('era', 'old');
+        expect(covers()).toEqual(edited);
+
+        const count = root.querySelector<HTMLSelectElement>('[name="opinion-count"]')!;
+        count.value = '5';
+        count.dispatchEvent(new Event('input', { bubbles: true }));
+        const expanded = covers();
+        expect(new Set(expanded).size).toBe(9);
+        expect([...expanded.slice(0, 3), ...expanded.slice(4, 7)]).toEqual(edited);
+        count.value = '3';
+        count.dispatchEvent(new Event('input', { bubbles: true }));
+        button('[data-screen="result"]').click();
+        button('[data-screen="share"]').click();
+        expect(covers()).toEqual(edited);
     });
 
     it('распределяет по местам независимо от выставленных оценок', () => {
@@ -279,6 +355,47 @@ describe('границы оценок результата', () => {
         expect(root.querySelector<HTMLInputElement>('[name="tier-count"]')!.value).toBe('4');
     });
 
+    it('возвращает вытесненную обложку, когда при расширении тира автоподбор совпал с ручной заменой', async () => {
+        const order = Array.from({ length: 22 }, (_, i) => String(i + 1));
+        const collection = createCollection({
+            ...LIST_FIXTURE, profile: store.get('ratings')!.profile,
+            works: order.map(id => ({ ...LIST_FIXTURE.works[0]!, id, completedCount: id === '16' ? 200000 : 0 })),
+            entries: order.map(id => ({ ...LIST_FIXTURE.entries[0]!, id, workId: id })),
+        }, order, 'ratings');
+        setOrder(collection, order.map(id => [id]));
+        expect(await store.set(collection)).toBe('saved');
+        await startApp();
+        observePosterText();
+        button('[data-screen="share"]').click();
+        selectShareLayout('tiers');
+        const row = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-work button[aria-label*="Тир D"]'),
+            cell => cell.value);
+        button('[data-tier="D"] button:last-child').click();
+        expect(row()).toEqual(['15', '16', '17', '18']);
+        button('[data-tier="D"] button:last-child').click();
+        button('.share-work button[value="16"]').click();
+        const options = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-picker-options button'), item => item.value);
+        expect(options()).toEqual(['16', '18', '14']);
+        button('.share-picker-more').click();
+        expect(options()).toEqual(['16', '18', '14', '15', '17', '19']);
+        button('.share-picker-options button[value="18"]').click();
+        expect(row()).toEqual(['15', '18', '17']);
+        button('[data-tier="D"] button:first-child').click();
+        expect(row()).toEqual(['15', '18', '16', '17']);
+
+        // После расширения вторая ячейка занята вручную, а третья вернулась из автоподбора.
+        button('.share-work button[value="18"]').click();
+        button('.share-picker-more').click();
+        button('.share-picker-options button[value="19"]').click();
+        expect(row()).toEqual(['15', '19', '16', '17']);
+        selectShareLayout('wide');
+        selectShareLayout('tiers');
+        expect(row()).toEqual(['15', '19', '16', '17']);
+        button('[data-screen="result"]').click();
+        button('[data-screen="share"]').click();
+        expect(row()).toEqual(['15', '19', '16', '17']);
+    });
+
     it('фильтрует топ по эпохам и возвращает неизвестные даты только для всех эпох', async () => {
         const collection = store.get('ratings')!;
         const fillText = observePosterText();
@@ -315,7 +432,7 @@ describe('границы оценок результата', () => {
         expect(heading.value).toBe('Мой топ аниме');
     });
 
-    it('при фильтрации сетки обновляет только изменившиеся ячейки и заголовок', async () => {
+    it('при фильтрации сетки сохраняет заголовок и обновляет только изменившиеся ячейки', async () => {
         const order = Array.from({ length: 11 }, (_, i) => String(i + 1));
         const snapshot = {
             ...LIST_FIXTURE, profile: store.get('ratings')!.profile,
@@ -328,12 +445,15 @@ describe('границы оценок результата', () => {
         await startApp();
         const text = observePosterText();
         button('[data-screen="share"]').click();
+        const heading = root.querySelector<HTMLInputElement>('[name="share-heading"]')!;
+        const initial = heading.value;
         text.mockClear();
         toggleFilter('era', 'recent');
+        expect(heading.value).toBe(initial);
         expect(text.mock.calls.map(([label]) => label).filter(label => label.startsWith('Тайтл'))).toEqual(['Тайтл 11']);
         text.mockClear();
         toggleFilter('era', 'ancient');
-        expect(text.mock.calls.map(([label]) => label)).toEqual(['Мой топ аниме · Ретро, Новые']);
+        expect(text).not.toHaveBeenCalled();
     });
 
     it('сохраняет порядок палитр и выбирает исходную палитру каждого формата', () => {
@@ -439,17 +559,14 @@ describe('границы оценок результата', () => {
         await startApp();
         const text = observePosterText();
         button('[data-screen="share"]').click();
-        const layout = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
-        layout.value = 'genres';
-        layout.dispatchEvent(new Event('input', { bubbles: true }));
         text.mockClear();
-        button('.share-repeats').click();
+        selectShareLayout('genres');
         const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.share-tags button[data-cell]')]
             .sort((a, b) => Number(a.dataset.cell) - Number(b.dataset.cell));
         const canvas = root.querySelector('.share-preview canvas')!;
-        expect(cells().map(cell => cell.value)).toEqual(['9', '10', '1', '2', '3', '4', '5', '6', '7'].map(id => 'genre:' + id));
+        expect(cells().map(cell => cell.value)).toEqual(['genre:9', 'genre:10', 'genre:1']);
         const labels = () => text.mock.calls.map(([label]) => label).filter(label => /^(Тайтл|Жанр) /.test(label));
-        expect(labels().slice(0, 4)).toEqual(['Тайтл 0', 'Жанр 9', 'Тайтл 0', 'Жанр 10']);
+        expect(labels()).toEqual(['Тайтл 0', 'Жанр 9', 'Тайтл 3', 'Жанр 10', 'Тайтл 1', 'Жанр 1']);
         button('.share-work button').click();
         root.querySelector('.share-picker[open]')!.dispatchEvent(new Event('cancel', { cancelable: true }));
         expect(root.querySelector('.share-picker[open]')).toBeNull();
@@ -482,46 +599,103 @@ describe('границы оценок результата', () => {
         button('[data-screen="result"]').click();
         text.mockClear();
         button('[data-screen="share"]').click();
-        expect(labels().slice(0, 6)).toEqual(['Тайтл 1', 'Жанр 8', 'Тайтл 0', 'Жанр 10', 'Тайтл 2', 'Жанр 9']);
+        expect(labels()).toEqual(['Тайтл 1', 'Жанр 8', 'Тайтл 3', 'Жанр 10', 'Тайтл 2', 'Жанр 9']);
         text.mockClear();
         toggleFilter('era', 'recent');
-        expect(labels()).toEqual(['Тайтл 3', 'Жанр 9', 'Тайтл 3', 'Жанр 10']);
-        button('.share-repeats').click();
-        expect(cells()).toHaveLength(1);
+        expect(labels()).toEqual(['Тайтл 3', 'Жанр 9']);
         selectShareLayout('list');
         selectShareLayout('genres');
         expect(cells()).toHaveLength(1);
-        expect(button('.share-repeats').getAttribute('aria-checked')).toBe('false');
     });
 
-    it('перестраивает коллаж между лидерами категорий и уникальными тайтлами', async () => {
+    it('учитывает франшизу из другой категории только при автоматическом выборе обложек', async () => {
+        const works = LIST_FIXTURE.works.map((work, i) => ({
+            ...work, communityScore: 8, franchise: i < 2 ? 'series' : null,
+            genres: [{ id: '1', name: 'Драма' }],
+            themes: i === 0 ? [{ id: '2', name: 'Школа' }] : [],
+        }));
+        const order = works.map(work => work.id);
+        const collection = createCollection({ ...LIST_FIXTURE, works, profile: store.get('ratings')!.profile }, order, 'ratings');
+        const tied = [order.slice(0, 3), order.slice(3)];
+        setOrder(collection, tied);
+        collection.ratings = scaleFromCutoffs(tied, { ...fixedRatingCutoffs(tied, 3), 4: 3, 5: 3, 6: 3, 7: 3, 8: 3, 9: 3 });
+        expect(await store.set(collection)).toBe('saved');
+        await startApp();
+        observePosterText();
+        button('[data-screen="share"]').click();
+        selectShareLayout('genres');
+
+        // «Школа» занимает первый тайтл. Второй из той же франшизы уступает третьему с такой же σ.
+        const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-work button'), cell => cell.value);
+        expect(covers()).toEqual([order[0], order[2]]);
+        button('.share-work button[aria-label*="Драма"]').click();
+        const cards = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-picker-options button'), card => card.value);
+        expect(cards()).toEqual(order.slice(0, 3));
+        button('.share-picker-more').click();
+        expect(cards()).toEqual(order);
+        button(`.share-picker-options button[value="${order[1]}"]`).click();
+        expect(covers()).toEqual([order[0], order[1]]);
+    });
+
+    it('после изменения оценок пересчитывает представителей жанров и сохраняет ручную замену', async () => {
+        const order = Array.from({ length: 7 }, (_, i) => String(i + 1));
+        const collection = createCollection({
+            ...LIST_FIXTURE, profile: store.get('ratings')!.profile,
+            works: order.map((id, i) => ({
+                ...LIST_FIXTURE.works[0]!, id, communityScore: 8, franchise: i < 3 ? 'series' : null,
+                genres: i < 2 ? [] : [{ id: '1', name: 'Драма' }],
+                themes: i < 2 ? [{ id: '2', name: 'Школа' }] : [],
+            })),
+            entries: order.map(id => ({ ...LIST_FIXTURE.entries[0]!, id, workId: id })),
+        }, order, 'ratings');
+        const tied = [order.slice(0, 4), order.slice(4)];
+        setOrder(collection, tied);
+        collection.ratings = scaleFromCutoffs(tied, { ...fixedRatingCutoffs(tied, 8), 9: 4 });
+        expect(await store.set(collection)).toBe('saved');
+        await startApp();
+        observePosterText();
+        button('[data-screen="share"]').click();
+        selectShareLayout('genres');
+        const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.share-work button'), cell => cell.value);
+        expect(covers()).toEqual(['1', '4']);
+        button('.share-work button[aria-label*="Школа"]').click();
+        button('.share-picker-options button[value="2"]').click();
+        expect(covers()).toEqual(['2', '4']);
+        button('[data-screen="result"]').click();
+        rateAll(10);
+        button('[data-screen="share"]').click();
+        expect(covers()).toEqual(['2', '3']);
+    });
+
+    it('сохраняет ручной повтор и размер неполной сетки отдельно для каждого фильтра', async () => {
         const collection = store.get('ratings')!;
-        const genres = ids.map(id => ({ id, name: id }));
-        for (const work of collection.works) work.genres = genres;
+        const genres = [...ids, '99999'].map(id => ({ id, name: id }));
+        for (const work of collection.works) {
+            work.genres = genres;
+            work.releaseDate = work.id === ids[3] ? '2000' : '2022';
+        }
         await store.set(collection);
         await startApp();
         observePosterText();
         button('[data-screen="share"]').click();
-        const layout = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
-        layout.value = 'genres';
-        layout.dispatchEvent(new Event('input', { bubbles: true }));
+        selectShareLayout('genres');
         const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.share-work button')];
         expect(root.querySelector('.share-tags details[open]')).toBeNull();
         expect(root.querySelector<HTMLInputElement>('[name="share-heading"]')!.value).toBe('Лучшие в своём жанре');
-        expect(button('.share-repeats').getAttribute('aria-checked')).toBe('false');
         expect(cells().map(cell => cell.value)).toEqual(ids);
         cells()[1]!.click();
-        expect(button('.share-picker-options button').disabled).toBe(true);
-        root.querySelector('.share-picker[open]')!.dispatchEvent(new Event('cancel', { cancelable: true }));
-        button('.share-repeats').click();
+        button(`.share-picker-options button[value="${ids[2]}"]`).click();
+        const manual = [ids[0], ids[2], ids[2], ids[3]];
+        expect(cells().map(cell => cell.value)).toEqual(manual);
+        toggleFilter('era', 'recent');
+        expect(cells().map(cell => cell.value)).toEqual(ids.slice(0, 3));
+        toggleFilter('era', 'recent');
         selectShareLayout('list');
         selectShareLayout('genres');
-        expect(cells().map(cell => cell.value)).toEqual(ids.map(() => ids[0]));
-        cells()[1]!.click();
-        button(`.share-picker-options button[value="${ids[2]}"]`).click();
+        expect(cells().map(cell => cell.value)).toEqual(manual);
         button('[data-screen="result"]').click();
         button('[data-screen="share"]').click();
-        expect(cells().map(cell => cell.value)).toEqual([ids[0], ids[2], ids[0], ids[0]]);
+        expect(cells().map(cell => cell.value)).toEqual(manual);
     });
 
     it('предлагает тройку лидеров, открывает полный список и сохраняет ручной выбор за пределами тройки', async () => {
@@ -565,22 +739,21 @@ describe('границы оценок результата', () => {
     });
 
     it('размещает самые частые темы по углам и различает жанр и тему с одинаковым ID', async () => {
-        const collection = store.get('ratings')!;
+        const order = Array.from({ length: 9 }, (_, i) => String(i + 1));
         const tags = Array.from({ length: 6 }, (_, index) => ({ id: String(index + 1), name: String(index + 1) }));
-        ids.forEach((id, i) => {
-            const work = collection.works.find(item => item.id === id)!;
-            work.genres = i === 0 ? tags : [];
-            work.themes = i === 0 ? [] : i === 1 ? tags : [tags[5]!];
-            work.russian = `Тайтл ${i}`;
-        });
+        const collection = createCollection({
+            ...LIST_FIXTURE, profile: store.get('ratings')!.profile,
+            works: order.map((id, i) => ({
+                ...LIST_FIXTURE.works[0]!, id, russian: `Тайтл ${i}`, genres: tags, themes: i === 0 ? [tags[5]!] : tags,
+            })),
+            entries: order.map(id => ({ ...LIST_FIXTURE.entries[0]!, id, workId: id })),
+        }, order, 'ratings');
+        setOrder(collection, order.map(id => [id]));
         await store.set(collection);
         await startApp();
         const text = observePosterText();
         button('[data-screen="share"]').click();
-        const layout = root.querySelector<HTMLSelectElement>('[name="share-layout"]')!;
-        layout.value = 'genres';
-        layout.dispatchEvent(new Event('input', { bubbles: true }));
-        button('.share-repeats').click();
+        selectShareLayout('genres');
         const cells = [...root.querySelectorAll<HTMLButtonElement>('.share-tags button[data-cell]')]
             .sort((a, b) => Number(a.dataset.cell) - Number(b.dataset.cell));
         expect(cells.map(cell => cell.value)).toEqual([

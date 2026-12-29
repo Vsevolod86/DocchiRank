@@ -54,7 +54,7 @@ export class ListImport {
   /** Возвращает состояние текущей операции. */
   get status(): Readonly<ImportStatus> { return this.state; }
 
-  /** Запоминает ввод при переключении формы. */
+  /** Сохраняет черновик ника между обновлениями экрана импорта. */
   rememberInput(input: string): void { this.state.profileInput = input; }
 
   /** Запоминает категорию для импорта по нику и повторной загрузки. */
@@ -153,12 +153,13 @@ export class ListImport {
     const { id: profileId, source: sourceKind } = snapshot.profile;
     const media = snapshot.media;
     const defaultId = media === 'manga' ? `manga:${sourceKind}:${profileId}` : `${sourceKind}:${profileId}`;
-    const saved = this.store.get(defaultId);
-    if (!saved) return createCollection(snapshot, [], defaultId);
+    const summaries = this.store.listSummaries();
+    if (!summaries.some(item => item.id === defaultId)) return createCollection(snapshot, [], defaultId);
 
-    const source = sourceKind === 'shikimori-json' ? mergeAnimeMetadata(snapshot, saved.works) : snapshot;
+    const saved = sourceKind === 'shikimori-json' ? this.store.get(defaultId) : null;
+    const source = saved ? mergeAnimeMetadata(snapshot, saved.works) : snapshot;
     const next = createCollection(source, [], `collection:${crypto.randomUUID()}`);
-    const names = new Set(this.store.list().filter(collection => collection.media === media).map(collection => collection.name));
+    const names = new Set(summaries.filter(item => item.media === media).map(item => item.name));
     let number = 2;
     while (names.has(`${next.name} (${number})`)) number++;
     next.name += ` (${number})`;

@@ -13,8 +13,8 @@ export function cacheSnapshot(source: SourceSnapshot): SourceSnapshot {
       ...(anime.completedCount !== undefined ? { completedCount: anime.completedCount } : {}),
       ...(anime.franchise !== undefined ? { franchise: anime.franchise } : {}),
       ...(anime.releaseDate !== undefined ? { releaseDate: anime.releaseDate } : {}),
-      ...(anime.genres !== undefined ? { genres: anime.genres.map(genre => ({ ...genre })) } : {}),
-      ...(anime.themes !== undefined ? { themes: anime.themes.map(theme => ({ ...theme })) } : {}),
+      ...(anime.genres !== undefined ? { genres: anime.genres.map(({ id, name }) => ({ id, name })) } : {}),
+      ...(anime.themes !== undefined ? { themes: anime.themes.map(({ id, name }) => ({ id, name })) } : {}),
     })),
     entries: source.entries.map(entry => ({
       id: entry.id, workId: entry.workId, status: entry.status,

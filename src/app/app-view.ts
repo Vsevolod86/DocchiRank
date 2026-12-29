@@ -5,7 +5,6 @@ import type { ComparisonPanelOptions } from '../pages/comparison-panel';
 import { importPage } from '../pages/import';
 import type { PageView } from '../pages/page-view';
 import { resultPage } from '../pages/result';
-import { sharePage } from '../pages/share';
 import { selectionPage } from '../pages/selection';
 import type { RatingEditorControls } from '../widgets/result/result-widgets';
 import { navigationAvailability, navigationMarkup, stepIcon } from './navigation';
@@ -57,12 +56,12 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
   }
   if (screen === 'import' || !collection) {
     return importPage({
-      collections: state.collections, resumeCollectionId: state.resumeCollectionId,
+      ...state.resumeOptions(),
       importMode: state.importMode, import: state.import,
     }, state.backup, stepIcon('import'));
   }
 
-  if (screen === 'share') return sharePage(collection, state.shareDrafts, resultViewData(collection, sorting), state.popularity);
+  if (screen === 'share') return state.share.page(collection, resultViewData(collection, sorting), state.popularity);
 
   const panel: ComparisonPanelOptions = {
     settings,

@@ -2,7 +2,7 @@ import { LIST_MEDIA_LABELS } from '../../entities/collection/model';
 import type { BackupPreview } from '../../features/backup/collection-backups';
 import { collectionSummary, importError, importFeedback } from '../../features/import-list/import-feedback';
 import type { ImportMethod, ImportStatus } from '../../features/import-list/list-import';
-import type { SelectionPersistence } from '../../features/selection/selection-persistence';
+import type { ResumeOptions } from '../../features/selection/selection-persistence';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { renderCard } from '../../shared/ui/card';
@@ -12,15 +12,13 @@ import { renderSelect } from '../../shared/ui/select';
 import { renderShikimoriProfileField } from '../shikimori/profile-field';
 
 /** Поля формы импорта и сведения для восстановления последней коллекции. */
-export type ImportViewOptions = Pick<ReturnType<SelectionPersistence['summary']>, 'collections' | 'resumeCollectionId'> & {
+export interface ImportViewOptions extends ResumeOptions {
     importMode: ImportMethod;
     import: Readonly<ImportStatus>;
-};
+}
 
 /** Показывает демонстрацию, формы импорта и продолжение работы с коллекцией. */
 export function importView(state: ImportViewOptions, importIcon: string): string {
-    const savedCollection = state.collections.find(item => item.id === state.resumeCollectionId);
-    const canResume = !!savedCollection;
     const { loading, media, profileInput } = state.import;
     const method = state.importMode;
     const feedbackInProfile = method === 'profile' && state.import.method === 'profile';
@@ -77,7 +75,7 @@ export function importView(state: ImportViewOptions, importIcon: string): string
         </form>`}
       ` })}
       ${renderCard({
-                className: canResume ? 'import-card resume-panel' : 'import-card resume-panel unavailable',
+                className: 'import-card resume-panel',
                 attributes: { 'aria-labelledby': 'resume-title' },
                 contentMarkup: `
         <span class="panel-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8a8.5 8.5 0 1 1 0 8M3 4v4h4M12 7v5l3 2"/></svg></span>
@@ -88,26 +86,29 @@ export function importView(state: ImportViewOptions, importIcon: string): string
                     type: 'file', name: 'collection-backup', appearance: 'compact', accept: '.json,application/json',
                     disabled: loading, attributes: { id: 'collection-backup' },
                 })}
-        <div class="import-card-footer">
-        ${state.collections.length > 1 ? `<label class="small" for="resume-collection">Коллекция</label>${renderSelect({
-                    name: 'resume-collection', attributes: { id: 'resume-collection' }, value: savedCollection?.id, disabled: loading,
-                    options: state.collections.map(item => ({ value: item.id, label: `${item.name} · ${LIST_MEDIA_LABELS[item.media]}` })),
-                })}` : ''}
-        <p class="small muted">${savedCollection ? `${escapeHtml(savedCollection.nickname)} · ${LIST_MEDIA_LABELS[savedCollection.media]}<br>Выбрано тайтлов: ${savedCollection.selectedCount}` : 'Нет сохранения.'}</p>
-        <div class="resume-actions">
-          ${renderButton({ label: 'Продолжить', variant: 'primary', disabled: loading || !canResume, attributes: { 'data-action': 'resume-selection' } })}
-          ${canResume ? renderButton({
-                    label: 'Удалить сохранение', variant: 'icon', disabled: loading,
-                    attributes: { 'data-action': 'delete-collection', title: 'Удалить сохранение', 'aria-haspopup': 'dialog' },
-                    iconPaths: '<path d="M4 7h16m-10 4v6m4-6v6M9 7V4h6v3M6 7l1 13h10l1-13"/>',
-                }) : ''}
-        </div>
-        </div>
+        <div class="import-card-footer" id="resume-controls"></div>
       ` })}
     </div>
     ${feedbackInProfile ? '' : importFeedback(state.import)}
     <div id="backup-feedback"></div>
   </section>`;
+}
+
+/** Выводит список сохранений и действия для выбранной коллекции. */
+export function resumeControls({ collections, selected: saved, import: { loading } }: ImportViewOptions): string {
+    return `${collections.length > 1 ? `<label class="small" for="resume-collection">Коллекция</label>${renderSelect({
+        name: 'resume-collection', attributes: { id: 'resume-collection' }, value: saved?.id, disabled: loading,
+        options: collections.map(item => ({ value: item.id, label: `${item.name} · ${LIST_MEDIA_LABELS[item.media]}` })),
+    })}` : ''}
+    <p class="small muted">${saved ? `${escapeHtml(saved.nickname)} · ${LIST_MEDIA_LABELS[saved.media]}<br>Выбрано тайтлов: ${saved.selectedCount}` : 'Нет сохранения.'}</p>
+    <div class="resume-actions">
+      ${renderButton({ label: 'Продолжить', variant: 'primary', disabled: loading || !saved, attributes: { 'data-action': 'resume-selection' } })}
+      ${saved ? renderButton({
+        label: 'Удалить сохранение', variant: 'icon', disabled: loading,
+        attributes: { 'data-action': 'delete-collection', title: 'Удалить сохранение', 'aria-haspopup': 'dialog' },
+        iconPaths: '<path d="M4 7h16m-10 4v6m4-6v6M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    }) : ''}
+    </div>`;
 }
 
 /** Показывает сообщение о ненайденном профиле и после закрытия возвращает фокус к нику. */

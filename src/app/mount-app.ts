@@ -30,7 +30,7 @@ import type { SelectionStore } from '../storage/selection-store';
 import type { Answer } from '../entities/sorting/session';
 import { AppRenderer } from './app-renderer';
 import { prepareAppView } from './app-view';
-import { ShareDrafts } from '../pages/share';
+import { ShareScreen } from './share-screen';
 import { AppNavigation, navigationAvailability, screenFromAttribute } from './navigation';
 import type { Screen } from './navigation';
 import { LIST_SORTS } from '../features/selection/list-order';
@@ -40,7 +40,7 @@ import type { ScreenPreferences, ViewState } from './state';
 
 /** Соединяет экран и события DOM с командами коллекции и сценариями. */
 export function mountApp(root: HTMLElement, sources: ImportSources, store: CollectionStore,
-  selections?: SelectionStore): void {
+  selections?: SelectionStore, share = new ShareScreen()): void {
   const state: ScreenPreferences = { ...structuredClone(SCREEN_DEFAULTS), filters: createDisplayFilters() };
   const commands = new CollectionCommands();
   const navigation = new AppNavigation(commands);
@@ -54,7 +54,6 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   const backups = new CollectionBackups(store);
   const persistence = new SelectionPersistence(store, selections, selections?.get() ?? null);
   const renderer = new AppRenderer(root);
-  const shareDrafts = new ShareDrafts();
   const imports = new ListImport(sources, store, {
     currentCollection: () => commands.collection,
     apply: applyImportedCollection,
@@ -421,8 +420,12 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if (commands.view.comparisonConflict) root.querySelector<HTMLElement>('#conflict-heading')?.focus();
   }
 
-  /** Подтверждает пересчёт и возвращает фокус к заголовку результата. */
+  /** Повторно открывает предупреждение или подтверждает пересчёт оценок. */
   function handleRatingAction(target: HTMLElement): boolean {
+    if (target.dataset.action === 'open-rating-reevaluation') {
+      root.querySelector<HTMLDialogElement>('#rating-reevaluation')?.showModal();
+      return true;
+    }
     if (target.dataset.action !== 'reevaluate-ratings') return false;
     if (commands.reevaluateRatings()) {
       void saveSelection();
@@ -486,7 +489,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
 
   /** Удаляет подтверждённое сохранение и при необходимости закрывает его текущую сессию. */
   function deleteSavedCollection(trigger: HTMLElement): void {
-    const collection = persistence.resumeCollection();
+    const collection = persistence.summary().selected;
     if (!collection) return;
     showDeleteCollectionDialog({
       trigger,
@@ -696,10 +699,14 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     root.querySelector<HTMLInputElement>(`#score-${bound}, #score-merged`)?.focus({ preventScroll: true });
   }
 
-  /** Показывает значение диапазона во время перетаскивания бегунка. */
+  /** Запоминает черновик ника и обновляет предпросмотр диапазона без перерисовки. */
   function handleInput(event: Event): void {
     const input = event.target;
     if (!(input instanceof HTMLInputElement)) return;
+    if (input.id === 'profile-input') {
+      if (!imports.status.loading) imports.rememberInput(input.value);
+      return;
+    }
     const bound = scoreInputBound(input, state.filters.score);
     if (!bound) return;
     const range = withScoreBound(state.filters.score, bound, input.valueAsNumber);
@@ -777,8 +784,13 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
 
   /** Применяет переход и сообщает, нужно ли сохранить стартовые оценки. */
   function changeScreen(destination: Screen): boolean {
-    if (navigation.screen === 'share' && destination !== 'share') shareDrafts.save();
+    if (navigation.screen === 'share' && destination !== 'share') share.save();
     navigation.show(destination);
+    if (destination === 'share') {
+      void share.open(() => {
+        if (root.isConnected && navigation.screen === 'share') render(true);
+      });
+    }
     return initializeResult();
   }
 
@@ -800,7 +812,9 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const selectedTag = collection && (tagRanking(collection) ?? rememberedTags.get(collection.id));
     const canResumeSelection = Boolean(collection?.session || selectionResumeId);
     return {
-      ...state, ...commands.view, ...persistence.summary(collection?.id), shareDrafts,
+      ...state, ...commands.view, share,
+      saveError: collection ? persistence.saveError(collection.id) : null,
+      resumeOptions: () => persistence.summary(),
       displayFields: isMobileResult() ? { ...state.displayFields, userScore: state.mobileResultUserScore } : state.displayFields,
       import: imports.status, backup: backups.preview, selectedTag: selectedTag ?? null, canResumeSelection,
     };

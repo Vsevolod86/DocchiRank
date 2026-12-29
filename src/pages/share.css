@@ -1,3 +1,9 @@
+.demo-collage canvas {
+    display: block;
+    width: min(100%, 34rem);
+    margin-block: var(--space-md);
+}
+
 .app-shell:has(.collage-page) {
     height: 100dvh;
     min-height: 28rem;

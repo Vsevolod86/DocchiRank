@@ -33,6 +33,27 @@ it('изолирует коллекции по ID и возвращает отд
   expect(store.get('first')!.name).not.toBe(listed[0]!.name);
 });
 
+it.each(['memory', 'indexedDB'])('возвращает только скалярные сводки в порядке сохранений (%s)', async kind => {
+  const store = kind === 'memory' ? new MemoryCollectionStore() : await BrowserCollectionStore.open(new IDBFactory());
+  const first = collection('z');
+  const demo = collection('a');
+  demo.profile.source = 'demo';
+  await store.set(first);
+  await store.set(demo);
+  first.selectedIds.pop();
+  const pending = store.set(first);
+  const summaries = store.listSummaries();
+  expect(summaries).toEqual([
+    { id: 'z', name: 'Profile', nickname: 'Profile', source: 'shikimori', media: 'anime', selectedCount: 3 },
+    { id: 'a', name: 'Profile', nickname: 'Profile', source: 'demo', media: 'anime', selectedCount: 4 },
+  ]);
+  summaries[0]!.name = 'Изменено снаружи';
+  expect(await pending).toBe('saved');
+  expect(store.get('z')!.name).toBe('Profile');
+  await store.remove('z');
+  expect(store.listSummaries().map(item => item.id)).toEqual(['a']);
+});
+
 describe('постоянные коллекции и резервная копия', () => {
   it('восстанавливает независимые коллекции после перезагрузки и не записывает демонстрацию', async () => {
     const database = new IDBFactory();
@@ -71,7 +92,7 @@ describe('постоянные коллекции и резервная копи
       put.mockRestore();
     }
     expect(store.get('first')!.name).toBe('Unsaved changes');
-    expect(store.list()).toHaveLength(2);
+    expect(store.listSummaries().map(item => item.name)).toEqual(['Unsaved changes', 'Profile']);
     const restored = await BrowserCollectionStore.open(database);
     expect(restored.get('first')!.name).toBe('Profile');
     expect(restored.get('second')).toBeNull();
@@ -133,6 +154,7 @@ describe('постоянные коллекции и резервная копи
     expect(restored.get('first')!.name).toBe('Latest');
     expect(restored.get('second')).not.toBeNull();
     expect(staleTab.get('first')!.name).toBe('Unsaved in second tab');
+    expect(staleTab.listSummaries().find(item => item.id === first.id)?.name).toBe('Unsaved in second tab');
   });
 
   it('удаляет одну коллекцию после ожидающей записи и защищает заново созданную коллекцию от старой вкладки', async () => {
@@ -169,6 +191,28 @@ describe('постоянные коллекции и резервная копи
     expect((await BrowserCollectionStore.open(database)).get('first')).not.toBeNull();
     expect(await store.remove('first')).toBe('removed');
     vi.restoreAllMocks();
+  });
+
+  it('изолирует вложенные данные очереди от изменений исходника и прочитанных копий', async () => {
+    const database = new IDBFactory();
+    const store = await BrowserCollectionStore.open(database);
+    const original = collection('first');
+    original.works[0]!.genres = [{ id: '1', name: 'Drama' }];
+    const engine = new PairwiseSorterEngine({ known: [], pending: items() });
+    engine.answer('left');
+    setSession(original, engine);
+    const expected = serializeCollectionBackup(original);
+    const pending = store.set(original);
+    for (const copy of [original, store.get(original.id)!, store.list()[0]!]) {
+      copy.works[0]!.genres![0]!.name = 'Changed';
+      copy.entries[0]!.originalScore = 1;
+      copy.selectedIds.pop();
+      copy.session!.history.pop();
+    }
+    expect(await pending).toBe('saved');
+    expect(serializeCollectionBackup(store.get(original.id)!)).toBe(expected);
+    const reopened = await BrowserCollectionStore.open(database);
+    expect(serializeCollectionBackup(reopened.get(original.id)!)).toBe(expected);
   });
 
   it('сохраняет последовательные изменения одной вкладки в порядке вызовов', async () => {

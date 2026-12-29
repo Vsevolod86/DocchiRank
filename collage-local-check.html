@@ -14,6 +14,8 @@ await store.set(c)
 mountApp(q('#app'),{},store)
 q('[data-action="resume-selection"]').click()
 q('[data-screen="share"]').click()
+while(q('[data-share-loading]')) await new Promise(requestAnimationFrame)
+if (!q('.collage-page')) throw new Error('Не удалось открыть редактор коллажей')
 const blocked=[]
 for(const n of 'page panel top options actions group preview title select heading sheet stage filters format field zoom tags switch picker work scores category'.split(' ')){
  const el=document.createElement('div')

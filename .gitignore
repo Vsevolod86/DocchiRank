@@ -3,7 +3,8 @@ dist/
 .vitest/
 coverage/
 *.local
-data/
+input/
 docs/plans
 tmp/
 terms.md
+docs/refactoring-baseline

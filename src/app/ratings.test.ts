@@ -15,6 +15,7 @@ import { BrowserCollectionStore } from '../storage/collection-store';
 import { BrowserSelectionStore } from '../storage/selection-store';
 import { parseCollectionBackup, serializeCollectionBackup } from '../storage/collection-backup';
 import { mountApp } from './mount-app';
+import { ShareScreen } from './share-screen';
 
 let root: HTMLElement;
 let store: BrowserCollectionStore;
@@ -59,6 +60,12 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
+/** Первый переход ждёт модуль, повторный открывает редактор сразу. */
+async function openShare(selector = '[data-screen="share"]'): Promise<void> {
+    button(selector).click();
+    await vi.waitFor(() => expect(root.querySelector('.collage-page')).not.toBeNull(), { interval: 5 });
+}
+
 /** Переключает формат в настройках коллажа. */
 function selectShareLayout(value: string) {
     const field = root.querySelector<HTMLSelectElement>('[name="collage-layout"]')!;
@@ -79,8 +86,70 @@ function toggleFilter(group: 'kind' | 'era' | 'popularity' | 'genre' | 'theme', 
 }
 
 describe('границы оценок результата', () => {
+    it('разделяет загрузку коллажей и не возвращает на экран после ухода', async () => {
+        let finish!: () => void;
+        const pending = new Promise<void>(resolve => { finish = resolve; });
+        const load = vi.fn(async () => { await pending; return import('../pages/share'); });
+        await startApp(undefined, new ShareScreen(load));
+        expect(load).not.toHaveBeenCalled();
+        button('nav [data-screen="share"]').click();
+        expect(root.querySelector('.screen-content [role="status"]')?.textContent).toContain('Загружаю');
+        button('nav [data-screen="share"]').click();
+        expect(load).toHaveBeenCalledOnce();
+        button('[data-screen="result"]').click();
+        finish();
+        await load.mock.results[0]!.value;
+        expect(root.querySelector('.result-table')).not.toBeNull();
+        button('nav [data-screen="share"]').click();
+        expect(root.querySelector('.collage-page')).not.toBeNull();
+        expect(load).toHaveBeenCalledOnce();
+    });
+
+    it('повторяет загрузку после ошибки и сохраняет черновик при повторном входе', async () => {
+        observePosterText();
+        const load = vi.fn(() => import('../pages/share')).mockRejectedValueOnce(new Error('offline'));
+        await startApp(undefined, new ShareScreen(load));
+        button('nav [data-screen="share"]').click();
+        await vi.waitFor(() => expect(root.querySelector('.screen-content [role="alert"]')?.textContent).toContain('Не удалось'));
+        await openShare('.screen-content [data-screen="share"]');
+        const heading = () => root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
+        heading().value = 'Мой черновик';
+        heading().dispatchEvent(new Event('input', { bubbles: true }));
+        button('[data-screen="result"]').click();
+        button('nav [data-screen="share"]').click();
+        expect(heading().value).toBe('Мой черновик');
+        const stage = root.querySelector('.collage-stage')!;
+        button('nav [data-screen="share"]').click();
+        expect(stage.isConnected).toBe(true);
+        stage.dispatchEvent(new WheelEvent('wheel', { deltaY: -1, cancelable: true }));
+        expect(button('.collage-zoom .text-button').textContent).toBe('125%');
+        expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    it('при сбое загрузки оставляет демо-рейтинг доступным для скачивания', async () => {
+        const load = vi.fn(() => import('../pages/share')).mockRejectedValueOnce(new Error('offline'));
+        await startApp(undefined, new ShareScreen(load));
+        button('nav [data-screen="import"]').click();
+        button('[data-action="load-demo"]').click();
+        await vi.waitFor(() => expect(root.querySelectorAll('.anime-choice')).toHaveLength(9));
+        button('[data-action="start-comparison"]').click();
+        for (let i = 0; i < 50; i++) {
+            const left = button('[data-action="answer"][data-answer="left"]');
+            if (!left) break;
+            left.click();
+        }
+        expect(load).not.toHaveBeenCalled();
+        const text = observePosterText();
+        button('nav [data-screen="share"]').click();
+        await vi.waitFor(() => expect(button('#demo-preview button')?.disabled).toBe(false));
+        expect(text).toHaveBeenCalled();
+        await openShare('.demo-collage [data-screen="share"]');
+        expect(root.querySelector('#demo-preview')).toBeNull();
+        expect(load).toHaveBeenCalledTimes(2);
+    });
+
     it('снимает подсветку формата при первом нажатии даже без смены коллажа', async () => {
-        button('[data-screen="share"]').click();
+        await openShare();
         expect(root.querySelector('.collage-format-unseen .collage-format')).not.toBeNull();
         root.querySelector('[name="collage-layout"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
         expect(root.querySelector('.collage-format-unseen')).toBeNull();
@@ -90,10 +159,10 @@ describe('границы оценок результата', () => {
         expect(root.querySelector('.rating-center-unseen')).not.toBeNull();
     });
 
-    it('открывает сетку 5 × 2 и переключается на список без оценок из заголовка страницы', () => {
+    it('открывает сетку 5 × 2 и переключается на список без оценок из заголовка страницы', async () => {
         const fillText = observePosterText();
         rateAll(10);
-        button('#result-shikimori-export [data-screen="share"]').click();
+        await openShare('#result-shikimori-export [data-screen="share"]');
         expect(root.querySelector<HTMLSelectElement>('.collage-page .section-heading [name="collage-layout"]')!.value).toBe('wide');
         expect(root.querySelector('[name="collage-category"], [name="collage-layout"] optgroup')).toBeNull();
         expect(root.querySelector('.collage-popularity p')!.textContent).toContain('охвате');
@@ -123,7 +192,7 @@ describe('границы оценок результата', () => {
         await store.set(collection);
         await startApp();
         const text = observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         const count = () => root.querySelector('.collage-filters summary span')!.textContent;
         for (const layout of ['wide', 'list', 'genres', 'tiers']) {
             selectShareLayout(layout);
@@ -163,7 +232,7 @@ describe('границы оценок результата', () => {
         await store.set(collection);
         await startApp();
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         selectShareLayout('tiers');
         const covers = () => [...root.querySelectorAll<HTMLButtonElement>('.collage-work button')].map(cell => cell.value);
         expect(root.querySelector('.collage-genre')!.textContent).not.toContain('Вне рейтинга');
@@ -196,7 +265,7 @@ describe('границы оценок результата', () => {
         }));
         await startApp(enrich);
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         selectShareLayout('tiers');
         toggleFilter('kind', 'tv');
         root.querySelector<HTMLElement>('.collage-theme > summary')!.click();
@@ -221,7 +290,7 @@ describe('границы оценок результата', () => {
             .mockRejectedValueOnce(new Error('Нет сети'));
         await startApp(enrich);
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         const open = () => root.querySelector<HTMLElement>('.collage-genre > summary')!.click();
         open();
         expect(button('[data-screen="result"]').disabled).toBe(true);
@@ -249,7 +318,7 @@ describe('границы оценок результата', () => {
         await store.set(collection);
         await startApp();
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         selectShareLayout('genres');
         button('.collage-work button[aria-label*="Драма"]').click();
         const cards = () => [...root.querySelectorAll<HTMLButtonElement>('.collage-picker-options button:not([hidden])')];
@@ -283,7 +352,7 @@ describe('границы оценок результата', () => {
         expect(await store.set(collection)).toBe('saved');
         await startApp();
         const text = observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         const covers = () => [...root.querySelectorAll<HTMLButtonElement>('.collage-work button')].map(button => button.value);
         const labels = () => text.mock.calls.map(([label]) => label);
         selectShareLayout('opinion');
@@ -321,7 +390,7 @@ describe('границы оценок результата', () => {
         await store.set(collection);
         await startApp();
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.collage-work button'), item => item.value);
         const options = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.collage-picker-options button'), item => item.value);
         selectShareLayout('taste');
@@ -357,7 +426,7 @@ describe('границы оценок результата', () => {
         expect(await store.set(collection)).toBe('saved');
         await startApp();
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         selectShareLayout('opinion');
         const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.collage-work button'), item => item.value);
         const before = covers();
@@ -381,14 +450,14 @@ describe('границы оценок результата', () => {
         count.value = '3';
         count.dispatchEvent(new Event('input', { bubbles: true }));
         button('[data-screen="result"]').click();
-        button('[data-screen="share"]').click();
+        await openShare();
         expect(covers()).toEqual(edited);
     });
 
-    it('распределяет по местам независимо от выставленных оценок', () => {
+    it('распределяет по местам независимо от выставленных оценок', async () => {
         const text = observePosterText();
         rateAll(10);
-        button('[data-screen="share"]').click();
+        await openShare();
         text.mockClear();
         selectShareLayout('tiers');
         const levels = () => text.mock.calls.map(([label]) => label).filter(label => /^[SABCDF]$/.test(label));
@@ -396,7 +465,7 @@ describe('границы оценок результата', () => {
         button('[data-screen="result"]').click();
         rateAll(5);
         text.mockClear();
-        button('[data-screen="share"]').click();
+        await openShare();
         expect(levels()).toEqual(['A', 'C', 'D', 'F']);
     });
 
@@ -408,7 +477,7 @@ describe('границы оценок результата', () => {
         expect(await store.set(collection)).toBe('saved');
         await startApp();
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         selectShareLayout('tiers');
         const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.collage-work button')].map(cell => cell.value);
         const canvas = root.querySelector('.collage-preview canvas');
@@ -421,7 +490,7 @@ describe('границы оценок результата', () => {
         expect(cells()).toEqual(order);
         toggleFilter('popularity', 'popular');
         button('[data-screen="result"]').click();
-        button('[data-screen="share"]').click();
+        await openShare();
         expect(cells()).toEqual(swapped);
         button('[data-tier="C"] button:last-child').click();
         expect(cells()).toEqual(swapped.filter(id => id !== order[2]));
@@ -438,7 +507,7 @@ describe('границы оценок результата', () => {
         expect(root.querySelector('.collage-preview canvas')).toBe(beforeResize);
         expect(cells()).toEqual(swapped);
         button('[data-screen="result"]').click();
-        button('[data-screen="share"]').click();
+        await openShare();
         expect(root.querySelector<HTMLInputElement>('[name="tier-count"]')!.value).toBe('4');
     });
 
@@ -454,7 +523,7 @@ describe('границы оценок результата', () => {
         expect(await store.set(collection)).toBe('saved');
         await startApp();
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         selectShareLayout('tiers');
     }
 
@@ -488,7 +557,7 @@ describe('границы оценок результата', () => {
         });
         vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
         vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:collage');
-        button('[data-screen="share"]').click();
+        await openShare();
         const resolution = root.querySelector<HTMLSelectElement>('[name="export-scale"]')!;
         const changeSize = (value: string) => {
             resolution.value = value;
@@ -525,7 +594,7 @@ describe('границы оценок результата', () => {
 
     it('начинает со среднего JPG и запоминает выбор без скачивания после перезапуска', async () => {
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         const scale = () => root.querySelector<HTMLSelectElement>('[name="export-scale"]')!;
         const format = () => root.querySelector<HTMLInputElement>('[name="export-format"]:checked')!.value;
         expect([format(), scale().value]).toEqual(['jpg', '2']);
@@ -534,7 +603,7 @@ describe('границы оценок результата', () => {
         scale().value = '1';
         scale().dispatchEvent(new Event('input', { bubbles: true }));
         await startApp();
-        button('[data-screen="share"]').click();
+        await openShare();
         for (const layout of ['wide', 'tiers', 'opinion', 'genres', 'taste', 'list']) {
             selectShareLayout(layout);
             expect([format(), scale().value]).toEqual(['png', '1']);
@@ -545,7 +614,7 @@ describe('границы оценок результата', () => {
         localStorage.setItem('docchirank.collage-download', '{"format":"bmp","scale":"9"}');
         await startApp();
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         const scale = root.querySelector<HTMLSelectElement>('[name="export-scale"]')!;
         expect(scale.value).toBe('2');
         expect(root.querySelector<HTMLInputElement>('[name="export-format"]:checked')!.value).toBe('jpg');
@@ -565,7 +634,7 @@ describe('границы оценок результата', () => {
         });
         const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
         const url = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:collage');
-        button('[data-screen="share"]').click();
+        await openShare();
         const trigger = button('.collage-actions .primary');
         const section = root.querySelector<HTMLDetailsElement>('.collage-options > .collage-download:last-child')!;
         const format = (value: string) => section.querySelector<HTMLInputElement>(`[name="export-format"][value="${value}"]`)!;
@@ -604,7 +673,7 @@ describe('границы оценок результата', () => {
         vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => { pending.push(done); });
         const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
         const url = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:collage');
-        button('[data-screen="share"]').click();
+        await openShare();
         const trigger = button('.collage-actions .primary');
         trigger.click();
         await vi.waitFor(() => expect(pending).toHaveLength(1));
@@ -624,7 +693,7 @@ describe('границы оценок результата', () => {
         observePosterText();
         vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => done(new Blob([], { type: 'image/png' })));
         const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-        button('[data-screen="share"]').click();
+        await openShare();
         root.querySelector<HTMLInputElement>('[name="export-format"][value="jpg"]')!.click();
         button('.collage-actions .primary').click();
         await vi.waitFor(() => expect(root.querySelector('.collage-actions [role="status"]')!.textContent).toContain('Не удалось'));
@@ -657,7 +726,7 @@ describe('границы оценок результата', () => {
         selectShareLayout('tiers');
         expect(row()).toEqual(['15', '19', '16', '17']);
         button('[data-screen="result"]').click();
-        button('[data-screen="share"]').click();
+        await openShare();
         expect(row()).toEqual(['15', '19', '16', '17']);
     });
 
@@ -669,7 +738,7 @@ describe('границы оценок результата', () => {
         collection.works.find(work => work.id === ids[2])!.releaseDate = '2021';
         await store.set(collection);
         await startApp();
-        button('[data-screen="share"]').click();
+        await openShare();
         selectShareLayout('list');
         const heading = root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
         const selectEra = (value: string) => {
@@ -709,7 +778,7 @@ describe('границы оценок результата', () => {
         expect(await store.set(collection)).toBe('saved');
         await startApp();
         const text = observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         const heading = root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
         const initial = heading.value;
         text.mockClear();
@@ -721,9 +790,9 @@ describe('границы оценок результата', () => {
         expect(text).not.toHaveBeenCalled();
     });
 
-    it('сохраняет порядок палитр и выбирает исходную палитру каждого формата', () => {
+    it('сохраняет порядок палитр и выбирает исходную палитру каждого формата', async () => {
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         const defaults = { wide: 0, list: 1, tiers: 2, genres: 3, taste: 0, opinion: 2 };
         for (const [layout, selected] of Object.entries(defaults)) {
             selectShareLayout(layout);
@@ -736,14 +805,14 @@ describe('границы оценок результата', () => {
 
     it('после перезапуска восстанавливает палитру каждого макета, включая последний выбор без скачивания', async () => {
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         const selected = { wide: '1', list: '3', tiers: '0', genres: '2', taste: '3', opinion: '1' };
         for (const [layout, value] of Object.entries(selected)) {
             selectShareLayout(layout);
             root.querySelector<HTMLInputElement>(`[name="palette"][value="${value}"]`)!.click();
         }
         await startApp();
-        button('[data-screen="share"]').click();
+        await openShare();
         const current = () => root.querySelector<HTMLInputElement>('[name="palette"]:checked')!.value;
         expect(current()).toBe(selected.wide);
         for (const [layout, value] of Object.entries(selected)) {
@@ -757,7 +826,7 @@ describe('границы оценок результата', () => {
         localStorage.setItem('docchirank.collage-palette.list', 'Сирень');
         await startApp();
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         const current = () => root.querySelector<HTMLInputElement>('[name="palette"]:checked')!.value;
         expect(current()).toBe('0');
         vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Недоступно'); });
@@ -774,7 +843,7 @@ describe('границы оценок результата', () => {
         await store.set(collection);
         await startApp();
         const text = observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         const layout = root.querySelector<HTMLSelectElement>('[name="collage-layout"]')!;
         const heading = root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
         for (const format of ['list', 'wide', 'genres', 'tiers']) {
@@ -807,7 +876,7 @@ describe('границы оценок результата', () => {
         await store.set(collection);
         await startApp();
         const text = observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         selectShareLayout('list');
         const heading = root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
         heading.value = 'Мои фавориты';
@@ -857,7 +926,7 @@ describe('границы оценок результата', () => {
         await store.set(collection);
         await startApp();
         const text = observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         text.mockClear();
         selectShareLayout('genres');
         const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.collage-tags button[data-cell]')]
@@ -897,7 +966,7 @@ describe('границы оценок результата', () => {
         toggleFilter('popularity', 'niche');
         button('[data-screen="result"]').click();
         text.mockClear();
-        button('[data-screen="share"]').click();
+        await openShare();
         expect(labels()).toEqual(['Тайтл 1', 'Жанр 8', 'Тайтл 3', 'Жанр 10', 'Тайтл 2', 'Жанр 9']);
         text.mockClear();
         toggleFilter('era', 'recent');
@@ -921,7 +990,7 @@ describe('границы оценок результата', () => {
         expect(await store.set(collection)).toBe('saved');
         await startApp();
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         selectShareLayout('genres');
 
         // «Школа» занимает первый тайтл. Второй из той же франшизы уступает третьему с такой же σ.
@@ -953,7 +1022,7 @@ describe('границы оценок результата', () => {
         expect(await store.set(collection)).toBe('saved');
         await startApp();
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         selectShareLayout('genres');
         const covers = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.collage-work button'), cell => cell.value);
         expect(covers()).toEqual(['1', '4']);
@@ -962,7 +1031,7 @@ describe('границы оценок результата', () => {
         expect(covers()).toEqual(['2', '4']);
         button('[data-screen="result"]').click();
         rateAll(10);
-        button('[data-screen="share"]').click();
+        await openShare();
         expect(covers()).toEqual(['2', '3']);
     });
 
@@ -976,7 +1045,7 @@ describe('границы оценок результата', () => {
         await store.set(collection);
         await startApp();
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         selectShareLayout('genres');
         const cells = () => [...root.querySelectorAll<HTMLButtonElement>('.collage-work button')];
         expect(root.querySelector('.collage-tags details[open]')).toBeNull();
@@ -993,7 +1062,7 @@ describe('границы оценок результата', () => {
         selectShareLayout('genres');
         expect(cells().map(cell => cell.value)).toEqual(manual);
         button('[data-screen="result"]').click();
-        button('[data-screen="share"]').click();
+        await openShare();
         expect(cells().map(cell => cell.value)).toEqual(manual);
     });
 
@@ -1007,7 +1076,7 @@ describe('границы оценок результата', () => {
         expect(await store.set(collection)).toBe('saved');
         await startApp();
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         const layout = root.querySelector<HTMLSelectElement>('[name="collage-layout"]')!;
         layout.value = 'genres';
         layout.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1028,7 +1097,7 @@ describe('границы оценок результата', () => {
         expect(all.filter(card => !card.hidden).map(card => card.value)).toEqual([order[5]]);
         all[5]!.click();
         button('[data-screen="result"]').click();
-        button('[data-screen="share"]').click();
+        await openShare();
         const restored = [...root.querySelectorAll<HTMLButtonElement>('.collage-work button')];
         expect(restored[1]!.value).toBe(order[5]);
         restored[0]!.click();
@@ -1051,7 +1120,7 @@ describe('границы оценок результата', () => {
         await store.set(collection);
         await startApp();
         const text = observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         selectShareLayout('genres');
         const cells = [...root.querySelectorAll<HTMLButtonElement>('.collage-tags button[data-cell]')]
             .sort((a, b) => Number(a.dataset.cell) - Number(b.dataset.cell));
@@ -1070,14 +1139,14 @@ describe('границы оценок результата', () => {
         expect(cells[1]!.dataset.cell).toBeUndefined();
     });
 
-    it('возвращает настройки коллажа и положение обеих вкладок после перехода', () => {
+    it('возвращает настройки коллажа и положение обеих вкладок после перехода', async () => {
         observePosterText();
         const table = root.querySelector<HTMLElement>('.result-table-wrap')!;
         table.scrollLeft = 74;
         const fold = button('[data-result-fold]');
         const score = fold.dataset.resultFold;
         fold.click();
-        button('[data-screen="share"]').click();
+        await openShare();
         const layout = root.querySelector<HTMLSelectElement>('[name="collage-layout"]')!;
         layout.value = 'wide';
         layout.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1091,7 +1160,7 @@ describe('границы оценок результата', () => {
         button('[data-screen="result"]').click();
         expect(root.querySelector('.result-table-wrap')!.scrollLeft).toBe(74);
         expect(button(`[data-result-fold="${score}"]`).getAttribute('aria-expanded')).toBe('false');
-        button('[data-screen="share"]').click();
+        await openShare();
         expect(root.querySelector<HTMLSelectElement>('[name="collage-layout"]')!.value).toBe('wide');
         expect(root.querySelector<HTMLInputElement>('[name="collage-heading"]')!.value).toBe('Мой выбор');
         expect(root.querySelector<HTMLInputElement>('[name="palette"]:checked')!.value).toBe('3');
@@ -1100,9 +1169,9 @@ describe('границы оценок результата', () => {
         expect(root.querySelector('.collage-panel')!.scrollTop).toBe(55);
     });
 
-    it('ограничивает увеличение коллажа кнопкой и колёсиком до 200%', () => {
+    it('ограничивает увеличение коллажа кнопкой и колёсиком до 200%', async () => {
         observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         const larger = button('[data-zoom="in"]');
         for (let i = 0; i < 4; i++) larger.click();
         expect(larger.disabled).toBe(true);
@@ -1116,7 +1185,7 @@ describe('границы оценок результата', () => {
         await store.set(collection);
         await startApp();
         const fillText = observePosterText();
-        button('[data-screen="share"]').click();
+        await openShare();
         selectShareLayout('list');
         const image = root.querySelector('.collage-sheet img');
         expect(image).not.toBeNull();
@@ -1470,7 +1539,7 @@ describe('границы оценок результата', () => {
         expect(button('[data-action="export-shikimori-json"]').disabled).toBe(false);
     });
 
-    it('открывает одно действие для пересчёта только конфликтующих оценок', async () => {
+    it('после Escape позволяет вернуться к пересчёту только конфликтующих оценок', async () => {
         prepareRatingDrag();
         await persisted;
         const collection = store.get('ratings')!;
@@ -1486,16 +1555,45 @@ describe('границы оценок результата', () => {
         expect(dialog.open).toBe(true);
         const titles = [third, second].map(id => collection.works.find(work => work.id === id)!.russian);
         expect([...dialog.querySelectorAll('li')].map(item => item.textContent)).toEqual(titles);
-        expect(dialog.querySelectorAll('button')).toHaveLength(1);
+        expect(dialog.querySelectorAll('[data-action="reevaluate-ratings"]')).toHaveLength(1);
+        const beforeClose = store.get('ratings');
+        // В happy-dom имитируем стандартное закрытие по Escape после события cancel.
+        if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+        expect(dialog.open).toBe(false);
+        const reopen = button('[data-action="open-rating-reevaluation"]');
+        expect(reopen).not.toBeNull();
+        await vi.waitFor(() => expect(document.activeElement === reopen).toBe(true));
+        expect(reopen.getAttribute('aria-controls')).toBe(dialog.id);
+        button('[data-panel-group="settings"]').click();
+        expect(root.querySelector('.rating-reevaluation-dialog[open]')).toBeNull();
+        expect(root.querySelector('[name="rating-method"]')).toBeNull();
+        expect(button('.nav-step[data-screen="share"]').disabled).toBe(true);
+        expect(store.get('ratings')).toEqual(beforeClose);
+        expect(store.set).not.toHaveBeenCalled();
+        button('[data-action="open-rating-reevaluation"]').click();
+        expect(dialog.open).toBe(true);
+        expect([...dialog.querySelectorAll('li')].map(item => item.textContent)).toEqual(titles);
+        button('[data-close-reevaluation]').click();
+        await vi.waitFor(() => expect(document.activeElement === reopen).toBe(true));
+        expect(store.set).not.toHaveBeenCalled();
+        reopen.click();
         expect(button('[data-action="export-shikimori-json"]').disabled).toBe(true);
         button('[data-action="reevaluate-ratings"]').click();
         await persisted;
 
         expect(root.querySelector('.rating-reevaluation-dialog')).toBeNull();
+        expect(root.querySelector('[data-action="open-rating-reevaluation"]')).toBeNull();
+        expect(root.querySelector('[name="rating-method"]')).not.toBeNull();
+        expect(button('.nav-step[data-screen="share"]').disabled).toBe(false);
+        expect(store.set).toHaveBeenCalledOnce();
         expect(store.get('ratings')!.orderedIds).toEqual(newOrder);
         expect(store.get('ratings')!.ratingTransition).toBeUndefined();
-        expect(grades()).toEqual({ [first]: originalGrades[first], [third]: 10, [second]: 10, [last]: originalGrades[last] });
+        const confirmed = { [first]: originalGrades[first], [third]: 10, [second]: 10, [last]: originalGrades[last] };
+        expect(grades()).toEqual(confirmed);
         expect(button('[data-action="export-shikimori-json"]').disabled).toBe(false);
+        await startApp();
+        expect(root.querySelector('.rating-reevaluation-dialog')).toBeNull();
+        expect(grades()).toEqual(confirmed);
     });
 
     it('отдельно открывает мобильное распределение, применяет центр и запоминает открытие', async () => {
@@ -1780,14 +1878,14 @@ describe('границы оценок результата', () => {
 });
 
 /** Восстанавливает сохранённую коллекцию без сети в новом экземпляре приложения. */
-async function startApp(enrich: ListMetadataSource['enrich'] = vi.fn()): Promise<void> {
+async function startApp(enrich: ListMetadataSource['enrich'] = vi.fn(), share?: ShareScreen): Promise<void> {
     await persisted;
     document.body.innerHTML = '<div id="app"></div>';
     root = document.querySelector<HTMLElement>('#app')!;
     store = await BrowserCollectionStore.open(database);
     const save = store.set.bind(store);
     vi.spyOn(store, 'set').mockImplementation(collection => persisted = save(collection));
-    mountApp(root, { demo: demoSource, shikimori: { load: vi.fn(), enrich, lookupProfile, loadExport } }, store, new BrowserSelectionStore(storage));
+    mountApp(root, { demo: demoSource, shikimori: { load: vi.fn(), enrich, lookupProfile, loadExport } }, store, new BrowserSelectionStore(storage), share);
     root.querySelector<HTMLButtonElement>('[data-action="resume-selection"]')?.click();
     await vi.waitFor(() => { expect(root.querySelector('.result-table')).not.toBeNull(); });
 }
@@ -1867,6 +1965,7 @@ function button(selector: string): HTMLButtonElement { return root.querySelector
 function observePosterText() {
     const fillText = vi.fn();
     const context = {
+        save: vi.fn(), restore: vi.fn(), rect: vi.fn(), clip: vi.fn(), drawImage: vi.fn(),
         fillText, scale: vi.fn(), translate: vi.fn(), arc: vi.fn(), lineTo: vi.fn(), roundRect: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn(), fill: vi.fn(),
         measureText: () => ({ width: 100 }),
     };

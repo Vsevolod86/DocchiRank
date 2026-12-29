@@ -112,6 +112,29 @@
 .rating-distribution-item.is-empty .rating-bar { min-height: 0; }
 .rating-bar-label { font-weight: 600; color: var(--text-secondary); }
 
+.rating-reevaluation-dialog footer,
+.rating-reevaluation-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-sm);
+}
+
+.rating-reevaluation-notice {
+    margin-top: var(--space-md);
+    padding: var(--space-md);
+    border-radius: 9px;
+    background: var(--accent-surface);
+}
+
+.rating-reevaluation-notice p {
+    flex: 1 1 18rem;
+    margin: 0;
+}
+
+.rating-reevaluation-dialog[open] + .rating-reevaluation-notice { display: none; }
+
 .rating-reevaluation-dialog ul {
     max-height: min(15rem, 42vh);
     overflow: auto;

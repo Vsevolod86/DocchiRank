@@ -1,3 +1,4 @@
+import { DEMO_SNAPSHOT } from '../demo/data';
 import { title } from '../entities/anime/anime-card';
 import { classifyTitles } from '../entities/collection/classification';
 import { tagOptions, tagRanking, workTags } from '../entities/collection/genres';
@@ -1071,6 +1072,7 @@ function zoomButton(direction: 'in' | 'out', label: string): string {
 /** Не передаёт внешнему сервису произвольные адреса и параметры из резервных копий. */
 function exportCover(cover: string | null): string | null {
     if (!cover) return null;
+    if (cover.startsWith('data:') && DEMO_SNAPSHOT.works.some(work => work.coverUrl === cover)) return cover;
     const url = new URL(cover, document.baseURI);
     if (url.origin === location.origin) return url.href;
     if (url.origin !== 'https://shikimori.io' || !/^\/uploads\/poster\/(animes|mangas)\/\d+\/[\w-]+\.(webp|jpg|png)$/.test(url.pathname)) return null;

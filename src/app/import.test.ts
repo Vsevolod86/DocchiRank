@@ -34,6 +34,50 @@ afterEach(() => {
 });
 
 describe('карточки импорта и восстановление выбора', () => {
+    it('сохраняет черновик ника при выборе другой коллекции до отправки формы', async () => {
+        await startWithTwoCollections();
+        const field = () => root.querySelector<HTMLInputElement>('#profile-input')!;
+        const initial = field();
+        initial.value = 'DraftUser';
+        initial.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(field() === initial).toBe(true);
+        chooseCollection('second');
+        expect(field().value).toBe('DraftUser');
+        expect(root.querySelector<HTMLSelectElement>('#resume-collection')!.value).toBe('second');
+        expect(root.querySelector('.resume-panel')!.textContent).toContain('Выбрано тайтлов: 2');
+
+        const clipboard = new DataTransfer();
+        clipboard.setData('text/plain', 'https://shikimori.io/public-user/?section=stats');
+        field().dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: clipboard }));
+        chooseCollection('first');
+        expect(field().value).toBe('public-user');
+        button('[data-action="load-demo"]').click();
+        await vi.waitFor(() => expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('selection'));
+        button('[data-screen="import"]').click();
+        expect(field().value).toBe('public-user');
+        selectImportMethod('file');
+        selectImportMethod('profile');
+        expect(field().value).toBe('public-user');
+        field().value = '';
+        field().dispatchEvent(new Event('input', { bubbles: true }));
+        chooseCollection('second');
+        expect(field().value).toBe('');
+        expect(source.load).not.toHaveBeenCalled();
+    });
+
+    it('сохраняет выбранный JSON при смене коллекции в соседней карточке', async () => {
+        await startWithTwoCollections();
+        selectImportMethod('file');
+        const input = root.querySelector<HTMLInputElement>('#json-input')!;
+        const files = new DataTransfer();
+        files.items.add(new File(['[]'], 'public-user_animes.json'));
+        input.files = files.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        chooseCollection('second');
+        expect(root.querySelector<HTMLInputElement>('#json-input')!.files?.[0]).toBe(files.files[0]);
+        expect(root.querySelector<HTMLSelectElement>('#resume-collection')!.value).toBe('second');
+    });
+
     it('остаётся на импорте до проверки ника, затем показывает прогресс загрузки набора', async () => {
         selectImportMethod('profile');
         let complete!: (snapshot: SourceSnapshot) => void;
@@ -52,6 +96,12 @@ describe('карточки импорта и восстановление выб
         const submit = button('#profile-form [type="submit"]');
         expect(submit.disabled).toBe(true);
         expect(submit.textContent).toBe('Проверка ника…');
+        const pending = root.querySelector<HTMLInputElement>('#profile-input')!;
+        expect(pending.disabled).toBe(true);
+        pending.value = 'other-user';
+        pending.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(source.load).toHaveBeenCalledTimes(1);
+        expect(source.load).toHaveBeenCalledWith('public-user', expect.objectContaining({ media: 'anime' }));
         progress!.onProgress!({ stage: 'waiting', loaded: 0, waitSeconds: 2 });
         expect(status.hidden).toBe(false);
         progress!.onProgress!({ stage: 'profile', loaded: 0 });
@@ -392,6 +442,18 @@ function startApp(collections = new MemoryCollectionStore()): void {
     root = document.querySelector<HTMLElement>('#app')!;
     store = collections;
     mountApp(root, { demo: demoSource, shikimori: source }, store, selections);
+}
+
+async function startWithTwoCollections(): Promise<void> {
+    await store.set(createCollection(profileSnapshot(), ['5114'], 'first'));
+    await store.set(createCollection(profileSnapshot(), ['5114', '9253'], 'second'));
+    startApp(store);
+}
+
+function chooseCollection(id: string): void {
+    const select = root.querySelector<HTMLSelectElement>('#resume-collection')!;
+    select.value = id;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 /** Выбирает способ импорта через нативный список. */

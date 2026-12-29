@@ -14,6 +14,8 @@ await store.set(c)
 mountApp(q('#app'),{},store)
 q('[data-action="resume-selection"]').click()
 q('[data-screen="share"]').click()
+while(q('[data-share-loading]')) await new Promise(requestAnimationFrame)
+if (!q('.collage-page')) throw new Error('Не удалось открыть редактор коллажей')
 const rect=s=>q(s).getBoundingClientRect()
 const samples=[innerWidth,innerHeight,document.documentElement.scrollWidth,document.documentElement.scrollHeight]
 const measure=()=>['.collage-stage','canvas','.collage-actions .primary'].map(s=>{const r=rect(s);return [r.x,r.y,r.width,r.height].map(Math.round)})

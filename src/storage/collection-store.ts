@@ -6,6 +6,17 @@ import type { CollectionRevision } from './collection-database';
 export type CollectionSaveResult = 'saved' | 'conflict' | 'failed';
 export type CollectionRemovalResult = 'removed' | 'conflict' | 'failed';
 
+/** Сведения для выбора сохранения без списка тайтлов и истории сравнений. */
+export interface CollectionSummary extends Pick<Collection, 'id' | 'name' | 'media'> {
+  nickname: string;
+  source: Collection['profile']['source'];
+  selectedCount: number;
+}
+
+function summarize({ id, name, media, profile, selectedIds }: Collection): CollectionSummary {
+  return { id, name, media, nickname: profile.nickname, source: profile.source, selectedCount: selectedIds.length };
+}
+
 /** Граница хранения коллекций: читатель и хранилище владеют разными копиями данных. */
 export interface CollectionStore {
   /** Возвращает независимую копию коллекции либо null при её отсутствии. */
@@ -14,6 +25,8 @@ export interface CollectionStore {
   set(collection: Collection): Promise<CollectionSaveResult>;
   /** Удаляет одну коллекцию и сообщает результат после удаления из кэша. */
   remove(id: string): Promise<CollectionRemovalResult>;
+  /** Перечисляет рабочие копии в порядке хранилища, включая ещё не записанные изменения. */
+  listSummaries(): CollectionSummary[];
   /** Возвращает независимые копии всех известных коллекций. */
   list(): Collection[];
 }
@@ -38,6 +51,10 @@ export class MemoryCollectionStore implements CollectionStore {
   async remove(id: string): Promise<CollectionRemovalResult> {
     this.collections.delete(id);
     return 'removed';
+  }
+
+  listSummaries(): CollectionSummary[] {
+    return Array.from(this.collections.values(), summarize);
   }
 
   /** Перечисляет коллекции без общей изменяемой памяти. */
@@ -88,10 +105,11 @@ export class BrowserCollectionStore implements CollectionStore {
     } catch {
       return 'failed';
     }
-    const runtime = structuredClone(cached);
-    if (collection.profile.source === 'demo') runtime.works = structuredClone(collection.works);
-    this.collections.set(collection.id, runtime);
-    if (collection.profile.source === 'demo') return 'saved';
+    const demo = cached.profile.source === 'demo';
+    if (demo) cached.works = structuredClone(collection.works);
+    // Очередь и кэш только читают снимок. Следующий set заменяет его, а get и list выдают копии.
+    this.collections.set(cached.id, cached);
+    if (demo) return 'saved';
     const database = this.database;
     if (!database) return 'failed';
 
@@ -135,6 +153,10 @@ export class BrowserCollectionStore implements CollectionStore {
     } finally {
       this.removals.delete(id);
     }
+  }
+
+  listSummaries(): CollectionSummary[] {
+    return Array.from(this.collections.values(), summarize);
   }
 
   /** Перечисляет коллекции, включая текущее несохранённое состояние после ошибки записи. */

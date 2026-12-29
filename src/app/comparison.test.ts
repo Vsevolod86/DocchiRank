@@ -104,9 +104,11 @@ describe('сравнение реальной коллекции', () => {
     const saved = store.list()[0]!;
     expect(saved.session?.history).toHaveLength(1);
 
+    const list = vi.spyOn(store, 'list');
     button('[data-screen="import"]').click();
     await importList();
     await persisted;
+    expect(list).not.toHaveBeenCalled();
     const fresh = store.list().find(collection => collection.id !== saved.id)!;
     expect(fresh.session).toBeNull();
     expect(fresh.name).toBe(`${saved.name} (2)`);
@@ -884,6 +886,32 @@ describe('сравнение реальной коллекции', () => {
     expect(store.get(original.id)!.session).toEqual(original.session);
     expect(root.querySelector('[data-comparison-left]')?.getAttribute('data-comparison-left')).toBe(original.session!.progress.current!.leftId);
     expect(selections.get()!.collectionId).toBe(original.id);
+  });
+
+  it('не перечисляет сохранения при ответе и переключении истории', async () => {
+    await importAndStart();
+    await persisted;
+    const list = vi.spyOn(store, 'list');
+    const summaries = vi.spyOn(store, 'listSummaries');
+    const history = () => root.querySelector<HTMLElement>('#panel-history-options')!;
+    const toggle = () => button('[data-panel-group="history"]').click();
+    const wasHidden = history().hidden;
+    toggle();
+    expect(history().hidden).toBe(!wasHidden);
+    toggle();
+    expect(history().hidden).toBe(wasHidden);
+    expect(list).not.toHaveBeenCalled();
+    expect(summaries).not.toHaveBeenCalled();
+
+    button('[data-action="answer"][data-answer="left"]').click();
+    await persisted;
+    expect(store.get('shikimori:42')!.session!.history).toHaveLength(1);
+    expect(list).not.toHaveBeenCalled();
+    expect(summaries).not.toHaveBeenCalled();
+
+    button('[data-screen="import"]').click();
+    expect(summaries).toHaveBeenCalledOnce();
+    expect(list).not.toHaveBeenCalled();
   });
 
   it('оставляет прогресс в памяти и сообщает об отказе записи, сохраняя предыдущую постоянную сессию', async () => {

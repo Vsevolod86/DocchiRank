@@ -1,5 +1,5 @@
 import { SORTING_SETTINGS } from '../config/sorting';
-import { createCollection } from '../entities/collection/collection';
+import { validateSourceSnapshot } from '../entities/collection/collection';
 import type { Collection, RatingScale, RatingTransition, Score } from '../entities/collection/model';
 import { RATING_THRESHOLDS, scaleToCutoffs } from '../entities/collection/ratings';
 import { PairwiseSorterEngine } from '../entities/sorting/engine';
@@ -35,7 +35,7 @@ export function readCollectionBackup(value: unknown): Collection {
 
 /** Копирует проверенную коллекцию, исключая встроенные изображения из сохраняемого состояния. */
 export function copyCollectionForStorage(collection: Collection): Collection {
-  return validateCollection({ ...collection, ...cacheSnapshot(collection) });
+  return validateCollection(collection);
 }
 
 /** Готовит проверенную коллекцию к записи, опуская порядок, если его можно восстановить. */
@@ -62,13 +62,14 @@ function comparisonHistorySize(session: StoredSortingSession | null, archivedSes
 
 /** Проверяет модель и выводит порядок из сессии в сокращённой копии. */
 function validateCollection(value: unknown, stored = false): Collection {
-  if (!validSnapshot(value)) throw new Error('Резервная копия содержит неверные данные списка.');
   const data = value as Collection;
+  // Внешние данные проверяем до очистки URL. У рабочей коллекции допустимы встроенные обложки.
+  const snapshot = stored ? value : cacheSnapshot(data);
+  if (!validSnapshot(snapshot)) throw new Error('Резервная копия содержит неверные данные списка.');
   if (typeof data.id !== 'string' || !data.id.trim() || typeof data.name !== 'string' || !data.name.trim()
     || !Array.isArray(data.selectedIds)) throw new Error('Неверное описание коллекции.');
-  const source = cacheSnapshot(data);
-  const collection = createCollection(source, data.selectedIds, data.id);
-  const listed = new Set(source.entries.map(entry => entry.workId));
+  const source = stored ? cacheSnapshot(snapshot) : snapshot;
+  const listed = validateSourceSnapshot(source, data.selectedIds);
   const session = data.session === null ? null : readSession(data.session, listed, stored);
   const sessionOrder = session?.progress.orderedIds;
   if (stored && session && 'orderedIds' in data) throw new Error('В резервной копии с сессией порядок восстанавливается из журнала.');
@@ -102,7 +103,7 @@ function validateCollection(value: unknown, stored = false): Collection {
     scaleToCutoffs(orderedIds.map(id => [id]), ratings);
   }
   return {
-    ...collection, name: data.name, orderedIds: [...orderedIds], session, ratings,
+    ...source, id: data.id, name: data.name, selectedIds: [...data.selectedIds], orderedIds: [...orderedIds], session, ratings,
     comparisonSelection, ratingSetIds: [...ratingSetIds],
     ...(genreRanking ? { genreRanking: structuredClone(genreRanking) } : {}),
     ...(themeRanking ? { themeRanking: structuredClone(themeRanking) } : {}),

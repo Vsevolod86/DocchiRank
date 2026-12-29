@@ -1,8 +1,14 @@
 import type { Collection, SavedSelection } from '../../entities/collection/model';
-import type { CollectionStore } from '../../storage/collection-store';
+import type { CollectionStore, CollectionSummary } from '../../storage/collection-store';
 import type { SelectionStore } from '../../storage/selection-store';
 
 const resumeError = 'Коллекция сохранена, но не удалось обновить быстрый доступ к продолжению.';
+
+/** Доступные сохранения и текущий выбор в карточке «Продолжить». */
+export interface ResumeOptions {
+  collections: CollectionSummary[];
+  selected: CollectionSummary | null;
+}
 
 /** Отдельно отслеживает запись каждой коллекции и последний указатель продолжения. */
 export class SelectionPersistence {
@@ -21,24 +27,27 @@ export class SelectionPersistence {
     this.resumeId = saved?.collectionId ?? null;
   }
 
-  /** Готовит список сохранений и сведения о записи активной коллекции. */
-  summary(activeId?: string) {
-    const collections = this.store.list().filter(item => item.profile.source !== 'demo')
-      .map(item => ({ id: item.id, name: item.name, nickname: item.profile.nickname, media: item.media, selectedCount: item.selectedIds.length }));
-    const resumeCollectionId = collections.some(item => item.id === this.resumeId)
-      ? this.resumeId : collections[0]?.id ?? null;
-    return { collections, resumeCollectionId, saveError: activeId ? this.saveErrors.get(activeId) ?? null : null };
+  /** Возвращает ошибку записи без перечисления остальных коллекций. */
+  saveError(activeId: string): string | null {
+    return this.saveErrors.get(activeId) ?? null;
+  }
+
+  /** При отсутствии указанного сохранения предлагает первое доступное. */
+  summary(): ResumeOptions {
+    const collections = this.store.listSummaries().filter(item => item.source !== 'demo');
+    const selected = collections.find(item => item.id === this.resumeId) ?? collections[0] ?? null;
+    return { collections, selected };
   }
 
   /** Возвращает коллекцию, которую сейчас предлагает продолжить приложение. */
   resumeCollection(): Collection | null {
-    const id = this.summary().resumeCollectionId;
-    return id === null ? null : this.store.get(id);
+    const { selected } = this.summary();
+    return selected && this.store.get(selected.id);
   }
 
   /** Выбирает коллекцию с существующим сохранением для быстрого продолжения. */
   preferCollection(id: string): boolean {
-    if (!this.store.get(id)) return false;
+    if (!this.summary().collections.some(item => item.id === id)) return false;
     this.resumeId = id;
     return true;
   }
@@ -53,8 +62,8 @@ export class SelectionPersistence {
     const savedId = this.selectionStore?.get()?.collectionId;
     if (this.resumeId === id) this.resumeId = savedId === id ? null : savedId ?? null;
     if (this.selectionStore && savedId === id) {
-      const next = this.summary().resumeCollectionId;
-      this.selectionStore.set(next === null ? null : { collectionId: next });
+      const { selected } = this.summary();
+      this.selectionStore.set(selected && { collectionId: selected.id });
     }
     return null;
   }

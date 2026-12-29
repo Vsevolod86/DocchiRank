@@ -1,13 +1,13 @@
 import type { ListEntry, SourceSnapshot } from '../entities/collection/model';
-import alchemist from './covers/5114.svg?no-inline';
-import yourName from './covers/32281.svg?no-inline';
-import spiritedAway from './covers/199.svg?no-inline';
-import attackOnTitan from './covers/16498.svg?no-inline';
-import attackOnTitanSeasonTwo from './covers/25777.svg?no-inline';
-import haikyu from './covers/20583.svg?no-inline';
-import clannad from './covers/2167.svg?no-inline';
-import gurrenLagann from './covers/2001.svg?no-inline';
-import naruto from './covers/20.svg?no-inline';
+import alchemist from './covers/5114.svg?inline';
+import yourName from './covers/32281.svg?inline';
+import spiritedAway from './covers/199.svg?inline';
+import attackOnTitan from './covers/16498.svg?inline';
+import attackOnTitanSeasonTwo from './covers/25777.svg?inline';
+import haikyu from './covers/20583.svg?inline';
+import clannad from './covers/2167.svg?inline';
+import gurrenLagann from './covers/2001.svg?inline';
+import naruto from './covers/20.svg?inline';
 
 // Метаданные из Shikimori и локальные абстрактные иллюстрации для демонстрации без сети.
 const works: SourceSnapshot['works'] = [

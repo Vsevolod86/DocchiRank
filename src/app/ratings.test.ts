@@ -86,6 +86,59 @@ function toggleFilter(group: 'kind' | 'era' | 'popularity' | 'genre' | 'theme', 
 }
 
 describe('границы оценок результата', () => {
+    it('восстанавливает все шесть форматов после перехода в другой рейтинг с теми же тайтлами', async () => {
+        await persisted;
+        const second = { ...store.get('ratings')!, id: 'another', name: 'Другой рейтинг' };
+        expect(await store.set(second)).toBe('saved');
+        await startApp();
+        observePosterText();
+        const switchRating = async (id: string) => {
+            button('[data-screen="import"]').click();
+            const select = root.querySelector<HTMLSelectElement>('#resume-collection')!;
+            select.value = id;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            button('[data-action="resume-selection"]').click();
+            await openShare();
+        };
+        const heading = () => root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
+        const layouts = ['wide', 'list', 'genres', 'tiers', 'taste', 'opinion'];
+        await switchRating('ratings');
+        for (const layout of layouts) {
+            selectShareLayout(layout);
+            heading().value = 'Первый · ' + layout;
+            heading().dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        await switchRating(second.id);
+        for (const layout of layouts) {
+            selectShareLayout(layout);
+            expect(heading().value).not.toContain('Первый ·');
+        }
+        await switchRating('ratings');
+        for (const layout of layouts) {
+            selectShareLayout(layout);
+            expect(heading().value).toBe('Первый · ' + layout);
+        }
+    });
+
+    it.each(['wide', 'list', 'genres', 'tiers', 'taste', 'opinion'])(
+        'возвращает черновик %s после ухода с пустой выборкой', async layout => {
+            observePosterText();
+            await openShare();
+            selectShareLayout(layout);
+            const heading = () => root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
+            heading().value = 'Заголовок ' + layout;
+            heading().dispatchEvent(new Event('input', { bubbles: true }));
+            toggleFilter('kind', 'movie');
+            expect(root.querySelector('.collage-preview')).toBeNull();
+            button('[data-screen="result"]').click();
+            await openShare();
+            expect(root.querySelector<HTMLSelectElement>('[name="collage-layout"]')!.value).toBe(layout);
+            expect(heading().value).toBe('Заголовок ' + layout);
+            expect(root.querySelector<HTMLInputElement>('[name="collage-kind"][value="movie"]')!.checked).toBe(true);
+            expect(root.querySelector('.collage-preview')).toBeNull();
+        },
+    );
+
     it('разделяет загрузку коллажей и не возвращает на экран после ухода', async () => {
         let finish!: () => void;
         const pending = new Promise<void>(resolve => { finish = resolve; });

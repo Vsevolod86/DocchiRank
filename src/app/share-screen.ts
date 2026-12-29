@@ -2,13 +2,13 @@ import type { Collection } from '../entities/collection/model';
 import type { PopularityById } from '../entities/collection/popularity';
 import type { ResultViewData } from '../features/collection/result-view-data';
 import type { PageView } from '../pages/page-view';
-import type { ShareDrafts, sharePage } from '../pages/share';
+import type { SharePage } from '../pages/share';
 import { demoSharePage } from '../pages/demo-share';
 import { renderButton } from '../shared/ui/button';
 
 /** Загружает редактор один раз, сохраняя черновики только в пределах открытого приложения. */
 export class ShareScreen {
-  private editor?: { page: typeof sharePage; drafts: ShareDrafts };
+  private editor?: SharePage;
   private status: 'idle' | 'loading' | 'failed' = 'idle';
 
   constructor(private readonly load = () => import('../pages/share')) {}
@@ -17,8 +17,8 @@ export class ShareScreen {
     if (this.editor || this.status === 'loading') return;
     this.status = 'loading';
     try {
-      const { sharePage, ShareDrafts } = await this.load();
-      this.editor = { page: sharePage, drafts: new ShareDrafts() };
+      const { SharePage } = await this.load();
+      this.editor = new SharePage();
       this.status = 'idle';
     } catch {
       this.status = 'failed';
@@ -26,12 +26,12 @@ export class ShareScreen {
     refresh();
   }
 
-  save(): void {
-    this.editor?.drafts.save();
+  forget(id: string): void {
+    this.editor?.forget(id);
   }
 
   page(collection: Collection, result: ResultViewData, popularity: PopularityById): PageView {
-    if (this.editor) return this.editor.page(collection, this.editor.drafts, result, popularity);
+    if (this.editor) return this.editor.view(collection, result, popularity);
     const retry = renderButton({ label: 'Повторить загрузку', variant: 'primary', attributes: { 'data-screen': 'share' } });
     if (this.status === 'failed' && collection.profile.source === 'demo') return demoSharePage(collection, retry);
     const status = this.status === 'failed'

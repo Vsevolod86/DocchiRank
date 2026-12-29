@@ -1,7 +1,7 @@
-import { downloadBlob } from '../shared/lib/download';
-import { renderSelect } from '../shared/ui/select';
-import { panelSummary } from './panel-group-toggle';
-import { renderStatusMessage } from '../shared/ui/status-message';
+import { downloadBlob } from '../../shared/lib/download';
+import { renderSelect } from '../../shared/ui/select';
+import { panelSummary } from '../panel-group-toggle';
+import { renderStatusMessage } from '../../shared/ui/status-message';
 
 const formats = [
     { extension: 'png', type: 'image/png', quality: undefined },
@@ -69,7 +69,7 @@ export function downloadSettings(): string {
 
 /** При раскрытии секции сравнивает размеры, при скачивании использует уже готовый файл. */
 export function bindCollageDownload(button: HTMLButtonElement, status: HTMLElement, resolution: HTMLSelectElement,
-    prepare: (current: () => boolean) => Promise<{ canvas: HTMLCanvasElement; missing: number } | undefined>) {
+    prepare: (signal: AbortSignal) => Promise<{ canvas: HTMLCanvasElement; missing: number } | undefined>) {
     const section = resolution.closest('details')!;
     const feedback = section.querySelector('p')!;
     const choices = formats.map(format => {
@@ -79,19 +79,20 @@ export function bindCollageDownload(button: HTMLButtonElement, status: HTMLEleme
     });
     type Choice = typeof choices[number];
     const files = new Map<Choice, Promise<Blob | null>>();
-    let revision = 0;
+    let requestController = new AbortController();
+    let attempt = 0;
     let timer: ReturnType<typeof setTimeout>;
     let missing = 0;
-    const current = (id: number) => id === revision && button.isConnected && button.onclick === download;
+    const current = (signal: AbortSignal) => !signal.aborted && button.isConnected && button.onclick === download;
 
     function request(wanted: Choice[]): void {
         const pending = wanted.filter(choice => !files.has(choice));
         if (!pending.length) return;
-        const id = revision;
-        const result = prepare(() => current(id)).catch(() => undefined);
+        const { signal } = requestController;
+        const result = prepare(signal).catch(() => undefined);
         for (const choice of pending) {
             const file = result.then(async image => {
-                if (!image || !current(id)) return null;
+                if (!image || !current(signal)) return null;
                 missing = image.missing;
                 const blob = await new Promise<Blob | null>(resolve =>
                     image.canvas.toBlob(resolve, choice.type, choice.quality));
@@ -99,7 +100,7 @@ export function bindCollageDownload(button: HTMLButtonElement, status: HTMLEleme
             }).catch(() => null);
             files.set(choice, file);
             void file.then(blob => {
-                if (!current(id) || files.get(choice) !== file) return;
+                if (!current(signal) || files.get(choice) !== file) return;
                 choice.size.textContent = blob ? fileSize(blob.size) : 'Недоступно';
                 if (!blob) files.delete(choice);
                 feedback.textContent = missing ? `Не загрузились обложки (${missing}).` : '';
@@ -111,12 +112,13 @@ export function bindCollageDownload(button: HTMLButtonElement, status: HTMLEleme
         clearTimeout(timer);
         if (!section.open || section.hidden) return;
         timer = setTimeout(() => {
-            if (current(revision) && section.open && !section.hidden) request(choices);
+            if (current(requestController.signal) && section.open && !section.hidden) request(choices);
         }, 300);
     }
 
     function refreshDownload(): void {
-        revision++;
+        requestController.abort();
+        requestController = new AbortController();
         files.clear();
         missing = 0;
         feedback.textContent = status.textContent = '';
@@ -130,26 +132,44 @@ export function bindCollageDownload(button: HTMLButtonElement, status: HTMLEleme
 
     async function download(): Promise<void> {
         const choice = choices.find(item => item.input.checked)!;
-        const id = revision;
+        const { signal } = requestController;
+        const ticket = ++attempt;
+        const active = () => current(signal) && ticket === attempt;
         button.disabled = true;
         status.textContent = 'Готовим файл…';
         try {
             request(section.open ? choices : [choice]);
             const blob = await files.get(choice);
-            if (!current(id)) return;
+            if (!active()) return;
             if (!blob) throw new Error();
             downloadBlob('DocchiRank-top.' + choice.extension, blob);
             status.textContent = feedback.textContent;
             if (missing) files.clear();
         } catch {
-            if (current(id)) status.textContent = 'Не удалось скачать файл. Попробуй другое разрешение или формат.';
+            if (active()) status.textContent = 'Не удалось скачать файл. Попробуй другое разрешение или формат.';
         } finally {
-            if (current(id)) button.disabled = false;
+            if (active()) button.disabled = false;
         }
     }
 
     button.onclick = download;
     section.ontoggle = estimate;
     refreshDownload();
-    return refreshDownload;
+    // Смена расширения отменяет выдачу файла, но сохраняет уже рассчитанные размеры.
+    section.oninput = event => {
+        if (event.target instanceof HTMLInputElement && event.target.name === 'export-format') {
+            attempt++;
+            status.textContent = '';
+            button.disabled = false;
+        }
+    };
+    return {
+        refreshDownload,
+        dispose() {
+            requestController.abort();
+            clearTimeout(timer);
+            files.clear();
+            button.onclick = section.ontoggle = section.oninput = null;
+        },
+    };
 }

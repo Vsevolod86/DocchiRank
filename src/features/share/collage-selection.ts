@@ -1,7 +1,8 @@
 import type { Work } from '../../entities/collection/model';
 import { ERAS } from '../../entities/collection/popularity';
 import { matchesPopularity, matchesWork, type KindFilter, type WorkFilters } from '../../entities/work/filters';
-import { presetGroup, type ClassifiedTitle, type CollagePreset } from './collage-presets';
+import type { CollagePreset } from './collage-formats';
+import { presetGroup, type ClassifiedTitle } from './collage-presets';
 
 export interface FilterableTitle extends ClassifiedTitle, Pick<Work, 'genres' | 'themes'> {
     kind: KindFilter;

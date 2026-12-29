@@ -1,10 +1,10 @@
-import type { ListMedia } from '../entities/collection/model';
-import { ERAS } from '../entities/collection/popularity';
-import { ALL_ERAS_LABEL, workFilterGroups, type WorkFilterGroup, type WorkFilters } from '../entities/work/filters';
-import type { FilterableTitle, filterCollageTitles } from '../features/collection/collage-selection';
-import { groupActionLabel, renderCheckboxGroup } from '../shared/ui/checkbox-group';
-import { renderButton } from '../shared/ui/button';
-import { panelSummary } from './panel-group-toggle';
+import type { ListMedia } from '../../entities/collection/model';
+import { ERAS } from '../../entities/collection/popularity';
+import { ALL_ERAS_LABEL, workFilterGroups, type WorkFilterGroup, type WorkFilters } from '../../entities/work/filters';
+import type { FilterableTitle, filterCollageTitles } from '../../features/share/collage-selection';
+import { groupActionLabel, renderCheckboxGroup } from '../../shared/ui/checkbox-group';
+import { renderButton } from '../../shared/ui/button';
+import { panelSummary } from '../panel-group-toggle';
 
 /** Предлагает жанры и темы только из текущего рейтинга. */
 export function collageFilters(ranked: readonly FilterableTitle[], media: ListMedia, canRefresh: boolean): string {
@@ -18,7 +18,7 @@ export function collageFilters(ranked: readonly FilterableTitle[], media: ListMe
         ${renderButton({ label: 'Отменить загрузку', variant: 'text', attributes: { 'data-action': 'cancel-import' } })}
     </div>`;
     const reset = renderButton({ label: 'Сбросить', variant: 'text', attributes: { 'data-reset-collage-filters': '' } });
-    return `<details class="settings-subgroup filter-section collage-filters" open>
+    return `<details class="settings-subgroup filter-section collage-filters" data-share-group="filters" open>
         ${panelSummary(3, 'Фильтры', '<span aria-live="polite"></span>' + reset)}
         <div class="filter-section-content">
             ${groups.map(({ key, label, options }) => {
@@ -40,7 +40,7 @@ function group(key: WorkFilterGroup, label: string, options: [string, string][],
             caption, name: 'collage-' + key, value, checked: false,
         }))],
     });
-    return `<details class="filter-group collage-${key}"${key === 'genre' || key === 'theme' ? ' data-collage-tags' : ''}>
+    return `<details class="filter-group collage-${key}" data-share-group="filter-${key}"${key === 'genre' || key === 'theme' ? ' data-collage-tags' : ''}>
         ${panelSummary(4, label, actionMarkup)}
         ${optionsMarkup}
     </details>`;

@@ -3,7 +3,8 @@ import { title } from '../entities/work/presentation';
 import type { Collection } from '../entities/collection/model';
 import { downloadBlob } from '../shared/lib/download';
 import { renderButton } from '../shared/ui/button';
-import { drawTop, palettes } from '../widgets/top-image';
+import { palettes } from '../features/share/collage-formats';
+import { drawTop } from '../widgets/share/top-image';
 import type { PageView } from './page-view';
 
 /** Если сеть пропала до первого открытия редактора, демо позволяет скачать рейтинг списком. */

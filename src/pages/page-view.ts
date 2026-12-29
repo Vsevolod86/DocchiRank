@@ -6,11 +6,20 @@ export interface SidePanelView {
 }
 
 /** Разметка отдельного участка страницы и его способ обновления. */
-export interface PageDetail {
+interface MarkupDetail {
   id: string;
   markup: string;
   replace?: (slot: HTMLElement, markup: string, panel: HTMLElement) => void;
 }
+
+/** Данные виджета остаются у владельца. Снятие происходит до замены разметки и панели. */
+export interface PageWidget {
+  id: string;
+  matches(previous: PageWidget): boolean;
+  mount(slot: HTMLElement, panel: HTMLElement): () => void;
+}
+
+export type PageDetail = MarkupDetail | PageWidget;
 
 /** Разметка основного участка страницы, нижней и боковой панелей. */
 export interface PageView {

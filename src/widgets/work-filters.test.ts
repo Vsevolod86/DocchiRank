@@ -4,8 +4,8 @@ import { LIST_KINDS, type Work } from '../entities/collection/model';
 import type { Popularity } from '../entities/collection/popularity';
 import type { WorkFilterGroup } from '../entities/work/filters';
 import { createDisplayFilters, visibleEntries } from '../features/selection/filters';
-import { filterCollageTitles } from '../features/collection/collage-selection';
-import { bindCollageFilters, collageFilters, readCollageFilters, updateCollageFilters } from './collage-filters';
+import { filterCollageTitles } from '../features/share/collage-selection';
+import { bindCollageFilters, collageFilters, readCollageFilters, updateCollageFilters } from './share/collage-filters';
 
 const tag = (id: string) => ({ id, name: id });
 const metadata = [

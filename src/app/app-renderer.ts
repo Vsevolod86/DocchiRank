@@ -40,6 +40,7 @@ export class AppRenderer {
     private readonly saveError: HTMLElement;
     private readonly exportButton: HTMLButtonElement;
     private readonly sections = new Map<string, { markup: string; element: Element }>();
+    private readonly unmount = new Map<string, () => void>();
     private previous: AppView | null = null;
     private readonly panelOffsets = new Map<AppView['screen'], number>();
     private resultPosition: { top: number; restore: (target: HTMLElement) => void } | undefined;
@@ -234,6 +235,18 @@ export class AppRenderer {
             this.navigation.innerHTML = view.navigation;
         }
         const replaceContent = previous?.content !== view.content || this.contentChangedInPlace;
+        const changed = view.details.filter(detail => {
+            const old = previous?.details.find(item => item.id === detail.id);
+            if (replaceContent || !old) return true;
+            if ('markup' in detail) return !('markup' in old) || detail.markup !== old.markup;
+            return !('mount' in old) || !detail.matches(old);
+        });
+        for (const [id, release] of this.unmount) {
+            if (changed.some(detail => detail.id === id) || !view.details.some(detail => detail.id === id)) {
+                release();
+                this.unmount.delete(id);
+            }
+        }
         if (replaceContent) {
             const scenarios = sameCollection ? this.content.querySelector<HTMLElement>('[data-scenarios]') : null;
             const scenarioScrollLeft = scenarios?.scrollLeft;
@@ -246,11 +259,7 @@ export class AppRenderer {
             this.stopComparisonCarousels = startComparisonCarousels(this.content, view.comparisonWorks);
         }
         this.updatePanel(view.panel);
-        for (const detail of view.details) {
-            if (replaceContent || previous?.details.find(item => item.id === detail.id)?.markup !== detail.markup) {
-                this.updateDetail(detail);
-            }
-        }
+        for (const detail of changed) this.updateDetail(detail);
         if (previous?.footer !== view.footer) this.footer.innerHTML = view.footer ?? '';
         this.comparisonFocus.update(view.screen === 'comparison');
         if (this.distributionElement.open && view.mobileDistribution !== previous?.mobileDistribution) {
@@ -309,7 +318,8 @@ export class AppRenderer {
     /** Обновляет подробности отдельно от остальной разметки страницы. */
     private updateDetail(detail: PageDetail): void {
         const slot = this.content.querySelector<HTMLElement>(`#${detail.id}`)!;
-        if (detail.replace) detail.replace(slot, detail.markup, this.panel);
+        if ('mount' in detail) this.unmount.set(detail.id, detail.mount(slot, this.panel));
+        else if (detail.replace) detail.replace(slot, detail.markup, this.panel);
         else slot.innerHTML = detail.markup;
     }
 

@@ -1,4 +1,5 @@
-import { prepareCanvas, PREVIEW_SCALE, type Palette, type TopImage } from './top-image';
+import type { Palette, TopImage } from '../../features/share/collage-formats';
+import { prepareCanvas, PREVIEW_SCALE } from './top-image';
 
 /** Область постера в координатах макета. */
 interface GridCell {

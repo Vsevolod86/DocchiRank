@@ -500,6 +500,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
         if (error) return error;
         if (selectionResumeId === collection.id) selectionResumeId = null;
         commands.forgetCollection(collection.id);
+        share.forget(collection.id);
         render();
         return null;
       },
@@ -780,7 +781,6 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
 
   /** Применяет переход и сообщает, нужно ли сохранить стартовые оценки. */
   function changeScreen(destination: Screen): boolean {
-    if (navigation.screen === 'share' && destination !== 'share') share.save();
     navigation.show(destination);
     if (destination === 'share') {
       void share.open(() => {

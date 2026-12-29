@@ -1,12 +1,7 @@
 import { POPULARITY_SETTINGS, PRESET_COVER_SETTINGS } from '../../config/classification';
 import type { TitleClassification } from '../../entities/collection/classification';
 import type { Popularity } from '../../entities/collection/popularity';
-
-export const presetNames = {
-    opinion: 'Вопреки обществу',
-    taste: 'Мой вкус',
-} as const;
-export type CollagePreset = keyof typeof presetNames;
+import type { CollagePreset } from './collage-formats';
 
 const rows = {
     opinion: { 'high-low': 'Люблю вопреки', 'low-high': 'Не разделяю восторга' },
@@ -23,11 +18,6 @@ export interface ClassifiedTitle {
     ratings: TitleClassification['ratings'];
     popularity: Popularity['group'] | undefined;
     popularityIndex: number | undefined;
-}
-
-/** Отличает тематические форматы от обычных макетов коллажа. */
-export function isCollagePreset(layout: string): layout is CollagePreset {
-    return Object.hasOwn(presetNames, layout);
 }
 
 /** Общий допуск для фильтров, обложек и замен. Расхождение приоритетнее нишевой категории. */

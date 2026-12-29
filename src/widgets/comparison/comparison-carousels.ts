@@ -11,8 +11,23 @@ interface GroupTouch {
     dragged: boolean;
 }
 
+/** Владеет подписками и таймерами текущей пары. */
+export class ComparisonCarousels {
+    private release: (() => void) | null = null;
+
+    start(container: HTMLElement, works: Work[]): void {
+        this.stop();
+        this.release = startComparisonCarousels(container, works);
+    }
+
+    stop(): void {
+        this.release?.();
+        this.release = null;
+    }
+}
+
 /** Подключает управление карточками группы до смены текущей пары. */
-export function startComparisonCarousels(container: HTMLElement, works: Work[]): (() => void) | null {
+function startComparisonCarousels(container: HTMLElement, works: Work[]): (() => void) | null {
     const cards = container.querySelectorAll<HTMLElement>('[data-comparison-carousel]');
     if (!cards.length) return null;
 

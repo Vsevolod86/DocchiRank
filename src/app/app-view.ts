@@ -1,3 +1,4 @@
+import type { ResultSections } from '../pages/result-sections';
 import type { Collection } from '../entities/collection/model';
 import { resultViewData } from '../features/collection/result-view-data';
 import { comparisonPage } from '../pages/comparison';
@@ -23,9 +24,9 @@ export interface AppView extends PageView {
 }
 
 /** Соединяет выбранную страницу с актуальным состоянием оболочки. */
-export function prepareAppView(screen: Screen, collection: Collection | null, state: ViewState): AppView {
+export function prepareAppView(screen: Screen, collection: Collection | null, state: ViewState, sections: ResultSections): AppView {
   const availability = navigationAvailability(screen, collection, state.scenario, state.import.loading, state);
-  const page = preparePage(screen, collection, state, availability);
+  const page = preparePage(screen, collection, state, availability, sections);
   return {
     ...page,
     screen,
@@ -40,7 +41,7 @@ export function prepareAppView(screen: Screen, collection: Collection | null, st
 
 /** Передаёт страницам нужные им данные от приложения и сценариев. */
 function preparePage(screen: Screen, collection: Collection | null, state: ViewState,
-  { canCompare, screens }: ReturnType<typeof navigationAvailability>): PageView {
+  { canCompare, screens }: ReturnType<typeof navigationAvailability>, sections: ResultSections): PageView {
   const { displayFields, filters, listSort, collapsedGroups, sorting, comparisonError, comparisonConflict, comparisonRevision } = state;
   const settings = { displayFields, filters, listSort, collapsedGroups, loading: state.import.loading };
   if (screen === 'selection') {
@@ -64,7 +65,7 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
   if (screen === 'share') return state.share.page(collection, resultViewData(collection, sorting), state.popularity);
 
   const panel: ComparisonPanelOptions = {
-    settings,
+    settings, sections,
     history: { collapsed: collapsedGroups.history, answers: sorting?.activeAnswers ?? [], revisionOpen: comparisonRevision !== null },
   };
   if (screen === 'comparison') {

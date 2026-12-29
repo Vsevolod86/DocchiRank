@@ -5,13 +5,14 @@ import { showTemporaryDialog } from '../../shared/ui/dialog';
 /** Связывает диалог с выбранным сохранением и возвращает фокус к доступному действию. */
 interface DeleteCollectionDialogOptions {
     trigger: HTMLElement;
+    signal: AbortSignal;
     name: string;
     remove: () => Promise<string | null>;
     fallbackFocus: () => HTMLElement | null;
 }
 
 /** Подтверждает удаление выбранного сохранения и показывает отказ, пока окно открыто. */
-export function showDeleteCollectionDialog({ trigger, name, remove, fallbackFocus }: DeleteCollectionDialogOptions): void {
+export function showDeleteCollectionDialog({ trigger, name, remove, fallbackFocus, signal }: DeleteCollectionDialogOptions): void {
     const document = trigger.ownerDocument;
     if (document.getElementById('delete-collection-dialog')) return;
     const dialog = document.createElement('dialog');
@@ -43,6 +44,7 @@ export function showDeleteCollectionDialog({ trigger, name, remove, fallbackFocu
         setDeleting(true);
         feedback.hidden = true;
         const error = await remove();
+        if (signal.aborted) return;
         if (!error) {
             dialog.close();
             return;
@@ -56,7 +58,7 @@ export function showDeleteCollectionDialog({ trigger, name, remove, fallbackFocu
         if (confirm.disabled) event.preventDefault();
     });
     showTemporaryDialog(dialog, {
-        closeButton: cancel,
+        signal, closeButton: cancel,
         returnFocus: () => trigger.isConnected ? trigger : fallbackFocus(),
     });
 }

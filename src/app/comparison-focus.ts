@@ -41,6 +41,11 @@ export class ComparisonFocus {
             control.setAttribute(comparisonControl, '');
         }
         const focused = this.shell.ownerDocument.activeElement;
+        // После замены пары фокус может выйти из модальной демонстрации вместе с клавиатурными событиями.
+        if (focused === this.shell.ownerDocument.body && this.shell.closest('dialog[open]')) {
+            this.focusHeading();
+            return;
+        }
         if (focused instanceof HTMLElement && this.tabStops.has(focused) && !(focused instanceof HTMLSelectElement)) {
             this.focusHeading();
         }

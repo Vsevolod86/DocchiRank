@@ -39,6 +39,7 @@ export function bindDialogClose(dialog: HTMLDialogElement, button: HTMLButtonEle
 }
 
 interface TemporaryDialog {
+    signal?: AbortSignal;
     closeButton: HTMLButtonElement;
     host?: HTMLElement;
     returnFocus?: () => HTMLElement | null;
@@ -48,10 +49,11 @@ interface TemporaryDialog {
 /** Удаляет одноразовое окно независимо от способа закрытия. Возвращает действие для программного закрытия. */
 export function showTemporaryDialog(dialog: HTMLDialogElement, options: TemporaryDialog): () => void {
     function dispose(): void {
+        options.signal?.removeEventListener('abort', close);
         dialog.removeEventListener('close', dispose);
         dialog.remove();
         options.onClose?.();
-        options.returnFocus?.()?.focus({ preventScroll: true });
+        if (!options.signal?.aborted) options.returnFocus?.()?.focus({ preventScroll: true });
     }
     function close(): void {
         if (!dialog.open) return;
@@ -60,6 +62,7 @@ export function showTemporaryDialog(dialog: HTMLDialogElement, options: Temporar
         if (dialog.isConnected) dispose();
     }
     bindDialogClose(dialog, options.closeButton, close);
+    options.signal?.addEventListener('abort', close, { once: true });
     dialog.addEventListener('close', dispose);
     (options.host ?? dialog.ownerDocument.body).append(dialog);
     dialog.showModal();
@@ -67,6 +70,7 @@ export function showTemporaryDialog(dialog: HTMLDialogElement, options: Temporar
 }
 
 interface MessageDialog {
+    signal?: AbortSignal;
     id?: string;
     className: string;
     headingId: string;
@@ -88,5 +92,5 @@ export function showMessageDialog(target: HTMLElement, options: MessageDialog): 
       <h2 id="${escapeHtml(options.headingId)}">${escapeHtml(options.title)}</h2>
       <p id="${escapeHtml(options.messageId)}">${escapeHtml(options.message).replaceAll('\n', '<br>')}</p>
       <footer>${renderButton({ label: options.buttonLabel, variant: options.variant })}</footer>`;
-    showTemporaryDialog(dialog, { closeButton: dialog.querySelector('button')!, returnFocus: () => target });
+    showTemporaryDialog(dialog, { ...(options.signal && { signal: options.signal }), closeButton: dialog.querySelector('button')!, returnFocus: () => target });
 }

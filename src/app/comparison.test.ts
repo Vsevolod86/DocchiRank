@@ -14,6 +14,7 @@ import { parseCollectionBackup, serializeCollectionBackup } from '../storage/col
 import { mountApp } from './mount-app';
 
 let root: HTMLElement;
+let dispose: ReturnType<typeof mountApp> | undefined;
 let store: BrowserCollectionStore;
 let source: ListMetadataSource;
 let database: IDBFactory;
@@ -38,7 +39,12 @@ beforeEach(async () => {
   await startApp();
 });
 
-afterEach(() => { document.body.innerHTML = ''; vi.restoreAllMocks(); });
+afterEach(async () => {
+  await dispose?.();
+  dispose = undefined;
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+});
 
 describe('сравнение реальной коллекции', () => {
   it('сразу восстанавливает уникальные места на экране набора и сравнивает только добавленные тайтлы', async () => {
@@ -944,13 +950,14 @@ describe('сравнение реальной коллекции', () => {
 
 /** Перезапускает приложение с новым экземпляром постоянного хранилища. */
 async function startApp(): Promise<void> {
+  await dispose?.();
   await persisted;
   document.body.innerHTML = '<div id="app"></div>';
   root = document.querySelector<HTMLElement>('#app')!;
   store = await BrowserCollectionStore.open(database);
   const save = store.set.bind(store);
   vi.spyOn(store, 'set').mockImplementation(collection => persisted = save(collection));
-  mountApp(root, { demo: demoSource, shikimori: source }, store, new BrowserSelectionStore(storage));
+  dispose = mountApp(root, { demo: demoSource, shikimori: source }, store, new BrowserSelectionStore(storage));
 }
 
 /** Запускает демонстрацию с отдельным сравнением каждого тайтла. */

@@ -123,8 +123,9 @@ export function resumeControls({ collections, selected: saved, import: { loading
 }
 
 /** Показывает сообщение о ненайденном профиле и после закрытия возвращает фокус к нику. */
-export function showMissingProfileDialog(field: HTMLInputElement, message: string): void {
+export function showMissingProfileDialog(field: HTMLInputElement, message: string, signal: AbortSignal): void {
     showMessageDialog(field, {
+        signal,
         className: 'profile-not-found-dialog', headingId: 'profile-not-found-title', messageId: 'profile-not-found-message',
         title: 'Не удалось загрузить список', message, buttonLabel: 'Закрыть', variant: 'secondary',
     });

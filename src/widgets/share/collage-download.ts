@@ -1,3 +1,4 @@
+import { Preferences } from '../../storage/preferences';
 import { downloadBlob } from '../../shared/lib/download';
 import { renderSelect } from '../../shared/ui/select';
 import { panelSummary } from '../panel-group-toggle';
@@ -16,12 +17,10 @@ const storageKey = 'docchirank.collage-download';
 export class DownloadPreferences {
     private readonly values = { ...defaults };
 
-    constructor() {
-        try {
-            const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
-            if (formats.some(item => item.extension === saved?.format)) this.values.format = saved.format;
-            if (scales.includes(saved?.scale)) this.values.scale = saved.scale;
-        } catch { /* При недоступном хранилище или повреждённой записи остаются исходные настройки. */ }
+    constructor(private readonly preferences: Preferences) {
+        const { format, scale } = preferences.options(storageKey);
+        if (typeof format === 'string' && formats.some(item => item.extension === format)) this.values.format = format;
+        if (typeof scale === 'string' && scales.includes(scale)) this.values.scale = scale;
     }
 
     apply(form: HTMLFormElement): void {
@@ -32,8 +31,7 @@ export class DownloadPreferences {
     remember(form: HTMLFormElement): void {
         this.values.scale = form.querySelector<HTMLSelectElement>('[name="export-scale"]')!.value;
         this.values.format = form.querySelector<HTMLInputElement>('[name="export-format"]:checked')!.value;
-        try { localStorage.setItem(storageKey, JSON.stringify(this.values)); }
-        catch { /* Выбор остаётся общим до закрытия страницы. */ }
+        this.preferences.write(storageKey, JSON.stringify(this.values));
     }
 }
 

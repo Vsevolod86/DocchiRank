@@ -14,10 +14,9 @@ export function openApplicationSample(): void {
     ${renderButton({ label: 'Закрыть демонстрацию', variant: 'secondary' })}
   </div><div class="catalog-app"></div>`;
   bindDialogClose(dialog, dialog.querySelector('button')!);
-  dialog.addEventListener('close', () => dialog.remove(), { once: true });
   document.body.append(dialog);
   const shikimori = new ShikimoriSource();
-  mountApp(dialog.querySelector<HTMLElement>('.catalog-app')!, {
+  const dispose = mountApp(dialog.querySelector<HTMLElement>('.catalog-app')!, {
     demo: demoSource,
     shikimori: {
       async load() { return demoSource.load('demo'); },
@@ -26,5 +25,9 @@ export function openApplicationSample(): void {
       async enrich(snapshot) { return { snapshot, matched: 0, error: null }; },
     },
   }, new MemoryCollectionStore());
+  dialog.addEventListener('close', async () => {
+    await dispose();
+    dialog.remove();
+  }, { once: true });
   dialog.showModal();
 }

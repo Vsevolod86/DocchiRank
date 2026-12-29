@@ -12,6 +12,7 @@ import { MemoryCollectionStore } from '../storage/collection-store';
 import { mountApp } from './mount-app';
 
 let root: HTMLElement;
+let dispose: ReturnType<typeof mountApp> | undefined;
 let selections: BrowserSelectionStore;
 let store: MemoryCollectionStore;
 let source: ListMetadataSource;
@@ -28,12 +29,50 @@ beforeEach(() => {
     startApp();
 });
 
-afterEach(() => {
+afterEach(async () => {
+    await dispose?.();
+    dispose = undefined;
     document.body.innerHTML = '';
     vi.restoreAllMocks();
 });
 
 describe('карточки импорта и восстановление выбора', () => {
+    it('отменяет запрос при закрытии и игнорирует запоздалый ответ после повторного подключения', async () => {
+        let finish!: (snapshot: SourceSnapshot) => void;
+        vi.mocked(source.load).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        const save = vi.spyOn(store, 'set');
+        root.querySelector<HTMLInputElement>('#profile-input')!.value = 'public-user';
+        root.querySelector<HTMLFormElement>('#profile-form')!.requestSubmit();
+        const request = vi.mocked(source.load).mock.calls[0]![1]!;
+        await dispose!();
+        expect(request.signal?.aborted).toBe(true);
+        dispose = mountApp(root, { demo: demoSource, shikimori: source }, store, selections);
+        request.onProfileVerified?.(profileSnapshot().profile);
+        finish(profileSnapshot());
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(save).not.toHaveBeenCalled();
+        expect(root.querySelector('#profile-form')).not.toBeNull();
+        button('[data-action="load-demo"]').click();
+        await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+        expect(root.querySelectorAll('.app-shell')).toHaveLength(1);
+    });
+
+    it('при закрытии дожидается начатой записи без повторного сохранения', async () => {
+        let finish!: () => void;
+        const pending = new Promise<void>(resolve => { finish = resolve; });
+        const save = vi.spyOn(store, 'set').mockImplementationOnce(async () => { await pending; return 'saved'; });
+        button('[data-action="load-demo"]').click();
+        await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+        const closed = vi.fn();
+        const closing = dispose!().then(closed);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(closed).not.toHaveBeenCalled();
+        finish();
+        await closing;
+        expect(closed).toHaveBeenCalledOnce();
+        expect(save).toHaveBeenCalledOnce();
+    });
+
     it('сохраняет черновик ника при выборе другой коллекции до отправки формы', async () => {
         await startWithTwoCollections();
         const field = () => root.querySelector<HTMLInputElement>('#profile-input')!;
@@ -438,10 +477,11 @@ describe('карточки импорта и восстановление выб
 
 /** Создаёт новый экземпляр приложения с переданным хранилищем коллекций. */
 function startApp(collections = new MemoryCollectionStore()): void {
+    void dispose?.();
     document.body.innerHTML = '<div id="app"></div>';
     root = document.querySelector<HTMLElement>('#app')!;
     store = collections;
-    mountApp(root, { demo: demoSource, shikimori: source }, store, selections);
+    dispose = mountApp(root, { demo: demoSource, shikimori: source }, store, selections);
 }
 
 async function startWithTwoCollections(): Promise<void> {

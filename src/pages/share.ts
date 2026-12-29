@@ -1,3 +1,4 @@
+import type { Preferences } from '../storage/preferences';
 import type { Collection } from '../entities/collection/model';
 import type { PopularityById } from '../entities/collection/popularity';
 import type { ResultViewData } from '../features/collection/result-view-data';
@@ -13,7 +14,11 @@ import shareStyles from './share.css?inline';
 /** Отложенная страница живёт до закрытия приложения, редактор — до смены данных или экрана. */
 export class SharePage {
     private readonly drafts = new ShareDrafts();
-    private readonly preferences = new SharePreferences();
+    private readonly preferences: SharePreferences;
+
+    constructor(preferences: Preferences) {
+        this.preferences = new SharePreferences(preferences);
+    }
 
     forget(id: string): void {
         this.drafts.forget(id);
@@ -43,6 +48,7 @@ export class SharePage {
 }
 
 class CollageDetail implements PageWidget {
+    readonly kind = 'widget';
     readonly id = 'collage-top';
 
     constructor(private readonly data: ShareViewData, private readonly draft: ShareDraft,

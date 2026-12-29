@@ -1,3 +1,4 @@
+import type { Preferences } from '../storage/preferences';
 import type { Collection } from '../entities/collection/model';
 import type { PopularityById } from '../entities/collection/popularity';
 import type { ResultViewData } from '../features/collection/result-view-data';
@@ -13,12 +14,12 @@ export class ShareScreen {
 
   constructor(private readonly load = () => import('../pages/share')) {}
 
-  async open(refresh: () => void): Promise<void> {
+  async open(refresh: () => void, preferences: Preferences): Promise<void> {
     if (this.editor || this.status === 'loading') return;
     this.status = 'loading';
     try {
       const { SharePage } = await this.load();
-      this.editor = new SharePage();
+      this.editor = new SharePage(preferences);
       this.status = 'idle';
     } catch {
       this.status = 'failed';

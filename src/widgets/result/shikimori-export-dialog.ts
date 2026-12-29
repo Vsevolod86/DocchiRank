@@ -1,3 +1,4 @@
+import { Preferences } from '../../storage/preferences';
 import { INTERFACE_TIMING } from '../../config/interface';
 import { tagRanking } from '../../entities/collection/genres';
 import type { Collection, Score } from '../../entities/collection/model';
@@ -13,11 +14,10 @@ import { renderStatusMessage } from '../../shared/ui/status-message';
 import { normalizeShikimoriProfilePaste, renderShikimoriProfileField } from '../shikimori/profile-field';
 
 const downloadNoticeKey = 'docchirank.shikimori-download-notice-seen';
-let noticeShownWithoutStorage = false;
 
 /** Подготавливает обновлённую выгрузку и ссылки для проверенного профиля. */
 export function openShikimoriExportDialog(collection: Collection, grades: ReadonlyMap<string, Score>,
-    source: Pick<ListMetadataSource, 'lookupProfile' | 'loadExport'>): void {
+    source: Pick<ListMetadataSource, 'lookupProfile' | 'loadExport'>, signal: AbortSignal, preferences: Preferences): void {
     const dialog = document.createElement('dialog');
     dialog.className = 'shikimori-export-dialog';
     dialog.setAttribute('aria-labelledby', 'shikimori-export-heading');
@@ -288,7 +288,7 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         event.preventDefault();
         if (!dialog.open || downloadTimer !== null || !prepared) return;
         const pending = prepared;
-        if (!shouldShowDownloadNotice()) {
+        if (!shouldShowDownloadNotice(preferences)) {
             downloadPreparedFile(pending);
             return;
         }
@@ -300,6 +300,7 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         }, INTERFACE_TIMING.downloadNoticeMs);
     });
     showTemporaryDialog(dialog, {
+        signal,
         closeButton: dialog.querySelector<HTMLButtonElement>('[data-close-export]')!,
         onClose() {
             clearPendingDownload();
@@ -345,15 +346,9 @@ function setLinkTarget(link: HTMLAnchorElement, target: string | null): void {
 }
 
 /** Показывает уведомление при первом скачивании, затем применяет вероятность повторного показа. */
-function shouldShowDownloadNotice(): boolean {
-    if (noticeShownWithoutStorage) return Math.random() < INTERFACE_TIMING.downloadNoticeRepeatChance;
-    try {
-        const storage = window.localStorage;
-        if (storage.getItem(downloadNoticeKey) === '1') return Math.random() < INTERFACE_TIMING.downloadNoticeRepeatChance;
-        storage.setItem(downloadNoticeKey, '1');
-    } catch {
-        noticeShownWithoutStorage = true;
-    }
+function shouldShowDownloadNotice(preferences: Preferences): boolean {
+    if (preferences.seen(downloadNoticeKey)) return Math.random() < INTERFACE_TIMING.downloadNoticeRepeatChance;
+    preferences.write(downloadNoticeKey, '1');
     return true;
 }
 

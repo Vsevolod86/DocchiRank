@@ -9,6 +9,20 @@ import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { resultTableCells } from './result-table-cells';
 
+/** Раскрывает оценку и переводит фокус из статистики на строку рейтинга. */
+export function showResultRow(content: HTMLElement, workId: string): void {
+    const row = content.querySelector<HTMLElement>(`[data-ordered-id="${CSS.escape(workId)}"]`);
+    if (!row) return;
+    const group = row.closest<HTMLElement>('[data-result-body]');
+    if (group?.hidden) {
+        const toggle = content.querySelector<HTMLButtonElement>(`[data-result-fold="${group.dataset.resultBody}"]`);
+        if (toggle) setResultSectionExpanded(content, toggle, true);
+    }
+    row.tabIndex = -1;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'center', inline: 'nearest' });
+}
+
 const ratingDescriptions: Record<Score, string> = {
     1: 'Хуже некуда',
     2: 'Ужасно',

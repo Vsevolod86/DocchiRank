@@ -12,6 +12,20 @@ export interface ResumeOptions {
 
 /** Отдельно отслеживает запись каждой коллекции и последний указатель продолжения. */
 export class SelectionPersistence {
+  private readonly writes = new Set<Promise<unknown>>();
+
+  /** Закрытие приложения ждёт уже начатые операции, включая обновление указателя. */
+  async flush(): Promise<void> {
+    await Promise.allSettled(this.writes);
+  }
+
+  private track<T>(operation: Promise<T>): Promise<T> {
+    this.writes.add(operation);
+    const done = () => this.writes.delete(operation);
+    void operation.then(done, done);
+    return operation;
+  }
+
   private saveSequence = 0;
   private selectionSequence = 0;
   private resumeId: string | null;
@@ -53,7 +67,11 @@ export class SelectionPersistence {
   }
 
   /** Удаляет сохранение и переключает быстрый доступ, если он указывал на удалённую запись. */
-  async remove(id: string): Promise<string | null> {
+  remove(id: string): Promise<string | null> {
+    return this.track(this.removeSaved(id));
+  }
+
+  private async removeSaved(id: string): Promise<string | null> {
     const result = await this.store.remove(id);
     if (result === 'conflict') return 'Сохранение изменилось в другой вкладке. Обнови страницу и проверь его перед удалением.';
     if (result === 'failed') return 'Не удалось удалить сохранение. Попробуй ещё раз.';
@@ -76,10 +94,14 @@ export class SelectionPersistence {
   }
 
   /** Возвращает ошибку актуальной записи или undefined, если уведомление не нужно. */
-  async save(collection: Collection): Promise<string | null | undefined> {
+  save(collection: Collection): Promise<string | null | undefined> {
+    return this.track(this.write(collection));
+  }
+
+  private async write(collection: Collection): Promise<string | null | undefined> {
     const id = collection.id;
     const write = this.store.set(collection);
-    if (collection.profile.source === 'demo') return;
+    if (collection.profile.source === 'demo') { await write; return; }
     const ticket = ++this.saveSequence;
     this.pendingSaves.set(id, ticket);
     const result = await write;

@@ -18,7 +18,7 @@ export function demoSharePage(collection: Collection, retry: string): PageView {
     </section>`,
     panel: null,
     details: [{
-      id: 'demo-preview', markup: JSON.stringify(collection.orderedIds),
+      kind: 'html', id: 'demo-preview', markup: JSON.stringify(collection.orderedIds),
       replace(slot) {
         const works = indexWorks(collection.works);
         const items = collection.orderedIds.map((id, index) => {
@@ -35,12 +35,13 @@ export function demoSharePage(collection: Collection, retry: string): PageView {
         }
         const boxes = drawTop(ctx, { layout: 'list', heading: 'Мой топ аниме', tag: '', author: '', items }, palettes[0]);
         const button = slot.querySelector('button')!;
-        button.onclick = () => canvas.toBlob(blob => { if (blob) downloadBlob('DocchiRank.png', blob); });
+        button.onclick = () => canvas.toBlob(blob => { if (blob && button.isConnected) downloadBlob('DocchiRank.png', blob); });
         void Promise.allSettled(items.map(async (item, index) => {
           if (!item.cover) return;
           const image = new Image();
           image.src = item.cover;
           await image.decode();
+          if (!canvas.isConnected) return;
           const { x, y, w, h } = boxes[index]!;
           ctx.drawImage(image, x, y, w, h);
         })).then(() => { button.disabled = false; });

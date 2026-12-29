@@ -15,6 +15,12 @@ export class ResultWidgets {
   private chart: ObservedElement | null = null;
   private table: ObservedElement | null = null;
 
+  dispose(): void {
+    this.chart?.observer.disconnect();
+    this.table?.observer.disconnect();
+    this.chart = this.table = null;
+  }
+
   /** Переподключает наблюдателей только при замене или снятии соответствующего участка. */
   update(content: HTMLElement, panel: HTMLElement, editor: RatingEditorControls | null): void {
     if (editor) syncRatingEditor(panel, editor);

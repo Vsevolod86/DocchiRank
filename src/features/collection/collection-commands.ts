@@ -1,3 +1,6 @@
+import { selectWork, toggleVisibleSelection } from '../selection/selection';
+import type { DisplayFilters } from '../selection/filters';
+import type { ComparisonScenario } from './comparison-scenarios';
 import { RATING_DEFAULTS } from '../../config/ratings';
 import { beginComparison, comparisonView, trimComparisonArchive, updateComparisonSelection } from '../../entities/collection/comparison';
 import type { Collection, Score } from '../../entities/collection/model';
@@ -18,6 +21,12 @@ export interface CollectionView {
   comparisonConflict: { answer: Relation; eventIds: string[]; message: string } | null;
   ratingEditor: { center: number; method: 'manual' | 'uniform' | 'bell'; error: string | null };
 }
+
+export type CommandResult = 'data' | 'view' | 'none' | 'error';
+
+export type RatingChange =
+  | { type: 'method'; method: CollectionView['ratingEditor']['method'] }
+  | { type: 'center'; center: number };
 
 /** Управляет активной коллекцией, сессией и оценками независимо от DOM. */
 export class CollectionCommands {
@@ -87,31 +96,40 @@ export class CollectionCommands {
     return true;
   }
 
+  setSelected(id: string, selected: boolean): CommandResult {
+    if (!this.active || this.active.selectedIds.includes(id) === selected) return 'none';
+    return selectWork(this.active, id, selected) ? 'data' : 'none';
+  }
+
+  toggleVisible(filters: DisplayFilters, scenario: ComparisonScenario): CommandResult {
+    return this.active && toggleVisibleSelection(this.active, filters, scenario, this.state.popularity) ? 'data' : 'none';
+  }
+
   /** Запускает сравнение с нуля или пересмотр выбранного места. */
-  startComparison(reviewId?: string): boolean {
+  startComparison(reviewId?: string): CommandResult {
     const collection = this.active;
-    if (!collection) return false;
+    if (!collection || reviewId && !collection.orderedIds.includes(reviewId)) return 'none';
 
     try {
       this.applyComparison(beginComparison(collection, reviewId ? 'review' : 'new', reviewId ? [reviewId] : undefined));
-      return true;
+      return 'data';
     } catch (error) {
       this.state.comparisonError = error instanceof Error ? error.message : 'Не удалось начать сравнение.';
-      return false;
+      return 'error';
     }
   }
 
-  /** Применяет изменённый набор при продолжении, возвращая null, если применять нечего. */
-  resumeComparison(): boolean | null {
-    if (!this.active) return null;
+  /** Применяет изменённый набор при продолжении, возвращая none, если применять нечего. */
+  resumeComparison(): CommandResult {
+    if (!this.active) return 'none';
     try {
       const updated = updateComparisonSelection(this.active);
-      if (updated === this.active) return null;
+      if (updated === this.active) return 'none';
       this.applyComparison(updated);
-      return true;
+      return 'data';
     } catch (error) {
       this.state.comparisonError = error instanceof Error ? error.message : 'Не удалось применить набор.';
-      return false;
+      return 'error';
     }
   }
 
@@ -131,7 +149,7 @@ export class CollectionCommands {
   }
 
   /** Применяет ответ к текущему вопросу или предлагает согласовать пересмотр. */
-  answer(side: Answer): boolean {
+  answer(side: Answer): CommandResult {
     const revision = this.state.comparisonRevision;
     if (!revision) return this.changeComparison(engine => engine.answer(side));
 
@@ -144,76 +162,77 @@ export class CollectionCommands {
         return result;
       });
     }
-    return false;
+    return 'none';
   }
 
   /** После подтверждения применяет ответ вместе с пересмотром связанных решений. */
-  confirmRevision(): boolean {
+  confirmRevision(): CommandResult {
     const revision = this.state.comparisonRevision;
     const conflict = this.state.comparisonConflict;
-    return Boolean(revision && conflict && this.changeComparison(engine => engine.revise(revision.eventId, conflict.answer, true)));
+    return revision && conflict ? this.changeComparison(engine => engine.revise(revision.eventId, conflict.answer, true)) : 'none';
   }
 
   /** Отменяет последнее действие текущего цикла. */
-  undo(): boolean { return this.changeComparison(engine => engine.undo()); }
+  undo(): CommandResult { return this.changeComparison(engine => engine.undo()); }
 
   /** Изменяет способ распределения оценок или центр колокола. */
-  changeRating(field: string, input: string): boolean {
-    const collection = this.active;
+  changeRating(change: RatingChange): CommandResult {
     const view = this.state.sorting;
-    if (!collection || view?.status !== 'complete') return false;
-
-    const groups = view.orderedGroups;
+    if (!this.active || this.active.ratingTransition || view?.status !== 'complete') return 'none';
     const editor = this.state.ratingEditor;
+    const wasError = editor.error !== null;
     editor.error = null;
     try {
-      if (field === 'rating-method') {
-        if (input === 'manual') editor.method = 'manual';
-        else if (input === 'uniform' || input === 'bell') {
-          return this.applyRatings(presetRatingCutoffs(groups, input, editor.center), input);
+      if (change.type === 'method') {
+        if (change.method === editor.method) return wasError ? 'view' : 'none';
+        if (change.method !== 'manual') {
+          return this.applyRatings(presetRatingCutoffs(view.orderedGroups, change.method, editor.center), change.method);
         }
-      } else if (field === 'rating-center') {
-        const center = Number(input);
+        editor.method = 'manual';
+      } else {
+        const { center } = change;
         if (!Number.isFinite(center) || center < 1 || center > 10) throw new Error('Центр распределения должен быть от 1 до 10.');
+        if (center === editor.center) return wasError ? 'view' : 'none';
         editor.center = center;
-        if (editor.method === 'bell') return this.applyRatings(presetRatingCutoffs(groups, 'bell', center), 'bell');
+        if (editor.method === 'bell') return this.applyRatings(presetRatingCutoffs(view.orderedGroups, 'bell', center), 'bell');
       }
+      return 'view';
     } catch (error) {
       editor.error = error instanceof Error ? error.message : 'Не удалось изменить оценку.';
+      return 'error';
     }
-    return false;
   }
 
   /** Переносит начало оценки к границе между группами, включая пустые диапазоны. */
-  moveRatingBoundary(score: number, position: number): boolean {
+  moveRatingBoundary(score: number, position: number): CommandResult {
     const collection = this.active;
     const view = this.state.sorting;
-    if (!collection || view?.status !== 'complete' || collection.ratingTransition || !validRating(score) || score === 10) return false;
+    if (!collection || view?.status !== 'complete' || collection.ratingTransition || !validRating(score) || score === 10) return 'none';
 
     const groups = view.orderedGroups;
     const threshold = (score + 1) as RatingThreshold;
     this.state.ratingEditor.error = null;
     try {
       const existing = scaleToCutoffs(groups, collection.ratings);
-      if (existing?.[threshold] === position) return false;
+      if (existing?.[threshold] === position) return 'none';
       const cutoffs = existing ?? fixedRatingCutoffs(groups, score);
       return this.applyRatings(moveRatingCutoff(groups, cutoffs, threshold, position), 'manual');
     } catch (error) {
       this.state.ratingEditor.error = error instanceof Error ? error.message : 'Не удалось переместить границу оценки.';
-      return false;
+      return 'error';
     }
   }
 
   /** Переназначает оценки тайтлов из предупреждения, сохраняя остальные баллы. */
-  reevaluateRatings(): boolean {
+  reevaluateRatings(): CommandResult {
     const collection = this.active;
     const view = this.state.sorting;
     const transition = collection?.ratingTransition;
-    if (!collection || !transition || view?.status !== 'complete') return false;
+    if (!collection || !transition || view?.status !== 'complete') return 'none';
 
     const { conflict, affectedIds } = reconcileRatings(view.orderedGroups, collection.ratings, transition);
-    if (!conflict) return false;
-    return this.settleRatings({ scores: transition.scores, changedIds: affectedIds });
+    if (!conflict) return 'none';
+    return this.settleRatings({ scores: transition.scores, changedIds: affectedIds }) ? 'data' : 'none';
   }
 
   /** Открывает изменённое сравнение и согласовывает оценки с новым порядком. */
@@ -226,17 +245,17 @@ export class CollectionCommands {
   }
 
   /** Применяет результат команды движка вместе с согласованным порядком и оценками. */
-  private changeComparison(change: (engine: PairwiseSorterEngine) => MutationResult): boolean {
+  private changeComparison(change: (engine: PairwiseSorterEngine) => MutationResult): CommandResult {
     const collection = this.active;
     const view = this.state.sorting;
-    if (!collection || !this.engine || !view) return false;
+    if (!collection || !this.engine || !view) return 'none';
     try {
       const previousGrades = !collection.ratingTransition && collection.ratings.topScore !== null && view.status === 'complete'
         ? ratingAssignments(view.orderedGroups, collection.ratings) : null;
       const result = change(this.engine);
       if (!result.ok) {
         this.state.comparisonError = result.conflict?.message ?? 'Это действие сейчас недоступно.';
-        return false;
+        return result.conflict ? 'view' : 'error';
       }
       collection.session = this.engine.getState();
       if (collection.archivedSessions) {
@@ -251,19 +270,19 @@ export class CollectionCommands {
       this.clearRevision();
       this.state.ratingEditor.method = 'manual';
       this.settleRatings();
-      return true;
+      return 'data';
     } catch (error) {
       this.state.comparisonError = error instanceof Error ? error.message : 'Не удалось применить ответ.';
-      return false;
+      return 'error';
     }
   }
 
   /** Применяет шкалу по стабильным опорам и задаёт способ её отображения. */
-  private applyRatings(cutoffs: RatingCutoffs, method: CollectionView['ratingEditor']['method']): boolean {
-    if (!this.active || !this.state.sorting || this.active.ratingTransition) return false;
+  private applyRatings(cutoffs: RatingCutoffs, method: CollectionView['ratingEditor']['method']): CommandResult {
+    if (!this.active || !this.state.sorting || this.active.ratingTransition) return 'none';
     this.active.ratings = scaleFromCutoffs(this.state.sorting.orderedGroups, cutoffs);
     this.state.ratingEditor.method = method;
-    return true;
+    return 'data';
   }
 
   /** Завершает перенос оценок после сортировки, после назначения новых оценок. */

@@ -10,13 +10,13 @@ export function importPage(options: ImportViewOptions, backup: Readonly<BackupPr
     footer: '<p>DocchiRank объединяет японский вопрос <i lang="ja-Latn">docchi?</i> («что из двух?») и английское слово <i lang="en">rank</i> («место в рейтинге»).</p>',
     details: [
       {
-        id: 'resume-controls', markup: resumeControls(options),
+        kind: 'html', id: 'resume-controls', markup: resumeControls(options),
         replace(slot, markup) {
           slot.innerHTML = markup;
           slot.closest('.resume-panel')!.classList.toggle('unavailable', options.collections.length === 0);
         },
       },
-      { id: 'backup-feedback', markup: backupFeedback(backup, options.collections), replace: replaceBackupFeedback },
+      { kind: 'html', id: 'backup-feedback', markup: backupFeedback(backup, options.collections), replace: replaceBackupFeedback },
     ],
     panel: null,
   };

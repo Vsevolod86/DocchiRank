@@ -7,6 +7,7 @@ export interface SidePanelView {
 
 /** Разметка отдельного участка страницы и его способ обновления. */
 interface MarkupDetail {
+  kind: 'html';
   id: string;
   markup: string;
   replace?: (slot: HTMLElement, markup: string, panel: HTMLElement) => void;
@@ -14,6 +15,7 @@ interface MarkupDetail {
 
 /** Данные виджета остаются у владельца. Снятие происходит до замены разметки и панели. */
 export interface PageWidget {
+  kind: 'widget';
   id: string;
   matches(previous: PageWidget): boolean;
   mount(slot: HTMLElement, panel: HTMLElement): () => void;
@@ -25,8 +27,8 @@ export type PageDetail = MarkupDetail | PageWidget;
 export interface PageView {
   content: string;
   footer?: string;
-  mobileStatistics?: string;
-  mobileDistribution?: string;
+  mobileStatistics?: () => string;
+  mobileDistribution?: () => string;
   details: PageDetail[];
   panel: SidePanelView | null;
 }

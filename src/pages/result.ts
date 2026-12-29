@@ -29,9 +29,19 @@ export function resultPage(collection: Collection, { data, shareIcon, statistics
   const { collapsedGroups } = panel.settings;
   const transition = data.transition;
   const conflict = transition?.conflict;
-  const distribution = data.complete && !conflict ? ratingEditorContent(data.grades, editor) : undefined;
-  const statistics = data.complete ? ratingStatisticsContent(index, data, collapsedGroups, statisticsTop) : undefined;
-  const table = data.groups.length > 0 ? resultTables(index, collection.media, displayFields, data) : renderEmptyState('Размещённых произведений пока нет.');
+  const { sections } = panel;
+  const ranking = [collection.works, collection.entries, data.groups, collection.ratings,
+    collection.ratingTransition, data.complete, data.editable];
+  const distribution = data.complete && !conflict ? () => sections.distribution.render(
+    [...ranking, editor.center, editor.method, editor.error], () => ratingEditorContent(data.grades, editor),
+  ) : undefined;
+  const statistics = data.complete ? () => sections.statistics.render([
+    ...ranking, statisticsTop, collapsedGroups.ratingChart, collapsedGroups.statisticsTop,
+    collapsedGroups.moreGenres, collapsedGroups.moreThemes,
+  ], () => ratingStatisticsContent(index, data, collapsedGroups, statisticsTop)) : undefined;
+  const table = sections.table.render([...ranking, collection.media, ...Object.values(displayFields)], () =>
+    data.groups.length > 0 ? resultTables(index, collection.media, displayFields, data)
+      : renderEmptyState('Размещённых произведений пока нет.'));
   const exportControl = collection.profile.source === 'demo'
     ? null : shikimoriExportButton(!feedback.comparisonConflict && canExportShikimori(collection, data));
   const shareButton = shareIcon
@@ -43,26 +53,26 @@ export function resultPage(collection: Collection, { data, shareIcon, statistics
     ...(statistics ? { mobileStatistics: statistics } : {}),
     details: [
       {
-        id: 'result-table-section',
+        kind: 'html', id: 'result-table-section',
         markup: table,
         replace: replaceResultTables,
       },
       {
-        id: 'result-rating-conflict',
+        kind: 'html', id: 'result-rating-conflict',
         markup: conflict ? ratingReevaluationDialog(index.worksById, conflict, transition.affectedIds) : '',
         replace: replaceRatingReevaluationDialog,
       },
       ...(exportControl === null ? [] : [
-        { id: 'result-shikimori-export', markup: shareButton + exportControl },
-        { id: 'result-shikimori-export-bottom', markup: exportControl },
+        { kind: 'html' as const, id: 'result-shikimori-export', markup: shareButton + exportControl },
+        { kind: 'html' as const, id: 'result-shikimori-export-bottom', markup: exportControl },
       ]),
     ],
     panel: {
       className: 'filter-panel result-panel',
       label: 'Настройки результата',
       sections: {
-        ...(distribution ? { distribution: ratingEditor(distribution, collapsedGroups.distribution) } : {}),
-        ...(statistics ? { statistics: ratingStatistics(statistics, collapsedGroups.statistics) } : {}),
+        ...(distribution ? { distribution: ratingEditor(collapsedGroups.distribution ? '' : distribution(), collapsedGroups.distribution) } : {}),
+        ...(statistics ? { statistics: ratingStatistics(collapsedGroups.statistics ? '' : statistics(), collapsedGroups.statistics) } : {}),
         ...comparisonSections(collection, panel, index.worksById),
       },
     },

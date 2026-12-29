@@ -41,6 +41,7 @@ interface ImportCallbacks {
 
 /** Выполняет импорт списка и отменяемую подгрузку метаданных. */
 export class ListImport {
+  private disposed = false;
   private controller: AbortController | null = null;
   private refreshId: string | null = null;
   private state: ImportStatus = {
@@ -69,15 +70,20 @@ export class ListImport {
   /** Обновляет сообщение, сохраняя состояние последнего импорта. */
   setMessage(message: string): void { this.state.message = message; }
 
+  /** Закрывает сценарий, включая источники, которые не поддерживают отмену. */
+  dispose(): void {
+    this.disposed = true;
+    this.controller?.abort();
+    this.controller = null;
+  }
+
   /** Отменяет текущую сетевую операцию. */
   cancel(): void { this.controller?.abort(); }
 
   /** Восстанавливает демонстрацию из памяти или создаёт её из исходного набора. */
-  async loadDemo(): Promise<Collection> {
-    const snapshot = await this.sources.demo.load('demo');
-    const demo = this.store.get('demo') ?? createCollection(snapshot, snapshot.entries.map(entry => entry.workId), 'demo');
-    void this.store.set(demo);
-    return demo;
+  async loadDemo(signal: AbortSignal): Promise<Collection> {
+    const snapshot = await this.sources.demo.load('demo', { signal });
+    return this.store.get('demo') ?? createCollection(snapshot, snapshot.entries.map(entry => entry.workId), 'demo');
   }
 
   /** Загружает новый профиль или обновляет явно переданную текущую коллекцию. */
@@ -124,7 +130,9 @@ export class ListImport {
     const message = method === 'file' ? 'Читаю JSON-файл…' : '';
     const options = this.start(method, message, method !== 'file');
     try {
-      await this.applyImportedList(await read(options), refresh);
+      const snapshot = await read(options);
+      if (this.disposed || options.signal?.aborted) return;
+      await this.applyImportedList(snapshot, refresh);
     } catch (error) {
       this.state.message = '';
       if (error instanceof ImportError && error.code === 'cancelled') this.state.message = error.message;
@@ -169,7 +177,7 @@ export class ListImport {
   /** Дополняет импортированный или восстановленный список, сохраняя успешно загруженные пакеты. */
   async enrichCollection(scope: 'all' | 'missing-tags' | 'ranking-tags' = 'all'): Promise<void> {
     const current = this.callbacks.currentCollection();
-    if (!current || current.profile.source === 'demo' || this.state.loading) return;
+    if (this.disposed || !current || current.profile.source === 'demo' || this.state.loading) return;
 
     const ranked = scope === 'ranking-tags' ? new Set(current.orderedIds) : null;
     const works = scope === 'all' ? current.works : current.works.filter(work =>
@@ -181,6 +189,7 @@ export class ListImport {
     const options = this.start('metadata', 'Подгружаю сведения о тайтлах…', true);
     try {
       const result = await this.sources.shikimori.enrich(input, options);
+      if (this.disposed) return;
       const updated = mergeImportedList(current, result.snapshot);
       this.callbacks.apply(updated, 'update');
       await this.callbacks.save(updated);
@@ -221,7 +230,7 @@ export class ListImport {
     this.state.loading = false;
     this.state.cancellable = false;
     this.controller = null;
-    this.callbacks.onChange('finish');
+    if (!this.disposed) this.callbacks.onChange('finish');
   }
 }
 

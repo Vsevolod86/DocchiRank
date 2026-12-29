@@ -6,6 +6,7 @@ import { MemoryCollectionStore } from '../storage/collection-store';
 import { mountApp } from './mount-app';
 
 let root: HTMLElement;
+let dispose: ReturnType<typeof mountApp> | undefined;
 let store: MemoryCollectionStore;
 
 beforeEach(async () => {
@@ -32,18 +33,47 @@ beforeEach(async () => {
   fixture.works[0]!.themes = [school];
   fixture.works[1]!.themes = [school];
   fixture.works[3]!.themes = [mythology];
-  mountApp(root, { demo: { load: async () => structuredClone(fixture) }, shikimori: new ShikimoriSource() }, store);
+  dispose = mountApp(root, { demo: { load: async () => structuredClone(fixture) }, shikimori: new ShikimoriSource() }, store);
   button('[data-action="load-demo"]').click();
   await vi.waitFor(() => { expect(cardIds()).toHaveLength(5); });
   button('[data-action="reset-filters"]').click();
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await dispose?.();
+  dispose = undefined;
   vi.restoreAllMocks();
   document.body.innerHTML = '';
 });
 
 describe('выбор групп и карточек', () => {
+  it('игнорирует подмену ID, повторное значение и действия другого экрана', () => {
+    const save = vi.spyOn(store, 'set');
+    const field = root.querySelector<HTMLInputElement>('[name="anime"]')!;
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    field.value = 'missing';
+    field.click();
+    const action = button('[data-action="select-all"]');
+    action.dataset.action = 'answer';
+    action.dataset.answer = 'left';
+    action.click();
+    expect(save).not.toHaveBeenCalled();
+    expect(root.querySelector('[data-selection-heading]')).not.toBeNull();
+  });
+
+  it('передаёт на запись только изменения отметок, старт сессии и ответ', () => {
+    const save = vi.spyOn(store, 'set');
+    button('[data-panel-group="filters"]').click();
+    expect(save).not.toHaveBeenCalled();
+    root.querySelector<HTMLInputElement>('[name="anime"]')!.click();
+    expect(save).toHaveBeenCalledTimes(1);
+    button('[data-action="select-all"]').click();
+    expect(save).toHaveBeenCalledTimes(2);
+    button('[data-action="start-comparison"]').click();
+    expect(save).toHaveBeenCalledTimes(3);
+    button('[data-action="answer"][data-answer="left"]').click();
+    expect(save).toHaveBeenCalledTimes(4);
+  });
   it('открывает набор с заданными фильтрами и сохраняет сворачивание после обновления экрана', async () => {
     button('[data-screen="import"]').click();
     button('[data-action="load-demo"]').click();

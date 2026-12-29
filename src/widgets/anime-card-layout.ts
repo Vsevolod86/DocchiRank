@@ -1,7 +1,7 @@
 const hoverCardSelector = '.large .comparison-carousel, .large .anime-choice:not([data-carousel-work])';
 
 /** Отделяет наведение на обложку от наведения на подпись, включая прокрутку под курсором. */
-export function bindAnimeCardCoverHover(container: HTMLElement): void {
+export function bindAnimeCardCoverHover(container: HTMLElement): () => void {
   const document = container.ownerDocument;
   const view = document.defaultView;
   let hover: { card: HTMLElement; x: number; y: number } | undefined;
@@ -11,6 +11,8 @@ export function bindAnimeCardCoverHover(container: HTMLElement): void {
   container.addEventListener('pointerleave', event => {
     if (event.pointerType === 'mouse' && event.target === hover?.card) clearHover();
   }, true);
+
+  return clearHover;
 
   /** Запоминает положение мыши внутри текущей карточки. */
   function trackPointer(event: PointerEvent): void {

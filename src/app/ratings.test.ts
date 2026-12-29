@@ -16,8 +16,12 @@ import { BrowserSelectionStore } from '../storage/selection-store';
 import { parseCollectionBackup, serializeCollectionBackup } from '../storage/collection-backup';
 import { mountApp } from './mount-app';
 import { ShareScreen } from './share-screen';
+import * as tables from '../widgets/result/result-table';
+import * as statistics from '../widgets/result/rating-statistics';
+import * as journal from '../widgets/comparison-history/history-view';
 
 let root: HTMLElement;
+let dispose: ReturnType<typeof mountApp> | undefined;
 let store: BrowserCollectionStore;
 let database: IDBFactory;
 let persisted: Promise<unknown> | undefined;
@@ -47,7 +51,9 @@ beforeEach(async () => {
     await startApp();
 });
 
-afterEach(() => {
+afterEach(async () => {
+    await dispose?.();
+    dispose = undefined;
     vi.useRealTimers();
     localStorage.removeItem('docchirank.rating-distribution-opened');
     localStorage.removeItem('docchirank.rating-center-used');
@@ -86,6 +92,45 @@ function toggleFilter(group: 'kind' | 'era' | 'popularity' | 'genre' | 'theme', 
 }
 
 describe('границы оценок результата', () => {
+    it('переиспользует таблицу, статистику и открытую историю при переключении настроек', () => {
+        const table = vi.spyOn(tables, 'resultTables');
+        const stats = vi.spyOn(statistics, 'ratingStatisticsContent');
+        const history = vi.spyOn(journal, 'historyPanel');
+        button('[data-panel-group="history"]').click();
+        table.mockClear();
+        stats.mockClear();
+        history.mockClear();
+        for (let i = 0; i < 20; i++) button('[data-panel-group="settings"]').click();
+        expect(table).not.toHaveBeenCalled();
+        expect(stats).not.toHaveBeenCalled();
+        expect(history).not.toHaveBeenCalled();
+        change('rating-method', 'uniform');
+        expect(table).toHaveBeenCalledOnce();
+        expect(stats).toHaveBeenCalledOnce();
+        expect(history).not.toHaveBeenCalled();
+    });
+
+    it('откладывает свёрнутую статистику до открытия мобильного окна', () => {
+        const stats = vi.spyOn(statistics, 'ratingStatisticsContent');
+        button('[data-panel-group="statistics"]').click();
+        change('rating-method', 'uniform');
+        expect(stats).not.toHaveBeenCalled();
+        button('[data-action="open-statistics"]').click();
+        expect(stats).toHaveBeenCalledOnce();
+    });
+
+    it('записывает стартовые оценки и изменение по одному разу, сохраняя таблицу при сворачивании', async () => {
+        await persisted;
+        expect(store.set).toHaveBeenCalledTimes(1);
+        const table = root.querySelector('[data-ordered-result]');
+        expect(table).not.toBeNull();
+        button('[data-panel-group="history"]').click();
+        button('[data-panel-group="statistics"]').click();
+        expect(root.querySelector('[data-ordered-result]')).toBe(table);
+        expect(store.set).toHaveBeenCalledTimes(1);
+        change('rating-method', 'uniform');
+        expect(store.set).toHaveBeenCalledTimes(2);
+    });
     it('восстанавливает все шесть форматов после перехода в другой рейтинг с теми же тайтлами', async () => {
         await persisted;
         const second = { ...store.get('ratings')!, id: 'another', name: 'Другой рейтинг' };
@@ -1869,9 +1914,10 @@ describe('границы оценок результата', () => {
         collection.orderedIds = engine.getView().orderedGroups.flat();
         collection.ratings = { topScore: null, boundaries: [] };
         expect(await store.set(collection)).toBe('saved');
+        await dispose?.();
         document.body.innerHTML = '<div id="app"></div>';
         root = document.querySelector<HTMLElement>('#app')!;
-        mountApp(root, { demo: demoSource, shikimori: { load: vi.fn(), enrich: vi.fn(), lookupProfile, loadExport } }, store);
+        dispose = mountApp(root, { demo: demoSource, shikimori: { load: vi.fn(), enrich: vi.fn(), lookupProfile, loadExport } }, store);
         button('[data-action="resume-selection"]').click();
         button('[data-screen="result"]').click();
         expect(root.querySelector('h1')!.textContent).toBe('Промежуточный рейтинг');
@@ -1956,13 +2002,14 @@ describe('границы оценок результата', () => {
 
 /** Восстанавливает сохранённую коллекцию без сети в новом экземпляре приложения. */
 async function startApp(enrich: ListMetadataSource['enrich'] = vi.fn(), share?: ShareScreen): Promise<void> {
+    await dispose?.();
     await persisted;
     document.body.innerHTML = '<div id="app"></div>';
     root = document.querySelector<HTMLElement>('#app')!;
     store = await BrowserCollectionStore.open(database);
     const save = store.set.bind(store);
     vi.spyOn(store, 'set').mockImplementation(collection => persisted = save(collection));
-    mountApp(root, { demo: demoSource, shikimori: { load: vi.fn(), enrich, lookupProfile, loadExport } }, store, new BrowserSelectionStore(storage), share);
+    dispose = mountApp(root, { demo: demoSource, shikimori: { load: vi.fn(), enrich, lookupProfile, loadExport } }, store, new BrowserSelectionStore(storage), share);
     root.querySelector<HTMLButtonElement>('[data-action="resume-selection"]')?.click();
     await vi.waitFor(() => { expect(root.querySelector('.result-table')).not.toBeNull(); });
 }

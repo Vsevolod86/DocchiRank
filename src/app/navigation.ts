@@ -38,11 +38,12 @@ export class AppNavigation {
     }
 
     /** Открывает пересмотр из сравнения или результата и запоминает предыдущий шаг. */
-    openRevision(eventId: string): void {
-        if (this.current !== 'comparison' && this.current !== 'result') return;
-        if (!this.commands.openRevision(eventId)) return;
+    openRevision(eventId: string): boolean {
+        if (this.current !== 'comparison' && this.current !== 'result') return false;
+        if (!this.commands.openRevision(eventId)) return false;
         this.revisionOrigin = this.current;
         this.show('comparison');
+        return true;
     }
 
     /** Закрывает пересмотр и возвращает шаг, который был открыт до него. */

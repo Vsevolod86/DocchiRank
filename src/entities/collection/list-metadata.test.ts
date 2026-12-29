@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { mergeAnimeMetadata } from './anime-metadata';
+import { mergeListMetadata } from './list-metadata';
 import { parseShikimoriExport } from '../../integrations/shikimori-json';
 
 it('дополняет поля по ID без изменения названий, статусов и личных оценок из файла', () => {
@@ -13,7 +13,7 @@ it('дополняет поля по ID без изменения названи
     id: String(id), name: 'From API', russian: 'Название API', coverUrl: 'https://example.com/cover.jpg',
     communityScore: 8.56, completedCount: 42, releaseDate: '2003', themes: [{ id: '40', name: 'Психологическое' }], url: `https://shikimori.io/animes/${id}-canonical`,
   }));
-  const result = mergeAnimeMetadata(source, details);
+  const result = mergeListMetadata(source, details);
   expect(result.entries).toEqual(source.entries);
   expect(result.profile).toEqual(source.profile);
   expect(result.works[0]).toMatchObject({ name: 'From file', russian: 'Из файла', communityScore: 8.56, coverUrl: details[1]!.coverUrl, url: details[1]!.url });

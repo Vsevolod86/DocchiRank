@@ -1,6 +1,6 @@
 import { POPULARITY_SETTINGS } from '../../config/classification';
-import countsByYear from '../../config/popularity-counts.json';
-import type { Work, WorkId } from './model';
+import countsByYear from '../../catalog/popularity-counts.json';
+import type { Work, WorkId } from '../work/model';
 
 /** Взвешенный перцентиль охвата от 0 до 100 и его категория. */
 export interface Popularity {

@@ -1,7 +1,8 @@
+import { changeCounts, topScoreChanges } from '../../features/rating/chart-data';
 import { title } from '../../entities/work/presentation';
 import type { WorkIndex } from '../../entities/work/work-index';
-import type { RatingChange, ResultViewData } from '../../features/collection/result-view-data';
-import { scorePairs, topRatedTags } from '../../features/collection/result-view-data';
+import type { RatingChange, ResultViewData } from '../../features/rating/result-view-data';
+import { scorePairs, topRatedTags } from '../../features/rating/result-view-data';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { panelGroupToggle, panelSection, type PanelGroup } from '../panel-group-toggle';
 import { renderSelect } from '../../shared/ui/select';
@@ -15,15 +16,6 @@ export const statisticsTops = [
 ] as const;
 
 export type StatisticsTop = typeof statisticsTops[number]['value'];
-
-const buckets = [
-    { change: -2, label: '≤-2', description: 'Снизились на 2 и больше' },
-    { change: -1, label: '-1', description: 'Снизились на 1' },
-    { change: 0, label: '0', description: 'Без изменений' },
-    { change: 1, label: '+1', description: 'Выросли на 1' },
-    { change: 2, label: '≥+2', description: 'Выросли на 2 и больше' },
-    { change: 'new', label: 'Без оценки', description: 'Раньше без оценки' },
-] as const satisfies readonly { change: RatingChange; label: string; description: string }[];
 
 /** Оборачивает статистику в сворачиваемую секцию боковой панели. */
 export function ratingStatistics(content: string, collapsed: boolean): string {
@@ -53,8 +45,7 @@ export function ratingStatisticsContent(index: WorkIndex, data: ResultViewData, 
 
     /** При равной разнице баллов сохраняет итоговый порядок тайтлов. */
     function topChanges(direction: 1 | -1): string {
-        const top = pairs.filter(item => direction * item.delta > 0)
-            .sort((a, b) => direction * (b.delta - a.delta)).slice(0, 5);
+        const top = topScoreChanges(pairs, direction);
         if (!top.length) return `<p class="small muted">${direction === 1 ? 'Ни одна оценка не выросла.' : 'Ни одна оценка не снизилась.'}</p>`;
         return `<ol class="rating-movers">${top.map(({ work, before, after, delta }) => `<li>
             <button type="button" class="rating-mover-link" data-action="show-result-row" data-work-id="${escapeHtml(work.id)}" title="Показать в рейтинге">
@@ -87,9 +78,7 @@ function movement(before: number, after: number, delta: number, prefix = ''): st
 
 /** Строит столбики с общей шкалой и текстовыми подписями для всех категорий. */
 function ratingChangeChart(changes: ReadonlyMap<string, RatingChange>): string {
-    const counts = new Map<RatingChange, number>();
-    for (const change of changes.values()) counts.set(change, (counts.get(change) ?? 0) + 1);
-    const bars = buckets.map(bucket => ({ ...bucket, count: counts.get(bucket.change) ?? 0 }));
+    const bars = changeCounts(changes);
     const description = bars.map(bar => `${bar.description}: ${bar.count}`).join(', ');
     return renderBarChart({
         className: 'rating-change-chart', bars, description: `Изменения оценок, число тайтлов. ${description}`,

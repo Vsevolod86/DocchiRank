@@ -1,6 +1,6 @@
-import type { Work } from '../../entities/collection/model';
-import { ERAS } from '../../entities/collection/popularity';
-import { matchesPopularity, matchesWork, type KindFilter, type WorkFilters } from '../../entities/work/filters';
+import type { Work } from '../../entities/work/model';
+import { ERAS } from '../../entities/classification/popularity';
+import { matchesPopularity, matchesWork, type KindFilter, type WorkFilters } from '../../entities/classification/filters';
 import type { CollagePreset } from './collage-formats';
 import { presetGroup, type ClassifiedTitle } from './collage-presets';
 

@@ -1,8 +1,8 @@
 import { tagRanking } from '../../entities/collection/genres';
 import type { TagRanking } from '../../entities/collection/genres';
 import type { Collection } from '../../entities/collection/model';
-import type { CollectionCommands } from '../../features/collection/collection-commands';
-import { mergeRankingSource, openTagRanking, openGeneralRanking } from '../../features/collection/genre-rankings';
+import type { CollectionCommands } from '../../features/comparison/collection-commands';
+import { mergeRankingSource, openTagRanking, openGeneralRanking } from '../../features/selection/genre-rankings';
 import type { ListImport } from '../../features/import-list/list-import';
 import { createDisplayFilters, cycleDisplayFilter, toggleFilterGroup, withScoreBound } from '../../features/selection/filters';
 import { selectionDetails } from '../../features/selection/selection';
@@ -13,8 +13,7 @@ import type { CollectionStore } from '../../storage/collection-store';
 import type { AppRenderer } from '../app-renderer';
 import { type AppNavigation, navigationAvailability, screenFromAttribute } from '../navigation';
 import { LIST_SORTS } from '../../features/selection/list-order';
-import { COMPARISON_SCENARIOS } from '../../features/collection/comparison-scenarios';
-import type { ComparisonScenario } from '../../features/collection/comparison-scenarios';
+import { COMPARISON_SCENARIOS, type ComparisonScenario } from '../../features/selection/comparison-scenarios';
 import type { ScreenPreferences } from '../state';
 
 interface SelectionContext {

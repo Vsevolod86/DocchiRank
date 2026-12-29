@@ -1,11 +1,12 @@
-import { classifyTitles } from '../../entities/collection/classification';
+import { classifyTitles } from '../../entities/classification/classification';
 import { tagRanking } from '../../entities/collection/genres';
-import type { Collection, WorkTag } from '../../entities/collection/model';
-import type { PopularityById } from '../../entities/collection/popularity';
-import { unknownKind } from '../../entities/work/filters';
+import type { Collection } from '../../entities/collection/model';
+import type { WorkTag } from '../../entities/work/model';
+import type { PopularityById } from '../../entities/classification/popularity';
+import { unknownKind } from '../../entities/classification/filters';
 import { title } from '../../entities/work/presentation';
 import { indexWorks } from '../../entities/work/work-index';
-import type { ResultViewData } from '../collection/result-view-data';
+import type { ResultViewData } from '../rating/result-view-data';
 
 /** Оценки и места относятся ко всему рейтингу, независимо от фильтров редактора. */
 export function shareViewData(collection: Collection, result: Pick<ResultViewData, 'groups' | 'grades'>,

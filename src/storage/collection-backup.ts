@@ -1,7 +1,9 @@
 import { SORTING_SETTINGS } from '../config/sorting';
 import { validateSourceSnapshot } from '../entities/collection/collection';
-import type { Collection, RatingScale, RatingTransition, Score } from '../entities/collection/model';
-import { RATING_THRESHOLDS, scaleToCutoffs } from '../entities/collection/ratings';
+import type { Collection } from '../entities/collection/model';
+import type { RatingScale, RatingTransition } from '../entities/rating/model';
+import type { Score } from '../entities/work/list-entry';
+import { RATING_THRESHOLDS, scaleToCutoffs } from '../entities/rating/ratings';
 import { PairwiseSorterEngine } from '../entities/sorting/engine';
 import { storedSortingSession } from '../entities/sorting/session';
 import type { SortingSession, StoredSortingSession } from '../entities/sorting/session';

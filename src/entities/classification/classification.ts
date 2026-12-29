@@ -1,10 +1,11 @@
 import { indexWorks, type WorksById } from '../work/work-index';
 import { CLASSIFICATION_SETTINGS } from '../../config/classification';
-import catalogData from '../../config/community-scores.json?raw';
-import { smoothedTagScore } from './genres';
-import type { Collection, Score, WorkId } from './model';
+import catalogData from '../../catalog/community-scores.json?raw';
+import { smoothedTagScore } from './tag-score';
+import type { Score } from '../work/list-entry';
+import type { ListMedia, Work, WorkId } from '../work/model';
 import { popularityById, type Popularity } from './popularity';
-import { validateScore } from './ratings';
+import { validateScore } from '../rating/ratings';
 
 export type ScoreLevel = 'low' | 'normal' | 'high';
 
@@ -37,7 +38,7 @@ interface RatedTitle {
 
 /** Классифицирует текущий рейтинг по итоговым баллам DocchiRank до фильтрации коллажей. */
 export function classifyTitles(
-    { works, orderedIds, media = 'anime' }: Pick<Collection, 'works' | 'orderedIds'> & Partial<Pick<Collection, 'media'>>,
+    { works, orderedIds, media = 'anime' }: { works: readonly Work[]; orderedIds: readonly WorkId[]; media?: ListMedia },
     grades: Readonly<Record<WorkId, Score>>,
     popularity = popularityById(works), worksById = indexWorks(works),
 ): ReadonlyMap<WorkId, TitleClassification> {

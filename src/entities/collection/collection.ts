@@ -1,4 +1,6 @@
-import type { WorkId, Collection, SourceSnapshot } from './model';
+import type { WorkId } from '../work/model';
+import type { Collection } from './model';
+import type { SourceSnapshot } from './list';
 
 /** Создаёт независимую коллекцию, отклоняя повторные ID и несогласованные ссылки. */
 export function createCollection(source: SourceSnapshot, selectedIds: readonly WorkId[], id: string): Collection {

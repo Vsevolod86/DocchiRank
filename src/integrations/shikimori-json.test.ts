@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCollection } from '../entities/collection/collection';
-import { LIST_STATUSES } from '../entities/collection/model';
+import { LIST_STATUSES } from '../entities/work/list-entry';
 import { mergeImportedList } from '../entities/collection/reimport';
 import { ImportError } from './shikimori-data';
 import { parseShikimoriExport, updateShikimoriExport } from './shikimori-json';

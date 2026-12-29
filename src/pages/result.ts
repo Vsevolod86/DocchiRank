@@ -2,8 +2,8 @@ import { createWorkIndex } from '../entities/work/work-index';
 import { renderEmptyState } from '../shared/ui/status-message';
 import type { WorkDisplayFields } from '../entities/work/presentation';
 import type { Collection } from '../entities/collection/model';
-import type { CollectionView } from '../features/collection/collection-commands';
-import { canExportShikimori, type ResultViewData } from '../features/collection/result-view-data';
+import type { RatingEditor } from '../features/rating/rating-commands';
+import { canExportShikimori, type ResultViewData } from '../features/rating/result-view-data';
 import { ratingEditor, ratingEditorContent, ratingReevaluationDialog, replaceRatingReevaluationDialog } from '../widgets/result/rating-editor';
 import { ratingStatisticsContent, ratingStatistics, type StatisticsTop } from '../widgets/result/rating-statistics';
 import { replaceResultTables, resultTables } from '../widgets/result/result-table';
@@ -19,7 +19,7 @@ interface ResultPageOptions {
   statisticsTop: StatisticsTop;
   displayFields: Readonly<WorkDisplayFields>;
   feedback: Parameters<typeof resultView>[1];
-  editor: CollectionView['ratingEditor'];
+  editor: RatingEditor;
   panel: ComparisonPanelOptions;
 }
 

@@ -1,4 +1,4 @@
-import type { WorkFilters } from '../../entities/work/filters';
+import type { WorkFilters } from '../../entities/classification/filters';
 import type { CollageLayout } from './collage-formats';
 import type { TierLetter } from './tier-list';
 

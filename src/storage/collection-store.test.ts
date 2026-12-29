@@ -1,4 +1,4 @@
-import { scaleFromCutoffs } from '../entities/collection/ratings';
+import { scaleFromCutoffs } from '../entities/rating/ratings';
 import { describe, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { createCollection } from '../entities/collection/collection';
@@ -9,7 +9,7 @@ import type { Item } from '../entities/sorting/session';
 import { BACKUP_SCHEMA_VERSION } from './backup';
 import { BrowserCollectionStore, MemoryCollectionStore } from './collection-store';
 import { parseCollectionBackup, serializeCollectionBackup } from './collection-backup';
-import { openCollectionDatabase, writeCollectionRecord } from './collection-database';
+import { deleteCollectionRecord, openCollectionDatabase, writeCollectionRecord } from './collection-database';
 
 it('изолирует коллекции по ID и возвращает отдельные копии', () => {
   const collection = createCollection({
@@ -97,6 +97,65 @@ describe('постоянные коллекции и резервная копи
     expect(restored.get('first')!.name).toBe('Profile');
     expect(restored.get('second')).toBeNull();
     expect(await store.set(changed)).toBe('saved');
+  });
+
+  it('открывает рабочую копию в памяти, если браузер запрещает доступ к indexedDB', async () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
+    Object.defineProperty(globalThis, 'indexedDB', {
+      configurable: true, get() { throw new DOMException('Доступ запрещён', 'SecurityError'); },
+    });
+    try {
+      const store = await BrowserCollectionStore.open();
+      const value = collection('temporary');
+      expect(await store.set(value)).toBe('failed');
+      expect(store.get(value.id)?.selectedIds).toEqual(value.selectedIds);
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'indexedDB', original);
+      else Reflect.deleteProperty(globalThis, 'indexedDB');
+    }
+  });
+
+  it('загружает исправные записи по обе стороны от повреждённой и несовместимых', async () => {
+    const factory = new IDBFactory();
+    const database = await openCollectionDatabase(factory);
+    const record = (id: string) => {
+      const value = collection(id);
+      const engine = new PairwiseSorterEngine({ known: [], pending: items() });
+      engine.answer('left');
+      setSession(value, engine);
+      return { ...JSON.parse(serializeCollectionBackup(value)), revision: crypto.randomUUID() };
+    };
+    const broken = record('broken');
+    broken.collection.session.history[0].leftId = 'missing';
+    const future = record('future');
+    future.schemaVersion++;
+    const algorithm = record('algorithm');
+    algorithm.collection.session.algorithmVersion++;
+    const archive = record('archive');
+    archive.collection.archivedSessions = [{ ...archive.collection.session, sessionId: 'old', schemaVersion: 999 }];
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction('collections', 'readwrite');
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error);
+      const records = transaction.objectStore('collections');
+      for (const item of [record('a'), broken, future, algorithm, archive, record('z')]) records.put(item);
+    });
+
+    const restored = await BrowserCollectionStore.open(factory);
+    expect(restored.list().map(item => item.id)).toEqual(['a', 'z']);
+    expect(await restored.set(restored.get('z')!)).toBe('saved');
+    for (const item of [future, algorithm, archive]) {
+      const id = item.collection.id;
+      expect(await writeCollectionRecord(database, collection(id), item.revision), id).toBe('failed');
+      expect(await deleteCollectionRecord(database, id, item.revision), id).toBe('failed');
+      const saved = await new Promise<unknown>((resolve, reject) => {
+        const request = database.transaction('collections').objectStore('collections').get(id);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      expect(saved).toEqual(item);
+    }
+    database.close();
   });
 
   it('принимает текущие записи с UUID и пропускает записи со слишком длинным журналом или числовой ревизией', async () => {

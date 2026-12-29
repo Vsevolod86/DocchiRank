@@ -2,7 +2,7 @@ import { ResultSections } from '../pages/result-sections';
 import { Preferences } from '../storage/preferences';
 import type { Collection } from '../entities/collection/model';
 import { COVER_PLACEHOLDER } from '../entities/work/cover';
-import { CollectionCommands } from '../features/collection/collection-commands';
+import { CollectionCommands } from '../features/comparison/collection-commands';
 import type { ImportSources } from '../features/import-list/list-import';
 import { SelectionPersistence } from '../features/selection/selection-persistence';
 import { preventSelectionOnTextHighlight } from '../widgets/selection/selection-view';
@@ -230,4 +230,3 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     await persistence.flush();
   };
 }
-

@@ -1,12 +1,13 @@
 import { selectWork, toggleVisibleSelection } from '../selection/selection';
 import type { DisplayFilters } from '../selection/filters';
-import type { ComparisonScenario } from './comparison-scenarios';
+import type { ComparisonScenario } from '../selection/comparison-scenarios';
 import { RATING_DEFAULTS } from '../../config/ratings';
 import { beginComparison, comparisonView, trimComparisonArchive, updateComparisonSelection } from '../../entities/collection/comparison';
-import type { Collection, Score } from '../../entities/collection/model';
-import { popularityById, type PopularityById } from '../../entities/collection/popularity';
-import { fixedRatingCutoffs, moveRatingCutoff, presetRatingCutoffs, ratingAssignments, reconcileRatings, scaleFromCutoffs, scaleToCutoffs } from '../../entities/collection/ratings';
-import type { RatingCutoffs, RatingThreshold } from '../../entities/collection/ratings';
+import type { Collection } from '../../entities/collection/model';
+import type { CommandResult } from '../command-result';
+import { RatingCommands, type RatingChange, type RatingEditor } from '../rating/rating-commands';
+import { popularityById, type PopularityById } from '../../entities/classification/popularity';
+import { ratingAssignments } from '../../entities/rating/ratings';
 import { PairwiseSorterEngine } from '../../entities/sorting/engine';
 import { isRelation } from '../../entities/sorting/journal';
 import type { Relation } from '../../entities/sorting/relations';
@@ -19,14 +20,8 @@ export interface CollectionView {
   comparisonError: string | null;
   comparisonRevision: { eventId: string; leftId: string; rightId: string; previousAnswer: Relation } | null;
   comparisonConflict: { answer: Relation; eventIds: string[]; message: string } | null;
-  ratingEditor: { center: number; method: 'manual' | 'uniform' | 'bell'; error: string | null };
+  ratingEditor: RatingEditor;
 }
-
-export type CommandResult = 'data' | 'view' | 'none' | 'error';
-
-export type RatingChange =
-  | { type: 'method'; method: CollectionView['ratingEditor']['method'] }
-  | { type: 'center'; center: number };
 
 /** Управляет активной коллекцией, сессией и оценками независимо от DOM. */
 export class CollectionCommands {
@@ -68,7 +63,7 @@ export class CollectionCommands {
     this.clearRevision();
     this.state.ratingEditor.error = null;
     this.state.ratingEditor.method = 'manual';
-    return this.settleRatings();
+    return this.ratings()?.settleRatings() ?? false;
   }
 
   /** Закрывает удалённую коллекцию и очищает состояние её сессии. */
@@ -88,12 +83,7 @@ export class CollectionCommands {
     const collection = this.active;
     if (view?.status !== 'complete' || !collection || this.openedResults.has(collection.id)) return false;
     this.openedResults.add(collection.id);
-    if (collection.ratings.topScore !== null || collection.ratingTransition) return false;
-    const { center, preset } = RATING_DEFAULTS;
-    this.state.ratingEditor.center = center;
-    this.state.ratingEditor.method = preset;
-    collection.ratings = scaleFromCutoffs(view.orderedGroups, presetRatingCutoffs(view.orderedGroups, preset, center));
-    return true;
+    return this.ratings()?.initialize() ?? false;
   }
 
   setSelected(id: string, selected: boolean): CommandResult {
@@ -175,64 +165,21 @@ export class CollectionCommands {
   /** Отменяет последнее действие текущего цикла. */
   undo(): CommandResult { return this.changeComparison(engine => engine.undo()); }
 
-  /** Изменяет способ распределения оценок или центр колокола. */
+  private ratings(): RatingCommands | null {
+    return this.active && this.state.sorting
+      ? new RatingCommands(this.active, this.state.sorting, this.state.ratingEditor) : null;
+  }
+
   changeRating(change: RatingChange): CommandResult {
-    const view = this.state.sorting;
-    if (!this.active || this.active.ratingTransition || view?.status !== 'complete') return 'none';
-    const editor = this.state.ratingEditor;
-    const wasError = editor.error !== null;
-    editor.error = null;
-    try {
-      if (change.type === 'method') {
-        if (change.method === editor.method) return wasError ? 'view' : 'none';
-        if (change.method !== 'manual') {
-          return this.applyRatings(presetRatingCutoffs(view.orderedGroups, change.method, editor.center), change.method);
-        }
-        editor.method = 'manual';
-      } else {
-        const { center } = change;
-        if (!Number.isFinite(center) || center < 1 || center > 10) throw new Error('Центр распределения должен быть от 1 до 10.');
-        if (center === editor.center) return wasError ? 'view' : 'none';
-        editor.center = center;
-        if (editor.method === 'bell') return this.applyRatings(presetRatingCutoffs(view.orderedGroups, 'bell', center), 'bell');
-      }
-      return 'view';
-    } catch (error) {
-      editor.error = error instanceof Error ? error.message : 'Не удалось изменить оценку.';
-      return 'error';
-    }
+    return this.ratings()?.changeRating(change) ?? 'none';
   }
 
-  /** Переносит начало оценки к границе между группами, включая пустые диапазоны. */
   moveRatingBoundary(score: number, position: number): CommandResult {
-    const collection = this.active;
-    const view = this.state.sorting;
-    if (!collection || view?.status !== 'complete' || collection.ratingTransition || !validRating(score) || score === 10) return 'none';
-
-    const groups = view.orderedGroups;
-    const threshold = (score + 1) as RatingThreshold;
-    this.state.ratingEditor.error = null;
-    try {
-      const existing = scaleToCutoffs(groups, collection.ratings);
-      if (existing?.[threshold] === position) return 'none';
-      const cutoffs = existing ?? fixedRatingCutoffs(groups, score);
-      return this.applyRatings(moveRatingCutoff(groups, cutoffs, threshold, position), 'manual');
-    } catch (error) {
-      this.state.ratingEditor.error = error instanceof Error ? error.message : 'Не удалось переместить границу оценки.';
-      return 'error';
-    }
+    return this.ratings()?.moveRatingBoundary(score, position) ?? 'none';
   }
 
-  /** Переназначает оценки тайтлов из предупреждения, сохраняя остальные баллы. */
   reevaluateRatings(): CommandResult {
-    const collection = this.active;
-    const view = this.state.sorting;
-    const transition = collection?.ratingTransition;
-    if (!collection || !transition || view?.status !== 'complete') return 'none';
-
-    const { conflict, affectedIds } = reconcileRatings(view.orderedGroups, collection.ratings, transition);
-    if (!conflict) return 'none';
-    return this.settleRatings({ scores: transition.scores, changedIds: affectedIds }) ? 'data' : 'none';
+    return this.ratings()?.reevaluateRatings() ?? 'none';
   }
 
   /** Открывает изменённое сравнение и согласовывает оценки с новым порядком. */
@@ -241,7 +188,7 @@ export class CollectionCommands {
     this.clearRevision();
     this.state.ratingEditor.error = null;
     this.state.ratingEditor.method = 'manual';
-    this.settleRatings();
+    this.ratings()?.settleRatings();
   }
 
   /** Применяет результат команды движка вместе с согласованным порядком и оценками. */
@@ -269,35 +216,12 @@ export class CollectionCommands {
       }
       this.clearRevision();
       this.state.ratingEditor.method = 'manual';
-      this.settleRatings();
+      this.ratings()?.settleRatings();
       return 'data';
     } catch (error) {
       this.state.comparisonError = error instanceof Error ? error.message : 'Не удалось применить ответ.';
       return 'error';
     }
-  }
-
-  /** Применяет шкалу по стабильным опорам и задаёт способ её отображения. */
-  private applyRatings(cutoffs: RatingCutoffs, method: CollectionView['ratingEditor']['method']): CommandResult {
-    if (!this.active || !this.state.sorting || this.active.ratingTransition) return 'none';
-    this.active.ratings = scaleFromCutoffs(this.state.sorting.orderedGroups, cutoffs);
-    this.state.ratingEditor.method = method;
-    return 'data';
-  }
-
-  /** Завершает перенос оценок после сортировки, после назначения новых оценок. */
-  private settleRatings(transition = this.active?.ratingTransition): boolean {
-    const view = this.state.sorting;
-    if (!this.active || !transition || view?.status !== 'complete') return false;
-    const resolved = reconcileRatings(view.orderedGroups, this.active.ratings, transition);
-    if (resolved.conflict) return false;
-    this.active.ratings = resolved.scale;
-    delete this.active.ratingTransition;
-    if (resolved.usedDefaultPreset) {
-      this.state.ratingEditor.method = RATING_DEFAULTS.preset;
-      this.state.ratingEditor.center = RATING_DEFAULTS.center;
-    }
-    return true;
   }
 
   /** Убирает выбранную для пересмотра пару и связанное с ней сообщение. */
@@ -323,9 +247,4 @@ export function oppositeAnswer(answer: Answer): Answer {
   if (answer === 'left') return 'right';
   if (answer === 'right') return 'left';
   return answer;
-}
-
-/** Принимает только целые оценки шкалы 1–10. */
-function validRating(value: number): value is Score {
-  return Number.isInteger(value) && value >= 1 && value <= 10;
 }

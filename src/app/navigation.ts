@@ -1,7 +1,7 @@
 import { canStartComparison } from '../entities/collection/comparison';
 import type { Collection } from '../entities/collection/model';
-import type { CollectionCommands } from '../features/collection/collection-commands';
-import type { ComparisonScenario } from '../features/collection/comparison-scenarios';
+import type { CollectionCommands } from '../features/comparison/collection-commands';
+import type { ComparisonScenario } from '../features/selection/comparison-scenarios';
 
 export type Screen = 'import' | 'selection' | 'comparison' | 'result' | 'share';
 

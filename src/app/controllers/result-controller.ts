@@ -1,7 +1,8 @@
 import type { Preferences } from '../../storage/preferences';
 import { statisticsTops } from '../../widgets/result/rating-statistics';
-import type { CollectionCommands, RatingChange } from '../../features/collection/collection-commands';
-import { canExportShikimori, resultViewData } from '../../features/collection/result-view-data';
+import type { CollectionCommands } from '../../features/comparison/collection-commands';
+import type { RatingChange } from '../../features/rating/rating-commands';
+import { canExportShikimori, resultViewData } from '../../features/rating/result-view-data';
 import type { ImportSources } from '../../features/import-list/list-import';
 import { bindResultRatingControls } from '../../widgets/result/rating-divider-drag';
 import { openShikimoriExportDialog } from '../../widgets/result/shikimori-export-dialog';

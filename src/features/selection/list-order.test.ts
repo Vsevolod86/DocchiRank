@@ -1,6 +1,7 @@
 import { indexWorks } from '../../entities/work/work-index';
 import { describe, expect, it } from 'vitest';
-import type { ListStatus, Score, SourceSnapshot } from '../../entities/collection/model';
+import type { ListStatus, Score } from '../../entities/work/list-entry';
+import type { SourceSnapshot } from '../../entities/collection/list';
 import { sortEntries } from './list-order';
 import type { ListSort } from './list-order';
 

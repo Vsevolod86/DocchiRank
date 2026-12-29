@@ -1,9 +1,9 @@
-import type { CollectionView } from '../../features/collection/collection-commands';
+import type { RatingEditor } from '../../features/rating/rating-commands';
 import { observeRatingChart } from './rating-chart';
 import { syncRatingEditor } from './rating-editor';
 import { observeResultTitles } from './result-table';
 
-export type RatingEditorControls = Pick<CollectionView['ratingEditor'], 'method' | 'center'>;
+export type RatingEditorControls = Pick<RatingEditor, 'method' | 'center'>;
 
 interface ObservedElement {
   element: HTMLElement;

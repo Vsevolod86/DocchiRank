@@ -1,7 +1,7 @@
 import type { Preferences } from '../storage/preferences';
 import type { Collection } from '../entities/collection/model';
-import type { PopularityById } from '../entities/collection/popularity';
-import type { ResultViewData } from '../features/collection/result-view-data';
+import type { PopularityById } from '../entities/classification/popularity';
+import type { ResultViewData } from '../features/rating/result-view-data';
 import { ShareDrafts, type ShareDraft } from '../features/share/share-drafts';
 import { sameShareData, shareViewData, type ShareViewData } from '../features/share/share-view-data';
 import { mountCollageEditor } from '../widgets/share/collage-editor';

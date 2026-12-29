@@ -1,8 +1,9 @@
-import type { Work, Collection } from '../../entities/collection/model';
+import type { Work } from '../../entities/work/model';
+import type { Collection } from '../../entities/collection/model';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
-import { checkpointAnswers, recentAnswers } from '../../entities/sorting/checkpoint';
-import { activeActions, effectiveAnswers, isRelation } from '../../entities/sorting/journal';
+import { sessionAnswers, recentAnswers } from '../../entities/sorting/checkpoint';
+import { isRelation } from '../../entities/sorting/journal';
 import type { SortingEvent } from '../../entities/sorting/session';
 import { cover } from '../../entities/work/cover';
 import type { WorksById } from '../../entities/work/work-index';
@@ -28,11 +29,8 @@ export function historyPanel(collection: Collection, { collapsed, answers, revis
 
 /** Показывает действующие решения всех сессий коллекции от новых к старым. */
 function comparisonHistory(collection: Collection, answers: readonly SortingEvent[], revisionOpen: boolean, works: WorksById): string {
-    const archived = (collection.archivedSessions ?? []).map(({ sessionId, checkpoint, history }) => {
-        const actions = activeActions(history, checkpoint?.sequence);
-        const answers = effectiveAnswers(actions, checkpointAnswers(sessionId, checkpoint));
-        return recentAnswers([...answers.values()], checkpoint);
-    });
+    const archived = (collection.archivedSessions ?? []).map(session =>
+        recentAnswers(sessionAnswers(session), session.checkpoint));
     const sessions = [answers, ...archived.reverse()];
     return sessions.map((answers, index) => {
         const current = index === 0;

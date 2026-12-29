@@ -1,10 +1,10 @@
 import { renderIcon } from '../../shared/ui/icon';
 import { scoreText, title, type WorkDisplayFields } from '../../entities/work/presentation';
-import { compareReleaseDates } from '../../entities/collection/anime-metadata';
-import { RATING_THRESHOLDS } from '../../entities/collection/ratings';
+import { resultRows } from '../../features/rating/result-rows';
 import type { WorkIndex } from '../../entities/work/work-index';
-import type { ListMedia, Score } from '../../entities/collection/model';
-import type { ResultViewData } from '../../features/collection/result-view-data';
+import type { ListMedia } from '../../entities/work/model';
+import type { Score } from '../../entities/work/list-entry';
+import type { ResultViewData } from '../../features/rating/result-view-data';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { resultTableCells } from './result-table-cells';
@@ -36,35 +36,18 @@ const ratingDescriptions: Record<Score, string> = {
     10: 'Эпик вин!',
 };
 
-interface ResultRank {
-    ids: string[];
-    rank: number;
-    position: number;
-    score: Score | null;
-}
-
-interface ResultSection { score: Score | null; ranks: ResultRank[] }
-
 /** Показывает рейтинг в одной таблице с отдельными строками границ оценок. */
-export function resultTables(index: WorkIndex, media: ListMedia, fields: Readonly<WorkDisplayFields>, { groups, complete, editable, grades, changes }: ResultViewData): string {
+export function resultTables(index: WorkIndex, media: ListMedia, fields: Readonly<WorkDisplayFields>, data: ResultViewData): string {
+    const { complete, editable, grades, changes } = data;
     const { worksById: works, entriesByWorkId: entries } = index;
-    let position = 0;
-    const ranks = groups.map((ids, index) => {
-        const ordered = ids.length > 1 ? [...ids].sort((left, right) => compareReleaseDates(works.get(left)!, works.get(right)!)) : ids;
-        const row = { ids: ordered, rank: index + 1, position, score: grades[ids[0]!] ?? null };
-        position += ids.length;
-        return row;
-    });
-    const sections = resultSections(ranks, editable);
+    const sections = resultRows(works, data);
     const showTitles = fields.russianTitle || fields.originalTitle || fields.status;
     const columns = 4 + Number(showTitles) + Number(fields.communityScore) + Number(fields.userScore);
-    let boundary = 0;
     return `<div class="ordered-result" data-ordered-result><div class="result-table-wrap" data-result-scroll tabindex="0" role="region" aria-label="Таблица рейтинга"><table class="result-table">
       <thead><tr><th scope="col" class="result-number-column">№</th><th scope="col" class="result-cover-column"><span class="visually-hidden">Обложка</span></th>${showTitles ? '<th scope="col" class="result-title-column">Название</th>' : ''}${fields.userScore ? '<th scope="col" class="result-score-column">Старая</th>' : ''}<th scope="col" class="result-new-score-column">Новая</th>${fields.communityScore ? '<th scope="col" class="result-community-column">Shikimori</th>' : ''}<th scope="col" class="result-review-column"><span class="visually-hidden">Пересмотреть место</span></th></tr></thead>
-      ${sections.map(({ score, ranks }, index) => {
+      ${sections.map(({ score, ranks, boundary }, index) => {
         const key = editable ? String(score ?? 'unrated') : `section-${index}`;
         const heading = ratingHeading(score, boundary, columns, key, ranks.length > 0, editable);
-        boundary += ranks.reduce((count, row) => count + row.ids.length, 0);
         return heading + ranks.map(({ ids, rank, position }) => `<tbody class="result-rank-group" data-result-body="${key}" data-rating-position="${position}">${ids.map((id, index) => {
             const anime = works.get(id)!;
             const entry = entries.get(id)!;
@@ -83,17 +66,6 @@ export function resultTables(index: WorkIndex, media: ListMedia, fields: Readonl
         }).join('')}</tbody>`).join('');
     }).join('')}
     </table></div></div>`;
-}
-
-/** Добавляет пустые оценки на завершённом рейтинге и сохраняет порядок промежуточных строк. */
-function resultSections(ranks: ResultRank[], editable: boolean): ResultSection[] {
-    const sections: ResultSection[] = editable ? [...RATING_THRESHOLDS, 1 as const].map(score => ({ score, ranks: [] })) : [];
-    for (const rank of ranks) {
-        const section = editable ? sections.find(item => item.score === rank.score) : sections.at(-1);
-        if (section?.score === rank.score) section.ranks.push(rank);
-        else sections.push({ score: rank.score, ranks: [rank] });
-    }
-    return sections;
 }
 
 /** Показывает ручку границы и отдельное управление сворачиванием занятых оценок. */

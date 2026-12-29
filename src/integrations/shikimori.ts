@@ -1,6 +1,7 @@
 import { SHIKIMORI_REQUESTS } from '../config/shikimori';
-import type { ListMedia, Profile, SourceSnapshot } from '../entities/collection/model';
-import { mergeAnimeMetadata } from '../entities/collection/anime-metadata';
+import type { ListMedia } from '../entities/work/model';
+import type { Profile, SourceSnapshot } from '../entities/collection/list';
+import { mergeListMetadata } from '../entities/collection/list-metadata';
 import { validateSourceSnapshot } from '../entities/collection/collection';
 import type { ListMetadataSource, ImportOptions, ImportProgress, ListLoadOptions, MetadataResult } from './list-source';
 import { cancelledImport, collectShikimoriList, ImportError, invalidResponse, parseProfile, parseProfileInput, parseWorkPage, SHIKIMORI_ORIGIN, SHIKIMORI_TARGET_TYPE, shikimoriExportPath } from './shikimori-data';
@@ -67,7 +68,7 @@ export class ShikimoriSource implements ListMetadataSource {
         }, options, { stage: 'metadata', loaded: offset, total: source.works.length });
         const metadata = parseWorkPage(response, media);
         if (new Set(metadata.map(anime => anime.id)).size !== metadata.length || metadata.some(anime => !ids.includes(anime.id))) throw invalidResponse();
-        snapshot = mergeAnimeMetadata(snapshot, metadata);
+        snapshot = mergeListMetadata(snapshot, metadata);
         matched += metadata.length;
         options.onProgress?.({ stage: 'metadata', loaded: offset + ids.length, total: source.works.length });
       }

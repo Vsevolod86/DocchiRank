@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ListMedia, SourceSnapshot } from '../entities/collection/model';
+import type { ListMedia } from '../entities/work/model';
+import type { SourceSnapshot } from '../entities/collection/list';
 import { ShikimoriSource } from './shikimori';
 
 const profile = { id: 1, nickname: 'morr', url: 'https://shikimori.io/morr' };

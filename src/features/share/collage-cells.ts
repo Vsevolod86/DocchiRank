@@ -1,4 +1,4 @@
-import type { WorkTagKind } from '../../entities/collection/model';
+import type { WorkTagKind } from '../../entities/work/model';
 import { categoryCoverOptions } from './category-covers';
 import type { TopImage } from './collage-formats';
 import type { ClassifiedTitle } from './collage-presets';

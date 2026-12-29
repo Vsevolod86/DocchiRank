@@ -1,6 +1,7 @@
 import { cover } from '../../entities/work/cover';
 import { displayTitles, scoreText, statusText, type WorkDisplayFields } from '../../entities/work/presentation';
-import type { ListEntry, ListMedia, Work } from '../../entities/collection/model';
+import type { ListEntry } from '../../entities/work/list-entry';
+import type { ListMedia, Work } from '../../entities/work/model';
 import { escapeHtml } from '../../shared/lib/escape-html';
 
 /** Ячейки результата со ссылкой в заголовке и отдельным столбцом старой оценки. */

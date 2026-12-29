@@ -1,5 +1,5 @@
-import { tagOptions, workTags } from '../../entities/collection/genres';
-import type { WorkTagKind } from '../../entities/collection/model';
+import { tagOptions, workTags } from '../../entities/work/tags';
+import type { WorkTagKind } from '../../entities/work/model';
 import type { ShareTitle } from './share-view-data';
 import type { ShareDraft } from './share-drafts';
 import { categoryCoverOptions } from './category-covers';

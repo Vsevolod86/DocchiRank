@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it } from 'vitest';
-import { LIST_KINDS, type Work } from '../entities/collection/model';
-import type { Popularity } from '../entities/collection/popularity';
-import type { WorkFilterGroup } from '../entities/work/filters';
+import { LIST_KINDS, type Work } from '../entities/work/model';
+import type { Popularity } from '../entities/classification/popularity';
+import type { WorkFilterGroup } from '../entities/classification/filters';
 import { createDisplayFilters, visibleEntries } from '../features/selection/filters';
 import { filterCollageTitles } from '../features/share/collage-selection';
 import { bindCollageFilters, collageFilters, readCollageFilters, updateCollageFilters } from './share/collage-filters';

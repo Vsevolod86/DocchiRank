@@ -1,6 +1,6 @@
 import { Preferences } from '../../storage/preferences';
 import { FIRST_SELECTION_RECOMMENDED_SIZE } from '../../config/selection';
-import type { ListMedia } from '../../entities/collection/model';
+import type { ListMedia } from '../../entities/work/model';
 import { showMessageDialog } from '../../shared/ui/dialog';
 
 const noticeKey = 'docchirank.first-selection-notice-seen';

@@ -1,8 +1,10 @@
 import { DEFAULT_IMPORT_MEDIA, SCREEN_DEFAULTS } from '../../config/interface';
-import { mergeAnimeMetadata } from '../../entities/collection/anime-metadata';
+import { mergeListMetadata } from '../../entities/collection/list-metadata';
 import { createCollection } from '../../entities/collection/collection';
 import { restoreImportedRanking } from '../../entities/collection/comparison';
-import type { Collection, ListMedia, SourceSnapshot } from '../../entities/collection/model';
+import type { Collection } from '../../entities/collection/model';
+import type { ListMedia } from '../../entities/work/model';
+import type { SourceSnapshot } from '../../entities/collection/list';
 import { mergeImportedList } from '../../entities/collection/reimport';
 import type { ListMetadataSource, ListSource, ImportOptions, ImportProgress } from '../../integrations/list-source';
 import { ImportError, parseProfileInput } from '../../integrations/shikimori-data';
@@ -165,7 +167,7 @@ export class ListImport {
     if (!summaries.some(item => item.id === defaultId)) return createCollection(snapshot, [], defaultId);
 
     const saved = sourceKind === 'shikimori-json' ? this.store.get(defaultId) : null;
-    const source = saved ? mergeAnimeMetadata(snapshot, saved.works) : snapshot;
+    const source = saved ? mergeListMetadata(snapshot, saved.works) : snapshot;
     const next = createCollection(source, [], `collection:${crypto.randomUUID()}`);
     const names = new Set(summaries.filter(item => item.media === media).map(item => item.name));
     let number = 2;

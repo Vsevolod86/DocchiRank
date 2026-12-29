@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIST_FIXTURE } from './list-fixture';
-import type { SourceSnapshot } from '../entities/collection/model';
+import type { SourceSnapshot } from '../entities/collection/list';
 import { createCollection } from '../entities/collection/collection';
 import { parseCollectionBackup, serializeCollectionBackup } from '../storage/collection-backup';
 import type { ListMetadataSource } from '../integrations/list-source';

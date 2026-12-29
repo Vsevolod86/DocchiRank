@@ -1,4 +1,4 @@
-import { LIST_MEDIA_LABELS } from '../../entities/collection/model';
+import { LIST_MEDIA_LABELS } from '../../entities/work/model';
 import type { BackupPreview } from '../../features/backup/collection-backups';
 import { collectionSummary, importError, importFeedback } from '../../features/import-list/import-feedback';
 import type { ImportMethod, ImportStatus } from '../../features/import-list/list-import';

@@ -1,7 +1,8 @@
 import { COMPARISON_KEYS } from '../../config/interface';
 import { canStartComparison } from '../../entities/collection/comparison';
-import type { CollectionCommands, CommandResult } from '../../features/collection/collection-commands';
-import { GROUP_DISPLAYS } from '../../features/collection/group-display';
+import type { CollectionCommands } from '../../features/comparison/collection-commands';
+import type { CommandResult } from '../../features/command-result';
+import { GROUP_DISPLAYS } from '../../features/comparison/group-display';
 import type { Answer } from '../../entities/sorting/session';
 import type { AppNavigation, Screen } from '../navigation';
 import type { ScreenPreferences } from '../state';

@@ -1,7 +1,10 @@
 import { createCollection } from '../../entities/collection/collection';
-import { tagOptions, tagRanking } from '../../entities/collection/genres';
+import { tagOptions } from '../../entities/work/tags';
+import { tagRanking } from '../../entities/collection/genres';
 import { mergeImportedList } from '../../entities/collection/reimport';
-import type { Collection, SourceSnapshot, WorkTagKind } from '../../entities/collection/model';
+import type { Collection } from '../../entities/collection/model';
+import type { SourceSnapshot } from '../../entities/collection/list';
+import type { WorkTagKind } from '../../entities/work/model';
 import type { CollectionStore } from '../../storage/collection-store';
 
 /** Открывает существующий рейтинг жанра или темы либо создаёт его из текущего списка. */

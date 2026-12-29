@@ -3,13 +3,13 @@ import type { StatisticsTop } from '../widgets/result/rating-statistics';
 import type { WorkDisplayFields } from '../entities/work/presentation';
 import type { TagRanking } from '../entities/collection/genres';
 import type { BackupPreview } from '../features/backup/collection-backups';
-import type { CollectionView } from '../features/collection/collection-commands';
+import type { CollectionView } from '../features/comparison/collection-commands';
 import type { ResumeOptions } from '../features/selection/selection-persistence';
 import type { ImportMethod, ImportStatus } from '../features/import-list/list-import';
 import { createDisplayFilters, type DisplayFilters } from '../features/selection/filters';
 import type { ListSort } from '../features/selection/list-order';
-import type { ComparisonScenario } from '../features/collection/comparison-scenarios';
-import type { GroupDisplay } from '../features/collection/group-display';
+import type { ComparisonScenario } from '../features/selection/comparison-scenarios';
+import type { GroupDisplay } from '../features/comparison/group-display';
 import type { PanelGroup } from '../widgets/panel-group-toggle';
 import type { ShareScreen } from './share-screen';
 

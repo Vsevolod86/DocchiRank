@@ -1,4 +1,4 @@
-import type { Work } from '../collection/model';
+import type { Work } from './model';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { title } from './presentation';
 

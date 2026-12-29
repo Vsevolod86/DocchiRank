@@ -1,6 +1,7 @@
 import { SHIKIMORI_REQUESTS } from '../config/shikimori';
-import type { ListEntry, ListMedia, ListStatus, Profile, SourceSnapshot, Work, WorkTag } from '../entities/collection/model';
-import { isWorkKind, LIST_STATUSES } from '../entities/collection/model';
+import { LIST_STATUSES, type ListEntry, type ListStatus } from '../entities/work/list-entry';
+import type { Profile, SourceSnapshot } from '../entities/collection/list';
+import { isWorkKind, type ListMedia, type Work, type WorkTag } from '../entities/work/model';
 import type { ImportOptions } from './list-source';
 
 export const SHIKIMORI_ORIGIN = 'https://shikimori.io';

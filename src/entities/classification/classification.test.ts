@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { classifyTitles } from './classification';
-import type { Score, Work } from './model';
+import type { Score } from '../work/list-entry';
+import type { Work } from '../work/model';
 import { popularityById } from './popularity';
 
 describe('классификация итоговых оценок', () => {

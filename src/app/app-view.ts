@@ -1,6 +1,6 @@
 import type { ResultSections } from '../pages/result-sections';
 import type { Collection } from '../entities/collection/model';
-import { resultViewData } from '../features/collection/result-view-data';
+import { resultViewData } from '../features/rating/result-view-data';
 import { comparisonPage } from '../pages/comparison';
 import type { ComparisonPanelOptions } from '../pages/comparison-panel';
 import { importPage } from '../pages/import';

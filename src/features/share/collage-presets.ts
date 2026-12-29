@@ -1,6 +1,6 @@
 import { POPULARITY_SETTINGS, PRESET_COVER_SETTINGS } from '../../config/classification';
-import type { TitleClassification } from '../../entities/collection/classification';
-import type { Popularity } from '../../entities/collection/popularity';
+import type { TitleClassification } from '../../entities/classification/classification';
+import type { Popularity } from '../../entities/classification/popularity';
 import type { CollagePreset } from './collage-formats';
 
 const rows = {

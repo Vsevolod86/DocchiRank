@@ -1,10 +1,9 @@
-import { Preferences } from '../../storage/preferences';
+import type { Preferences } from '../../storage/preferences';
 import { INTERFACE_TIMING } from '../../config/interface';
-import { tagRanking } from '../../entities/collection/genres';
-import type { Collection, Score } from '../../entities/collection/model';
-import type { ListMetadataSource } from '../../integrations/list-source';
-import { parseProfileInput, SHIKIMORI_ORIGIN, shikimoriExportPath } from '../../integrations/shikimori-data';
-import { updateShikimoriExport } from '../../integrations/shikimori-json';
+import { ShikimoriExport, type ExportSource, type PreparedExport } from '../../features/shikimori-export/shikimori-export';
+import type { Collection } from '../../entities/collection/model';
+import type { Score } from '../../entities/work/list-entry';
+import { SHIKIMORI_ORIGIN, shikimoriExportPath } from '../../integrations/shikimori-data';
 import { downloadJson } from '../../shared/lib/download';
 import { renderButton } from '../../shared/ui/button';
 import { renderDialogHeader, showTemporaryDialog } from '../../shared/ui/dialog';
@@ -17,7 +16,8 @@ const downloadNoticeKey = 'docchirank.shikimori-download-notice-seen';
 
 /** Подготавливает обновлённую выгрузку и ссылки для проверенного профиля. */
 export function openShikimoriExportDialog(collection: Collection, grades: ReadonlyMap<string, Score>,
-    source: Pick<ListMetadataSource, 'lookupProfile' | 'loadExport'>, signal: AbortSignal, preferences: Preferences): void {
+    source: ExportSource, signal: AbortSignal, preferences: Preferences): void {
+    const operation = new ShikimoriExport(collection, grades, source, refresh);
     const dialog = document.createElement('dialog');
     dialog.className = 'shikimori-export-dialog';
     dialog.setAttribute('aria-labelledby', 'shikimori-export-heading');
@@ -81,7 +81,7 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         form: 'shikimori-export-file-form',
     })}
         </div>
-        ${tagRanking(collection) ? '' : `<div class="shikimori-export-ranks">
+        ${!operation.allowRanks ? '' : `<div class="shikimori-export-ranks">
           <input type="checkbox" id="export-ranks" checked aria-labelledby="export-ranks-label" aria-describedby="export-ranks-hint">
           <span>
             <label id="export-ranks-label" for="export-ranks">Сохранять места в комментариях</label>&nbsp;<button
@@ -123,17 +123,15 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
     const downloadOverlay = dialog.querySelector<HTMLElement>('[data-download-overlay]')!;
     const warning = dialog.querySelector<HTMLElement>('[data-export-warning]')!;
     const missingTitles = warning.querySelector('ul')!;
-    let checking: AbortController | null = null;
-    let loadingSource: AbortController | null = null;
-    let verifiedNickname: string | null = null;
     const ranks = dialog.querySelector<HTMLInputElement>('#export-ranks');
-    let prepared: { contents: string; filename: string; result: ReturnType<typeof updateShikimoriExport> } | null = null;
+    let shown: PreparedExport | null = null;
     let downloadStarted = false;
     let downloadTimer: ReturnType<typeof setTimeout> | null = null;
 
     /** Отмечает выполненные действия и выделяет первый незавершённый шаг. */
     function updateSteps(): void {
-        const completed = [verifiedNickname !== null, prepared !== null, downloadStarted, false];
+        const verifiedNickname = operation.profile.status === 'verified' ? operation.profile.nickname : null;
+        const completed = [verifiedNickname !== null, operation.prepared !== null, downloadStarted, false];
         const current = completed.indexOf(false);
         setLinkTarget(exportLink, verifiedNickname === null
             ? null : SHIKIMORI_ORIGIN + shikimoriExportPath(verifiedNickname, media));
@@ -146,103 +144,50 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         });
     }
 
-    /** Проверяет ник и запускает загрузку исходного списка для найденного профиля. */
-    async function verifyNickname(): Promise<void> {
-        if (checking || verifiedNickname !== null || !nickname.value.trim()) return;
-        const controller = new AbortController();
-        checking = controller;
-        verify.disabled = true;
+    /** Обновляет шаги без замены полей, фокуса и открытого ручного выбора. */
+    function refresh(): void {
+        if (!dialog.open) return;
+        const { profile, sourceFile, prepared } = operation;
+        verify.disabled = profile.status === 'checking' || profile.status === 'verified';
         nickname.removeAttribute('aria-invalid');
-        showStatus(profileStatus, 'Проверяю профиль…');
-        try {
-            const profileNickname = parseProfileInput(nickname.value);
-            nickname.value = profileNickname;
-            const account = await source.lookupProfile(profileNickname, { signal: controller.signal });
-            if (controller.signal.aborted || !dialog.open) return;
-            nickname.value = account.nickname;
-            verifiedNickname = account.nickname;
-            profileStatus.hidden = true;
-            updateSteps();
-            if (!input.files?.length) void loadSourceFile(account.nickname);
-        } catch (error) {
-            if (controller.signal.aborted || !dialog.open) return;
+        profileStatus.hidden = true;
+        if (profile.status === 'error') {
             nickname.setAttribute('aria-invalid', 'true');
             manual.open = true;
-            showStatus(profileStatus, error instanceof Error ? error.message : 'Не удалось проверить профиль Shikimori.', true);
-        } finally {
-            if (checking === controller) {
-                checking = null;
-                verify.disabled = verifiedNickname !== null;
-            }
+            showStatus(profileStatus, profile.message, true);
+        } else if (profile.status !== 'idle') {
+            nickname.value = profile.nickname;
+            if (profile.status === 'checking') showStatus(profileStatus, 'Проверяю профиль…');
         }
-    }
-
-    /** Скачивает актуальную выгрузку и открывает ручной выбор при отказе. */
-    async function loadSourceFile(profileNickname: string): Promise<void> {
-        const controller = new AbortController();
-        loadingSource = controller;
-        showStatus(fileStatus, 'Загружаю список из Shikimori…');
-        try {
-            const contents = await source.loadExport(profileNickname, media, { signal: controller.signal });
-            if (controller.signal.aborted || !dialog.open) return;
-            prepareContents(contents, `${profileNickname}_${media}s.json`);
-            showStatus(fileStatus, 'Список был загружен автоматически из Shikimori');
-        } catch {
-            if (controller.signal.aborted || !dialog.open) return;
+        fileStatus.hidden = true;
+        if (sourceFile.status === 'error') {
             manual.open = true;
-            showStatus(fileStatus, 'Не удалось загрузить список автоматически. Выбери исходный JSON вручную.', true);
-        } finally {
-            if (loadingSource === controller) loadingSource = null;
+            showStatus(fileStatus, sourceFile.message, true);
+        } else if (sourceFile.status === 'loading') {
+            showStatus(fileStatus, 'Загружаю список из Shikimori…');
+        } else if (sourceFile.status === 'ready' && sourceFile.automatic) {
+            showStatus(fileStatus, 'Список был загружен автоматически из Shikimori');
         }
-    }
-
-    /** Даёт выбранному вручную файлу приоритет над автоматической загрузкой. */
-    async function prepareFile(): Promise<void> {
-        const file = input.files?.[0];
-        if (!file) return;
-        resetSource();
-        try {
-            const contents = await file.text();
-            if (!dialog.open || input.files?.[0] !== file) return;
-            prepareContents(contents, file.name);
-        } catch (error) {
-            if (dialog.open && input.files?.[0] === file) {
-                showStatus(fileStatus, error instanceof Error ? error.message : 'Не удалось подготовить выгрузку.', true);
-            }
+        if (shown !== prepared) {
+            shown = prepared;
+            clearPendingDownload();
+            downloadStarted = false;
+            downloadStatus.hidden = true;
+            submit.disabled = !prepared;
+            const added = prepared?.result.added ?? [];
+            missingTitles.replaceChildren(...added.map(row => {
+                const item = document.createElement('li');
+                item.textContent = row.target_title_ru || row.target_title;
+                return item;
+            }));
+            warning.hidden = !added.length;
         }
-    }
-
-    /** Проверяет исходный JSON и показывает тайтлы, которых в нём не было. */
-    function prepareContents(contents: string, filename: string): void {
-        const result = updateShikimoriExport(contents, grades, collection.works, media,
-            ranks?.checked ? collection.orderedIds : undefined);
-        prepared = { contents, filename, result };
-        missingTitles.replaceChildren();
-        for (const row of result.added) {
-            const item = document.createElement('li');
-            item.textContent = row.target_title_ru || row.target_title;
-            missingTitles.append(item);
-        }
-        warning.hidden = !result.added.length;
-        submit.disabled = false;
-        updateSteps();
-    }
-
-    /** Отменяет прежнюю загрузку и снимает готовность файла после смены источника. */
-    function resetSource(): void {
-        loadingSource?.abort();
-        loadingSource = null;
-        clearPendingDownload();
-        prepared = null;
-        downloadStarted = false;
-        submit.disabled = warning.hidden = fileStatus.hidden = downloadStatus.hidden = true;
-        missingTitles.replaceChildren();
         updateSteps();
     }
 
     /** Скачивает подготовленный результат, если источник с тех пор не изменился. */
-    function downloadPreparedFile(pending: NonNullable<typeof prepared>): void {
-        if (!dialog.open || prepared !== pending) return;
+    function downloadPreparedFile(pending: PreparedExport): void {
+        if (!dialog.open || operation.prepared !== pending) return;
         submit.disabled = false;
         const { filename, result } = pending;
         try {
@@ -264,30 +209,21 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
     }
 
     profileForm.addEventListener('paste', normalizeShikimoriProfilePaste);
-    profileForm.addEventListener('submit', event => { event.preventDefault(); void verifyNickname(); });
+    profileForm.addEventListener('submit', event => { event.preventDefault(); void operation.verify(nickname.value); });
     nickname.addEventListener('input', () => {
-        checking?.abort();
-        checking = null;
-        verify.disabled = false;
-        nickname.removeAttribute('aria-invalid');
-        profileStatus.hidden = true;
-        verifiedNickname = null;
         input.value = '';
-        resetSource();
+        operation.resetProfile();
     });
     bindRankHelp(dialog);
-    ranks?.addEventListener('change', () => {
-        if (!prepared) return;
-        clearPendingDownload();
-        downloadStarted = false;
-        downloadStatus.hidden = true;
-        prepareContents(prepared.contents, prepared.filename);
+    ranks?.addEventListener('change', () => operation.setRanks(ranks.checked));
+    input.addEventListener('change', () => {
+        const file = input.files?.[0];
+        if (file) void operation.selectFile(file.name, () => file.text());
     });
-    input.addEventListener('change', () => { void prepareFile(); });
     fileForm.addEventListener('submit', event => {
         event.preventDefault();
-        if (!dialog.open || downloadTimer !== null || !prepared) return;
-        const pending = prepared;
+        const pending = operation.prepared;
+        if (!dialog.open || downloadTimer !== null || !pending) return;
         if (!shouldShowDownloadNotice(preferences)) {
             downloadPreparedFile(pending);
             return;
@@ -304,11 +240,10 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         closeButton: dialog.querySelector<HTMLButtonElement>('[data-close-export]')!,
         onClose() {
             clearPendingDownload();
-            checking?.abort();
-            loadingSource?.abort();
+            operation.dispose();
         },
     });
-    void verifyNickname();
+    void operation.verify(nickname.value);
 }
 
 /** Переключает подсказку касанием независимо от фокуса и эмуляции наведения. */

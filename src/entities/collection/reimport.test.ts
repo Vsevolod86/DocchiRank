@@ -1,8 +1,8 @@
-import { scaleFromCutoffs } from './ratings';
+import { scaleFromCutoffs } from '../rating/ratings';
 import { expect, it } from 'vitest';
 import { createCollection } from './collection';
 import { mergeImportedList } from './reimport';
-import type { SourceSnapshot } from './model';
+import type { SourceSnapshot } from './list';
 import { PairwiseSorterEngine } from '../sorting/engine';
 
 it('обновляет метаданные и исходные оценки, сохраняя порядок, выбор, ответы и исчезнувшие записи', () => {

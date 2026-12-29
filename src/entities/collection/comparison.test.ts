@@ -3,7 +3,7 @@ import { beginComparison, canStartComparison, updateComparisonSelection } from '
 import { createCollection } from './collection';
 import type { Collection } from './model';
 import { PairwiseSorterEngine } from '../sorting/engine';
-import { ratingAssignments, scaleFromCutoffs } from './ratings';
+import { ratingAssignments, scaleFromCutoffs } from '../rating/ratings';
 
 describe('сценарии коллекции', () => {
   it('начинает новое сравнение с отмеченными тайтлами и сохраняет прошлые циклы в архиве', () => {

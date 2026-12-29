@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LIST_STATUSES } from '../../entities/collection/model';
-import type { Collection, ListStatus, Score } from '../../entities/collection/model';
+import { LIST_STATUSES, type ListStatus, type Score } from '../../entities/work/list-entry';
+import type { Collection } from '../../entities/collection/model';
 import { createDisplayFilters, cycleDisplayFilter, toggleFilterGroup, visibleEntries, withScoreBound } from './filters';
 
 describe('фильтры отображения', () => {

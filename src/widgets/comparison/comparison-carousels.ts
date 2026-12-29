@@ -1,4 +1,4 @@
-import type { Work } from '../../entities/collection/model';
+import type { Work } from '../../entities/work/model';
 import { commonTags } from './comparison-view';
 import { COMPARISON_SWIPE, INTERFACE_TIMING } from '../../config/interface';
 

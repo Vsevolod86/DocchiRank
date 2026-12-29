@@ -2,7 +2,7 @@ import { title } from '../work/presentation';
 import { createWorkIndex } from '../work/work-index';
 import type { Collection } from './model';
 import { taggedTitleIds, selectedRankingIds, tagRanking } from './genres';
-import { ratingAssignments } from './ratings';
+import { ratingAssignments } from '../rating/ratings';
 import { PairwiseSorterEngine } from '../sorting/engine';
 import type { EngineView, Item, SortingSession } from '../sorting/session';
 import { MIN_COMPARISON_TITLES } from '../../config/selection';

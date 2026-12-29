@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { expect, it } from 'vitest';
 import { SCREEN_DEFAULTS } from '../config/interface';
-import type { ListEntry, Work } from '../entities/collection/model';
+import type { ListEntry } from '../entities/work/list-entry';
+import type { Work } from '../entities/work/model';
 import { isWorkDisplayField, scoreLabel, statusText, titleById } from '../entities/work/presentation';
 import { createWorkIndex } from '../entities/work/work-index';
 import { resultTableCells } from './result/result-table-cells';

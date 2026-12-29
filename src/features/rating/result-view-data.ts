@@ -1,8 +1,11 @@
 import type { WorkIndex } from '../../entities/work/work-index';
-import type { Collection, Score, Work, WorkTagKind } from '../../entities/collection/model';
-import { smoothedTagScore, workTags } from '../../entities/collection/genres';
-import { ratingAssignments, reconcileRatings } from '../../entities/collection/ratings';
-import type { ReconciledRatings } from '../../entities/collection/ratings';
+import type { Collection } from '../../entities/collection/model';
+import type { Score } from '../../entities/work/list-entry';
+import type { Work, WorkTagKind } from '../../entities/work/model';
+import { smoothedTagScore } from '../../entities/classification/tag-score';
+import { workTags } from '../../entities/work/tags';
+import { ratingAssignments, reconcileRatings } from '../../entities/rating/ratings';
+import type { ReconciledRatings } from '../../entities/rating/ratings';
 import type { EngineView } from '../../entities/sorting/session';
 
 /** Категория диаграммы с объединёнными изменениями от двух баллов. */

@@ -1,4 +1,5 @@
-import type { ListMedia, ListStatus, Score, Work } from '../collection/model';
+import type { ListMedia, Work } from './model';
+import type { ListStatus, Score } from './list-entry';
 
 export const WORK_DISPLAY_FIELDS = [
     ['russianTitle', 'Название (RU)'], ['originalTitle', 'Название (ориг.)'],

@@ -20,7 +20,7 @@
 @import './widgets/selection/selection-table.css';
 @import './widgets/comparison/comparison-view.css';
 @import './widgets/comparison/comparison-carousels.css';
-@import './features/collection/comparison-controls.css';
+@import './features/comparison/comparison-controls.css';
 @import './pages/demo-share.css';
 @import './entities/work/work-card.css';
 @import './widgets/anime-card-layout.css';

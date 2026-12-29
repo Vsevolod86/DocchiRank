@@ -1,4 +1,13 @@
-import type { SORTING_SETTINGS } from '../../config/sorting';
+import { SORTING_SETTINGS } from '../../config/sorting';
+
+export const SESSION_SCHEMA_VERSION = 2;
+
+/** Быстрая проверка версий. Содержимое сессии проверяет движок при воспроизведении. */
+export function supportsSessionVersion(value: unknown): boolean {
+  return !!value && typeof value === 'object'
+    && 'schemaVersion' in value && value.schemaVersion === SESSION_SCHEMA_VERSION
+    && 'algorithmVersion' in value && value.algorithmVersion === SORTING_SETTINGS.algorithmVersion;
+}
 
 /** Неизменяемые данные произведения в начале одного цикла сравнения. */
 export interface Item {
@@ -79,7 +88,7 @@ export interface ComparisonCheckpoint {
 
 /** Вход, контрольное состояние и журнал для воспроизведения сессии. */
 export interface StoredSortingSession {
-  schemaVersion: 2;
+  schemaVersion: typeof SESSION_SCHEMA_VERSION;
   algorithmVersion: typeof SORTING_SETTINGS.algorithmVersion;
   sessionId: string;
   input: SessionInput;

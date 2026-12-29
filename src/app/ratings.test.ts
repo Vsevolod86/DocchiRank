@@ -6,7 +6,7 @@ import { RESULT_RATING_DRAG } from '../config/interface';
 import { LIST_FIXTURE } from './list-fixture';
 import { createCollection } from '../entities/collection/collection';
 import type { Collection } from '../entities/collection/model';
-import { fixedRatingCutoffs, presetRatingCutoffs, ratingAssignments, scaleFromCutoffs } from '../entities/collection/ratings';
+import { fixedRatingCutoffs, presetRatingCutoffs, ratingAssignments, scaleFromCutoffs } from '../entities/rating/ratings';
 import type { ListMetadataSource } from '../integrations/list-source';
 import { demoSource } from '../integrations/demo';
 import { ImportError } from '../integrations/shikimori-data';

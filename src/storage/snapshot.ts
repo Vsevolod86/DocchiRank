@@ -1,5 +1,6 @@
-import { isWorkKind, LIST_STATUSES } from '../entities/collection/model';
-import type { WorkTag, SourceSnapshot } from '../entities/collection/model';
+import { isWorkKind, type WorkTag } from '../entities/work/model';
+import { LIST_STATUSES } from '../entities/work/list-entry';
+import type { SourceSnapshot } from '../entities/collection/list';
 
 /** Копирует текстовые поля снимка, оставляя только сетевые ссылки на изображения. */
 export function cacheSnapshot(source: SourceSnapshot): SourceSnapshot {

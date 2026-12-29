@@ -4,8 +4,8 @@ import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { bindDialogClose } from '../../shared/ui/dialog';
 import { renderSelect } from '../../shared/ui/select';
-import type { ResultViewData } from '../../features/collection/result-view-data';
-import type { CollectionView } from '../../features/collection/collection-commands';
+import type { ResultViewData } from '../../features/rating/result-view-data';
+import type { RatingEditor } from '../../features/rating/rating-commands';
 import { ratingChart } from './rating-chart';
 import { panelSection } from '../panel-group-toggle';
 
@@ -47,7 +47,7 @@ export function replaceRatingReevaluationDialog(slot: HTMLElement, markup: strin
 }
 
 /** Показывает способы распределения оценок и диаграмму в диалоге или боковой панели. */
-export function ratingEditorContent(grades: ResultViewData['grades'], editor: CollectionView['ratingEditor']): string {
+export function ratingEditorContent(grades: ResultViewData['grades'], editor: RatingEditor): string {
     return `<div class="rating-methods">
         ${renderSelect({
         name: 'rating-method', attributes: { 'aria-label': 'Способ распределения оценок' }, value: editor.method, options: [
@@ -76,7 +76,7 @@ export function ratingEditor(content: string, collapsed: boolean): string {
 }
 
 /** Согласует текущие значения элементов ввода с выбранным способом и центром. */
-export function syncRatingEditor(panel: HTMLElement, editor: Pick<CollectionView['ratingEditor'], 'method' | 'center'>): void {
+export function syncRatingEditor(panel: HTMLElement, editor: Pick<RatingEditor, 'method' | 'center'>): void {
     const method = panel.querySelector<HTMLSelectElement>('[name="rating-method"]');
     if (method && method.value !== editor.method) method.value = editor.method;
     const center = panel.querySelector<HTMLSelectElement>('[name="rating-center"]');

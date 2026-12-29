@@ -6,7 +6,7 @@ import { demoSource } from '../integrations/demo';
 import { DEMO_SNAPSHOT } from '../demo/data';
 import type { ListMetadataSource } from '../integrations/list-source';
 import { createCollection } from '../entities/collection/collection';
-import { ratingAssignments } from '../entities/collection/ratings';
+import { ratingAssignments } from '../entities/rating/ratings';
 import { PairwiseSorterEngine } from '../entities/sorting/engine';
 import { BrowserCollectionStore } from '../storage/collection-store';
 import { BrowserSelectionStore } from '../storage/selection-store';

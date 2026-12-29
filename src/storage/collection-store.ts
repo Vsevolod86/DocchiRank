@@ -74,10 +74,10 @@ export class BrowserCollectionStore implements CollectionStore {
   private constructor(private readonly database: IDBDatabase | null) {}
 
   /** Загружает сохранения или открывает временное хранилище при недоступности базы. */
-  static async open(factory = globalThis.indexedDB): Promise<BrowserCollectionStore> {
+  static async open(factory?: IDBFactory): Promise<BrowserCollectionStore> {
     let database: IDBDatabase | null = null;
     try {
-      database = await openCollectionDatabase(factory);
+      database = await openCollectionDatabase(factory ?? globalThis.indexedDB);
       const store = new BrowserCollectionStore(database);
       for (const { collection, revision } of await readCollectionRecords(database)) {
         store.collections.set(collection.id, collection);

@@ -1,10 +1,10 @@
-import type { Score } from '../../entities/collection/model';
+import { gradeCounts } from '../../features/rating/chart-data';
+import type { Score } from '../../entities/work/list-entry';
 import { renderBarChart } from '../../shared/ui/bar-chart';
 
 /** Рисует компактную диаграмму фактического числа тайтлов, включая пустые оценки. */
 export function ratingChart(grades: Record<string, Score>): string {
-    const counts = Array.from({ length: 10 }, (_, i) => ({ score: i + 1, count: 0 }));
-    for (const score of Object.values(grades)) counts[score - 1]!.count++;
+    const counts = gradeCounts(grades);
     return renderBarChart({
         className: 'rating-distribution', bars: counts,
         description: `Распределение оценок: ${counts.map(item => `${item.score}: ${item.count}`).join('; ')}`,

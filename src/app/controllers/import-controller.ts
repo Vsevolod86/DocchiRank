@@ -1,6 +1,6 @@
 import type { Collection } from '../../entities/collection/model';
 import { CollectionBackups, exportBackup } from '../../features/backup/collection-backups';
-import type { CollectionCommands } from '../../features/collection/collection-commands';
+import type { CollectionCommands } from '../../features/comparison/collection-commands';
 import { ListImport } from '../../features/import-list/list-import';
 import type { ImportSources } from '../../features/import-list/list-import';
 import { initialDisplayFilters } from '../../features/selection/filters';

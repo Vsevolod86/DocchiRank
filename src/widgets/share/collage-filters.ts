@@ -1,6 +1,6 @@
-import type { ListMedia } from '../../entities/collection/model';
-import { ERAS } from '../../entities/collection/popularity';
-import { ALL_ERAS_LABEL, workFilterGroups, type WorkFilterGroup, type WorkFilters } from '../../entities/work/filters';
+import type { ListMedia } from '../../entities/work/model';
+import { ERAS } from '../../entities/classification/popularity';
+import { ALL_ERAS_LABEL, workFilterGroups, type WorkFilterGroup, type WorkFilters } from '../../entities/classification/filters';
 import type { FilterableTitle, filterCollageTitles } from '../../features/share/collage-selection';
 import { groupActionLabel, renderCheckboxGroup } from '../../shared/ui/checkbox-group';
 import { renderButton } from '../../shared/ui/button';

@@ -1,5 +1,6 @@
 import { validateSourceSnapshot } from './collection';
-import type { Collection, SourceSnapshot } from './model';
+import type { Collection } from './model';
+import type { SourceSnapshot } from './list';
 
 /** Обновляет профиль и исходный список, сохраняя пользовательское имя коллекции и её прогресс. */
 export function mergeImportedList(existing: Collection, incoming: SourceSnapshot): Collection {

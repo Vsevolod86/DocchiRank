@@ -1,4 +1,5 @@
-import type { ListEntry, ListMedia, Work } from '../collection/model';
+import type { ListEntry } from './list-entry';
+import type { ListMedia, Work } from './model';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderCard } from '../../shared/ui/card';
 import type { ElementAttributes } from '../../shared/ui/attributes';

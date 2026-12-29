@@ -1,11 +1,12 @@
 import { indexWorks } from '../../entities/work/work-index';
 import { SELECTION_DEFAULTS } from '../../config/selection';
-import { tagOptions, workTags } from '../../entities/collection/genres';
-import { LIST_STATUSES } from '../../entities/collection/model';
-import type { Collection, ListEntry, ListMedia, ListStatus, Score, Work, WorkTagKind } from '../../entities/collection/model';
-import { ERAS, type Era, popularityById, type Popularity } from '../../entities/collection/popularity';
+import { tagOptions, workTags } from '../../entities/work/tags';
+import { LIST_STATUSES, type ListEntry, type ListStatus, type Score } from '../../entities/work/list-entry';
+import type { Collection } from '../../entities/collection/model';
+import type { ListMedia, Work, WorkTagKind } from '../../entities/work/model';
+import { ERAS, type Era, popularityById, type Popularity } from '../../entities/classification/popularity';
 import { kindFilters, matchesPopularity, matchesTags, matchesWork, unknownKind,
-  type KindFilter, type WorkFilterGroup, type WorkFilters } from '../../entities/work/filters';
+  type KindFilter, type WorkFilterGroup, type WorkFilters } from '../../entities/classification/filters';
 
 export type FilterMode = 'neutral' | 'include' | 'exclude';
 /** Границы личной оценки и независимый режим просмотра тайтлов без оценок. */

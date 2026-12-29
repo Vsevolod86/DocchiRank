@@ -1,5 +1,6 @@
 import { RATING_DEFAULTS } from '../../config/ratings';
-import type { RatingScale, RatingTransition, Score } from './model';
+import type { RatingScale, RatingTransition } from './model';
+import type { Score } from '../work/list-entry';
 
 export type RatingThreshold = Exclude<Score, 1>;
 export type RatingCutoffs = Record<RatingThreshold, number>;

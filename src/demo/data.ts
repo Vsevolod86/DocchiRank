@@ -1,4 +1,5 @@
-import type { ListEntry, SourceSnapshot } from '../entities/collection/model';
+import type { ListEntry } from '../entities/work/list-entry';
+import type { SourceSnapshot } from '../entities/collection/list';
 import alchemist from './covers/5114.svg?inline';
 import yourName from './covers/32281.svg?inline';
 import spiritedAway from './covers/199.svg?inline';

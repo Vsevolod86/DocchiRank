@@ -1,6 +1,6 @@
-import { tagOptions, workTags } from '../collection/genres';
-import { LIST_KINDS, type ListMedia, type Work, type WorkKind, type WorkTagKind } from '../collection/model';
-import { ERA_LABELS, matchesEra, POPULARITY_LABELS, type Era, type Popularity } from '../collection/popularity';
+import { tagOptions, workTags } from '../work/tags';
+import { LIST_KINDS, type ListMedia, type Work, type WorkKind, type WorkTagKind } from '../work/model';
+import { ERA_LABELS, matchesEra, POPULARITY_LABELS, type Era, type Popularity } from './popularity';
 
 export const ALL_ERAS_LABEL = 'Все периоды';
 

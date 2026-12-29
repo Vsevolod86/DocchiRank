@@ -1,9 +1,9 @@
 import type { WorksById } from '../../entities/work/work-index';
 import { tagRanking } from '../../entities/collection/genres';
 import type { Collection } from '../../entities/collection/model';
-import type { CollectionView } from '../../features/collection/collection-commands';
-import { comparisonFeedback, editSelectionButton } from '../../features/collection/comparison-controls';
-import type { ResultViewData } from '../../features/collection/result-view-data';
+import type { CollectionView } from '../../features/comparison/collection-commands';
+import { comparisonFeedback, editSelectionButton } from '../../features/comparison/comparison-controls';
+import type { ResultViewData } from '../../features/rating/result-view-data';
 import { renderButton } from '../../shared/ui/button';
 import { escapeHtml } from '../../shared/lib/escape-html';
 

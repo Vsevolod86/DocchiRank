@@ -1,11 +1,11 @@
 import { indexWorks } from '../../entities/work/work-index';
 import { forecastComparisons } from '../../entities/sorting/contracts';
-import { checkpointAnswers } from '../../entities/sorting/checkpoint';
-import { activeActions, effectiveAnswers, isRelation } from '../../entities/sorting/journal';
+import { sessionAnswers } from '../../entities/sorting/checkpoint';
+import { isRelation } from '../../entities/sorting/journal';
 import { selectedRankingIds, taggedTitleIds, tagRanking } from '../../entities/collection/genres';
 import type { Collection } from '../../entities/collection/model';
-import type { PopularityById } from '../../entities/collection/popularity';
-import type { ComparisonScenario } from '../collection/comparison-scenarios';
+import type { PopularityById } from '../../entities/classification/popularity';
+import type { ComparisonScenario } from './comparison-scenarios';
 import { visibleEntries } from './filters';
 import type { DisplayFilters } from './filters';
 
@@ -44,10 +44,8 @@ export function selectionEstimate(collection: Collection, scenario: ComparisonSc
 
   // После удаления тайтлов сохраняются только прямые ответы между оставшимися участниками.
   const known = session.input.known.flat().filter(id => selected.has(id)).length;
-  const base = checkpointAnswers(session.sessionId, session.checkpoint);
-  const answers = effectiveAnswers(activeActions(session.history, session.checkpoint?.sequence), base);
   let retained = 0;
-  for (const { leftId, rightId, answer } of answers.values()) {
+  for (const { leftId, rightId, answer } of sessionAnswers(session)) {
     if (isRelation(answer) && leftId && rightId && selected.has(leftId) && selected.has(rightId)) retained++;
   }
   const available = pairs - known * (known - 1) / 2 - retained;

@@ -1,9 +1,9 @@
 import { statusLabels, WORK_DISPLAY_FIELDS, type WorkDisplayFields } from '../../entities/work/presentation';
-import { LIST_STATUSES } from '../../entities/collection/model';
+import { LIST_STATUSES } from '../../entities/work/list-entry';
 import type { Collection } from '../../entities/collection/model';
-import { ALL_ERAS_LABEL, workFilterGroups } from '../../entities/work/filters';
-import { GROUP_DISPLAYS } from '../../features/collection/group-display';
-import type { GroupDisplay } from '../../features/collection/group-display';
+import { ALL_ERAS_LABEL, workFilterGroups } from '../../entities/classification/filters';
+import { GROUP_DISPLAYS } from '../../features/comparison/group-display';
+import type { GroupDisplay } from '../../features/comparison/group-display';
 import type { BinaryFilterGroup, DisplayFilters } from '../../features/selection/filters';
 import { LIST_SORTS } from '../../features/selection/list-order';
 import type { ListSort } from '../../features/selection/list-order';

@@ -1,6 +1,5 @@
-import { compareWorkTitles } from '../../entities/collection/anime-metadata';
-import { LIST_STATUSES } from '../../entities/collection/model';
-import type { ListEntry } from '../../entities/collection/model';
+import { compareWorkTitles } from '../../entities/work/metadata';
+import { LIST_STATUSES, type ListEntry } from '../../entities/work/list-entry';
 import type { WorksById } from '../../entities/work/work-index';
 
 export const LIST_SORTS = [

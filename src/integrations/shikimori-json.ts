@@ -1,5 +1,6 @@
-import type { ListMedia, ListStatus, Score, SourceSnapshot, Work } from '../entities/collection/model';
-import { LIST_MEDIA_LABELS } from '../entities/collection/model';
+import { LIST_MEDIA_LABELS, type ListMedia, type Work } from '../entities/work/model';
+import type { ListStatus, Score } from '../entities/work/list-entry';
+import type { SourceSnapshot } from '../entities/collection/list';
 import { ImportError, isListStatus, readRank, SHIKIMORI_ORIGIN, SHIKIMORI_TARGET_TYPE } from './shikimori-data';
 
 /** Строка выгрузки с исходными значениями полей, включая дополнительные данные. */

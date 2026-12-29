@@ -48,7 +48,7 @@ export function comparisonView(collection: Collection, state: ComparisonOptions,
         : complete ? 'Твой рейтинг готов! Посмотри, какие оценки получились.'
             : hasGroup ? 'Выбери сторону или поставь все эти тайтлы на одно место.'
                 : 'Выбери карточку или поставь оба тайтла на одно место.';
-    return `<section class="comparison-section">
+    return `<section class="comparison-section" data-comparison-section>
     <div class="comparison-heading">
       <h1 tabindex="-1">${heading}</h1>
       ${!revision && (complete || view.orderedGroups.length > 0) ? `<div class="comparison-tools">${renderButton({
@@ -73,7 +73,7 @@ export function comparisonView(collection: Collection, state: ComparisonOptions,
             title: view.canSkip ? 'Показать другое сравнение, сохранив оба тайтла в наборе' : 'Другого сравнения сейчас нет',
         },
     })}</div>
-      ${state.showCommonTags ? `<div class="comparison-tags" role="group" aria-label="Общие жанры и темы">
+      ${state.showCommonTags ? `<div class="comparison-tags" data-comparison-tags role="group" aria-label="Общие жанры и темы">
         ${commonTags(state.groupDisplay === 'list' && hasGroup
             ? collection.works.filter(work => leftGroup?.includes(work.id) || rightGroup?.includes(work.id)
                 || work === left || work === right)
@@ -123,11 +123,11 @@ function comparisonSide(anime: Work, members: string[] | undefined, collection: 
         contentMarkup: `${slides.join('')}
           <div class="comparison-carousel-controls">
             <span class="icon-button comparison-carousel-counter" aria-hidden="true">
-              <span class="comparison-carousel-position">${startIndex + 1}</span><span class="comparison-carousel-divider">/</span><strong>${slides.length}</strong>
+              <span class="comparison-carousel-position" data-carousel-position>${startIndex + 1}</span><span class="comparison-carousel-divider">/</span><strong>${slides.length}</strong>
             </span>
             ${groupDisplay === 'carousel' ? renderButton({
                 label: side === 'left' ? 'Пауза карусели слева' : 'Пауза карусели справа',
-                variant: 'icon', className: 'comparison-carousel-pause', attributes: { 'aria-pressed': 'false' },
+                variant: 'icon', className: 'comparison-carousel-pause', attributes: { 'data-carousel-pause': '', 'aria-pressed': 'false' },
                 iconPaths: '<path class="carousel-pause-icon" d="M9 5v14m6-14v14"/><path class="carousel-resume-icon" d="m8 5 12 7-12 7Z"/>',
             }) : ''}
           </div>`,

@@ -27,6 +27,16 @@
     --success: #416b53;
     --success-surface: #eef6f1;
     --backdrop: rgb(32 38 56 / 40%);
+    --primary-shadow: 0 3px 8px #2346df1a;
+    --accent-pulse-highlight: color-mix(in srgb, var(--accent-fill), var(--on-accent) 24%);
+    --exclude-fill: #c34b5d;
+    --radius-field: 8px;
+    --radius-control: 9px;
+    --radius-panel: 12px;
+    --button-height: 46px;
+    --icon-button-size: 2.25rem;
+    --button-icon-size: 20px;
+    --space-xs: .25rem;
     --space-sm: .5rem;
     --space-md: .75rem;
     --space-lg: 1.25rem;

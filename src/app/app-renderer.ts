@@ -63,7 +63,7 @@ export class AppRenderer {
           <div class="sidebar-actions">
           ${renderButton({
             label: 'Тёмная тема', variant: 'icon', className: 'theme-toggle',
-            attributes: { title: 'Тёмная тема' },
+            attributes: { title: 'Тёмная тема', 'data-theme-toggle': '' },
             iconPaths: '<path class="theme-moon" d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>',
         })}
           ${renderButton({
@@ -107,7 +107,7 @@ export class AppRenderer {
         this.markDistributionOpened = trackFirstInteraction(this.shell, 'distribution-unseen', 'docchirank.rating-distribution-opened');
         const markCenterUsed = trackFirstInteraction(this.shell, 'rating-center-unseen', 'docchirank.rating-center-used');
         const handleCenterInteraction = (event: Event): void => {
-            if (event.target instanceof Element && event.target.closest('.rating-center')) markCenterUsed();
+            if (event.target instanceof Element && event.target.closest('[data-rating-center]')) markCenterUsed();
         };
         this.shell.addEventListener('click', handleCenterInteraction);
         this.shell.addEventListener('focusin', handleCenterInteraction);
@@ -115,7 +115,7 @@ export class AppRenderer {
         this.content = root.querySelector('.screen-content')!;
         const markFormatOpened = trackFirstInteraction(this.shell, 'collage-format-unseen', 'docchirank.share-format-opened');
         const handleFormatInteraction = (event: Event): void => {
-            if (event.target instanceof Element && event.target.closest('.collage-format')) markFormatOpened();
+            if (event.target instanceof Element && event.target.closest('[data-collage-format]')) markFormatOpened();
         };
         this.content.addEventListener('pointerdown', handleFormatInteraction);
         this.content.addEventListener('click', handleFormatInteraction);
@@ -132,7 +132,7 @@ export class AppRenderer {
         this.panel.id = 'app-settings-panel';
         this.panelHandleZone = root.querySelector('.sidebar-handle-zone--settings')!;
         this.settingsDialog = new SettingsDialog(
-            root.querySelector('#mobile-settings-dialog')!, root.querySelector('.mobile-settings-toggle')!,
+            root.querySelector('#mobile-settings-dialog')!, root.querySelector('[data-action="open-settings"]')!,
             this.panel, this.shell,
             () => {
                 if (this.previous?.screen === 'comparison') {
@@ -142,7 +142,7 @@ export class AppRenderer {
             },
         );
         this.statisticsDialog = new SettingsDialog(
-            root.querySelector('#mobile-statistics-dialog')!, root.querySelector('.mobile-statistics-toggle')!,
+            root.querySelector('#mobile-statistics-dialog')!, root.querySelector('[data-action="open-statistics"]')!,
         );
         this.statisticsContent = root.querySelector('.statistics-dialog-body')!;
         this.distributionElement = root.querySelector('#mobile-distribution-dialog')!;
@@ -153,9 +153,16 @@ export class AppRenderer {
             this.distributionContent.replaceChildren();
             this.updateResultWidgets(this.previous);
         });
-        bindThemeToggle(root.querySelector('.theme-toggle')!);
+        bindThemeToggle(root.querySelector('[data-theme-toggle]')!);
         this.bindSidebarHandle(root.querySelector('.sidebar-handle--navigation')!, root.querySelector('.sidebar')!, 'navigation', 'меню');
         this.bindSidebarHandle(root.querySelector('.sidebar-handle--settings')!, this.panel, 'settings', 'боковую панель');
+    }
+
+    /** Возвращает панель в сетку до отрисовки широкого экрана. */
+    closeMobileDialogs(): void {
+        this.settingsDialog.close();
+        this.statisticsDialog.close();
+        this.distributionDialog.close();
     }
 
     /** Помещает текущую боковую панель в модальное окно, сохраняя её элементы. */
@@ -228,9 +235,9 @@ export class AppRenderer {
         }
         const replaceContent = previous?.content !== view.content || this.contentChangedInPlace;
         if (replaceContent) {
-            const scenarios = sameCollection ? this.content.querySelector<HTMLElement>('.scenario-grid') : null;
+            const scenarios = sameCollection ? this.content.querySelector<HTMLElement>('[data-scenarios]') : null;
             const scenarioScrollLeft = scenarios?.scrollLeft;
-            const activeScenario = scenarios?.querySelector<HTMLInputElement>('.scenario-card.active input')?.value;
+            const activeScenario = scenarios?.querySelector<HTMLElement>('[data-active-scenario]')?.dataset.activeScenario;
             this.animeCardTitles?.disconnect();
             this.stopComparisonCarousels?.();
             this.content.innerHTML = view.content;
@@ -286,11 +293,11 @@ export class AppRenderer {
 
     /** Сохраняет положение карусели или центрирует выбранный сценарий. */
     private restoreScenarioScroll(previousOffset: number | undefined, previousScenario: string | undefined): void {
-        const carousel = this.content.querySelector<HTMLElement>('.scenario-grid');
+        const carousel = this.content.querySelector<HTMLElement>('[data-scenarios]');
         if (!carousel || carousel.scrollWidth <= carousel.clientWidth) return;
 
-        const active = carousel.querySelector<HTMLElement>('.scenario-card.active');
-        const scenario = active?.querySelector('input')?.value;
+        const active = carousel.querySelector<HTMLElement>('[data-active-scenario]');
+        const scenario = active?.dataset.activeScenario;
         if (previousOffset !== undefined && scenario === previousScenario) {
             carousel.scrollLeft = previousOffset;
         } else if (active) {

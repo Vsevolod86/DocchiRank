@@ -1,5 +1,5 @@
 .comparison-history-session + .comparison-history-session {
-    margin-top: .75rem;
+    margin-top: var(--space-md);
 }
 
 .comparison-history-session h3 {
@@ -86,7 +86,7 @@
 .history-revise-button {
     width: 1.875rem;
     height: 1.875rem;
-    padding: .25rem;
+    padding: var(--space-xs);
 }
 
 .history-revise-button svg {

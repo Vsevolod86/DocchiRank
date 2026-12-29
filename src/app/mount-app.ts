@@ -79,7 +79,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   async function loadCollageTags(event: MouseEvent): Promise<void> {
     if (navigation.screen !== 'share' || imports.status.loading || !(event.target instanceof Element)) return;
     if (event.target.closest('button')) return;
-    const summary = event.target.closest('.collage-filters :is(.collage-genre, .collage-theme):not([open]) > summary');
+    const summary = event.target.closest('[data-collage-tags]:not([open]) > summary');
     if (!summary) return;
     const request = imports.enrichCollection('ranking-tags');
     if (!imports.status.loading) return;
@@ -92,7 +92,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
 
   /** После подгрузки панель может быть заменена вместе со списком жанров. */
   function showTagStatus(message: string, loading: boolean): void {
-    const status = root.querySelector<HTMLElement>('.collage-tag-status');
+    const status = root.querySelector<HTMLElement>('[data-collage-tag-status]');
     if (!status) return;
     status.hidden = !message;
     status.querySelector('span')!.textContent = message;
@@ -151,7 +151,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
         if (!groups[group] && child && Object.hasOwn(groups, child)) groups[child] = false;
       }
       const dialog = target.closest('dialog');
-      const host = dialog ?? target.closest('.filter-panel') ?? root;
+      const host = dialog ?? target.closest('#app-settings-panel') ?? root;
       render();
       if (navigation.screen !== 'comparison' || dialog) {
         host.querySelector<HTMLButtonElement>(`[data-action="toggle-panel-group"][data-panel-group="${group}"]`)?.focus({ preventScroll: true });
@@ -397,7 +397,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       .find(button => button.getAttribute('aria-keyshortcuts') === shortcut && !button.closest('[hidden]'));
     if (!button) return;
 
-    const answerScope = button.closest('.comparison-section');
+    const answerScope = button.closest('[data-comparison-section]');
     if (released && answerScope !== pressed) return;
     event.preventDefault();
     if (event.repeat) return;
@@ -723,7 +723,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   /** Передаёт нажатие по свободной области строки её нативному флажку. */
   function activateSelectionRow(event: MouseEvent, target: Element): void {
     if (event.defaultPrevented || event.button !== 0 || target.closest('a, label, input, button')) return;
-    const row = target.closest('.anime-row');
+    const row = target.closest('tr[data-anime]');
     if (!row) return;
     const selection = row.ownerDocument.getSelection();
     if (selection && !selection.isCollapsed && selection.containsNode(row, true)) return;
@@ -823,13 +823,17 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     if (!firstSelectionNoticeHandled && navigation.screen === 'selection' && !imports.status.loading
         && collection && !collection.session && collection.profile.source !== 'demo') {
       firstSelectionNoticeHandled = true;
-      showFirstSelectionNotice(root.querySelector<HTMLElement>('.selection-heading h1')!, collection.media);
+      showFirstSelectionNotice(root.querySelector<HTMLElement>('[data-selection-heading]')!, collection.media);
     }
   }
 
   narrowLayout?.addEventListener('change', function onLayoutChange() {
-    if (!root.isConnected) narrowLayout?.removeEventListener('change', onLayoutChange);
-    else if (navigation.screen === 'result') render();
+    if (!root.isConnected) {
+      narrowLayout?.removeEventListener('change', onLayoutChange);
+      return;
+    }
+    if (!narrowLayout?.matches) renderer.closeMobileDialogs();
+    if (navigation.screen === 'result') render();
   });
   bindResultRatingControls(root, (score, position) => {
     if (navigation.screen !== 'result' || !commands.moveRatingBoundary(score, position)) return;

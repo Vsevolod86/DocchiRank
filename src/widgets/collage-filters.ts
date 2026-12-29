@@ -13,7 +13,7 @@ export function collageFilters(ranked: readonly FilterableTitle[], media: ListMe
     });
     const coverageHint = canRefresh ? 'Нет данных об охвате. Обнови список на странице «Набор».'
         : 'В рейтинге нет данных об охвате Shikimori.';
-    const tagStatus = `<div class="collage-tag-status small muted" hidden>
+    const tagStatus = `<div class="collage-tag-status small muted" data-collage-tag-status hidden>
         <span role="status"></span>
         ${renderButton({ label: 'Отменить загрузку', variant: 'text', attributes: { 'data-action': 'cancel-import' } })}
     </div>`;
@@ -40,7 +40,7 @@ function group(key: WorkFilterGroup, label: string, options: [string, string][],
             caption, name: 'collage-' + key, value, checked: false,
         }))],
     });
-    return `<details class="filter-group collage-${key}">
+    return `<details class="filter-group collage-${key}"${key === 'genre' || key === 'theme' ? ' data-collage-tags' : ''}>
         ${panelSummary(4, label, actionMarkup)}
         ${optionsMarkup}
     </details>`;

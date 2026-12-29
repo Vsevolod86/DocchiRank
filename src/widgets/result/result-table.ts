@@ -45,7 +45,7 @@ export function resultTables(index: WorkIndex, media: ListMedia, fields: Readonl
     const showTitles = fields.russianTitle || fields.originalTitle || fields.status;
     const columns = 4 + Number(showTitles) + Number(fields.communityScore) + Number(fields.userScore);
     let boundary = 0;
-    return `<div class="ordered-result"><div class="result-table-wrap" tabindex="0" role="region" aria-label="Таблица рейтинга"><table class="result-table">
+    return `<div class="ordered-result" data-ordered-result><div class="result-table-wrap" data-result-scroll tabindex="0" role="region" aria-label="Таблица рейтинга"><table class="result-table">
       <thead><tr><th scope="col" class="result-number-column">№</th><th scope="col" class="result-cover-column"><span class="visually-hidden">Обложка</span></th>${showTitles ? '<th scope="col" class="result-title-column">Название</th>' : ''}${fields.userScore ? '<th scope="col" class="result-score-column">Старая</th>' : ''}<th scope="col" class="result-new-score-column">Новая</th>${fields.communityScore ? '<th scope="col" class="result-community-column">Shikimori</th>' : ''}<th scope="col" class="result-review-column"><span class="visually-hidden">Пересмотреть место</span></th></tr></thead>
       ${sections.map(({ score, ranks }, index) => {
         const key = editable ? String(score ?? 'unrated') : `section-${index}`;
@@ -95,7 +95,7 @@ function ratingHeading(score: Score | null, position: number, columns: number, k
 
 /** Однократно подсвечивает ссылки в таблице после включения их отображения. */
 export function highlightResultLinks(container: ParentNode): void {
-    container.querySelector('.ordered-result')?.classList.add('highlight-result-links');
+    container.querySelector('[data-ordered-result]')?.classList.add('highlight-result-links');
 }
 
 /** При обновлении восстанавливает раскрытие секций и общую горизонтальную прокрутку. */
@@ -109,9 +109,9 @@ export function replaceResultTables(slot: HTMLElement, markup: string): void {
 export function rememberResultTable(slot: HTMLElement): (target: HTMLElement) => void {
     const collapsed = new Set(Array.from(slot.querySelectorAll<HTMLButtonElement>('[data-result-fold][aria-expanded="false"]'),
         button => button.dataset.resultFold));
-    const previousScroll = slot.querySelector('.result-table-wrap')?.scrollLeft ?? 0;
+    const previousScroll = slot.querySelector('[data-result-scroll]')?.scrollLeft ?? 0;
     return target => {
-        const wrap = target.querySelector<HTMLElement>('.result-table-wrap');
+        const wrap = target.querySelector<HTMLElement>('[data-result-scroll]');
         if (!wrap) return;
         wrap.scrollLeft = previousScroll;
         for (const toggle of wrap.querySelectorAll<HTMLButtonElement>('[data-result-fold]')) {

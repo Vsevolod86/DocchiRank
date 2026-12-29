@@ -1,0 +1,256 @@
+.shikimori-export-dialog {
+    --export-outline: color-mix(in srgb, var(--line), var(--control-line) 65%);
+}
+
+.shikimori-export-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+}
+
+.shikimori-export-header h2 {
+    margin-bottom: var(--space-xs);
+    font-size: clamp(1rem, 5vw, 1.2rem);
+}
+
+.shikimori-export-header p {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+.shikimori-export-dialog .muted {
+    color: color-mix(in srgb, var(--muted), var(--text) 28%);
+}
+
+.shikimori-export-dialog :is(.input-field--outlined, .button.secondary:enabled) {
+    border-color: var(--export-outline);
+}
+
+.shikimori-export-dialog .button:is(:disabled, [aria-disabled="true"]) {
+    color: color-mix(in srgb, var(--disabled-text), var(--text) 15%);
+}
+
+.shikimori-export-dialog label {
+    display: block;
+    margin-bottom: var(--space-sm);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.shikimori-export-dialog .shikimori-export-ranks {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.125rem minmax(0, 1fr);
+    gap: .25rem var(--space-sm);
+    margin: var(--space-md) 0 0;
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-field);
+    border: 1px solid var(--danger-line);
+    background: var(--danger-surface);
+    color: var(--danger);
+    line-height: 1.45;
+    cursor: pointer;
+}
+
+.shikimori-export-ranks input {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: .08rem 0 0;
+    accent-color: var(--danger);
+    cursor: inherit;
+}
+
+.shikimori-export-ranks label {
+    display: inline;
+    cursor: pointer;
+}
+
+.shikimori-export-ranks label::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.export-ranks-help {
+    position: relative;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    font-weight: 700;
+    line-height: 1;
+}
+
+#export-ranks-tooltip {
+    display: none;
+    position: absolute;
+    inset-inline: .5rem;
+    bottom: calc(100% - .25rem);
+    z-index: 1;
+    padding: .65rem .8rem;
+    border-radius: var(--radius-field);
+    background: var(--text);
+    color: var(--surface);
+    font-size: .8125rem;
+    font-weight: 400;
+    cursor: auto;
+}
+
+@media (hover: hover) {
+    .export-ranks-help:not([data-touch]):hover + #export-ranks-tooltip,
+    #export-ranks-tooltip:hover {
+        display: block;
+    }
+}
+
+@media (pointer: coarse) {
+    .export-ranks-help {
+        width: 1.75rem;
+        height: 1.75rem;
+    }
+}
+
+.export-ranks-help:is(:focus-visible, [aria-expanded="true"]) + #export-ranks-tooltip {
+    display: block;
+}
+
+.shikimori-export-ranks #export-ranks-hint {
+    grid-column: 2;
+    font-size: .8125rem;
+    font-weight: 400;
+}
+
+.shikimori-export-steps {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+    padding-inline-start: 1.5rem;
+}
+
+.shikimori-export-steps > li::marker {
+    color: var(--muted);
+    font-weight: 700;
+}
+
+.shikimori-export-step-title {
+    padding: .08em .25em;
+    border-radius: .25em;
+}
+
+.shikimori-export-steps > li[aria-current="step"] .shikimori-export-step-title {
+    background-color: color-mix(in srgb, var(--accent-surface), var(--accent) 32%);
+}
+
+.shikimori-export-steps > li[data-complete] .shikimori-export-step-title {
+    background-color: color-mix(in srgb, var(--success-surface), var(--success) 32%);
+}
+
+.shikimori-export-steps > li:not([data-complete]) .shikimori-export-step-status {
+    display: none;
+}
+
+.shikimori-export-steps > li > p,
+.shikimori-export-step-copy > p {
+    margin: 0;
+}
+
+.shikimori-export-dialog .shikimori-export-note {
+    margin: var(--space-sm) 0 0;
+    font-size: .8125rem;
+    line-height: 1.45;
+}
+
+.shikimori-export-steps form {
+    margin-top: var(--space-sm);
+}
+
+.shikimori-export-profile-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-sm);
+}
+
+.shikimori-export-profile-field > div {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+.shikimori-export-steps [role="status"]:not([hidden]) {
+    margin: var(--space-md) 0 0;
+}
+
+.shikimori-export-manual > summary {
+    color: var(--accent);
+    cursor: pointer;
+}
+
+.shikimori-export-manual > .shikimori-export-step-row {
+    margin-block: var(--space-sm);
+}
+
+.shikimori-export-warning {
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--export-outline);
+    border-radius: var(--radius-field);
+    background: var(--surface-muted);
+}
+
+.shikimori-export-warning p,
+.shikimori-export-warning ul {
+    margin: 0;
+}
+
+.shikimori-export-warning ul {
+    margin-top: var(--space-sm);
+    padding-inline-start: var(--space-lg);
+}
+
+.shikimori-export-step-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-sm) var(--space-md);
+}
+
+.shikimori-export-step-copy {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+.shikimori-export-step-row > .button {
+    margin-inline-start: auto;
+    max-width: 100%;
+    text-align: center;
+}
+
+.shikimori-download-overlay:not([hidden]) {
+    position: fixed;
+    z-index: 1;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgb(0 0 0 / 35%);
+    pointer-events: none;
+}
+
+.shikimori-download-notice {
+    width: max-content;
+    max-width: min(26rem, 100%);
+    margin: 0;
+    padding: var(--space-md) var(--space-lg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 10px 28px rgb(0 0 0 / 16%);
+    font-size: .9375rem;
+    text-align: center;
+}

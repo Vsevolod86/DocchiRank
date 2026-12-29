@@ -1,0 +1,63 @@
+.collection-summary {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    min-width: 0;
+    height: 3.75rem;
+    padding: 0 1rem;
+    margin-bottom: var(--space-xl);
+    border: 1px solid var(--accent-border);
+    border-radius: 10px;
+    background: var(--accent-surface);
+    overflow-x: auto;
+}
+
+.collection-owner {
+    flex: 0 1 auto;
+    min-width: 3rem;
+    max-width: 14rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .95rem;
+}
+
+.collection-summary .icon-button {
+    flex-shrink: 0;
+}
+
+.collection-summary-text {
+    display: flex;
+    align-items: baseline;
+    gap: .6rem;
+    flex: 1;
+    min-width: 10.6rem;
+}
+
+.collection-summary #import-status {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.collection-summary :is(.collection-owner, #import-status) {
+    line-height: 1.4;
+}
+
+.import-status {
+    color: var(--muted);
+    margin: .8rem 0;
+}
+
+.import-error,
+.source-panel .import-error {
+    color: var(--danger);
+    background: var(--danger-surface);
+    border-radius: var(--radius-field);
+    padding: .8rem;
+    margin: .8rem 0;
+}

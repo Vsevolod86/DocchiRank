@@ -64,7 +64,7 @@ export function selectionView(collection: Collection, state: SelectionViewOption
     <header class="selection-heading">
       ${collectionSummary(collection.profile.nickname, state.import, 'Набор загружен.', refresh)}
       ${importError(state.import)}
-      <h1 tabindex="-1">Что будем сравнивать?</h1><p class="lead">Выбери ${media === 'manga' ? 'мангу и ранобэ' : 'аниме'}, которые хочешь оценить или переоценить.</p>
+      <h1 tabindex="-1" data-selection-heading>Что будем сравнивать?</h1><p class="lead">Выбери ${media === 'manga' ? 'мангу и ранобэ' : 'аниме'}, которые хочешь оценить или переоценить.</p>
     </header>
     ${scenarioCards(collection, state, canCompare)}
     ${state.comparisonError ? `<p class="import-error" role="alert">${escapeHtml(state.comparisonError)}</p>` : ''}
@@ -111,13 +111,15 @@ export function selectionCard(anime: Work, entry: ListEntry, { fields, media = '
 function scenarioCards(collection: Collection, state: SelectionViewOptions, canCompare: boolean): string {
     return `<section class="comparison-scenarios" aria-labelledby="scenario-heading">
     <h2 id="scenario-heading">Что хочешь сделать с рейтингом?</h2>
-    <div class="scenario-grid">
+    <div class="scenario-grid" data-scenarios>
     ${COMPARISON_SCENARIOS.filter(scenario => scenario.key !== 'resume' || state.canResumeSelection).map(scenario => {
         const active = state.scenario === scenario.key;
         const selectionHint = scenario.key === 'tag' && !tagRanking(collection)
             ? 'Сначала выбери жанр или тему.' : COMPARISON_MINIMUM_HINT;
         const tagOpen = scenario.key === 'tag' && state.tagPickerOpen;
-        return renderCard({ tag: 'article', padded: false, className: `scenario-card${active ? ' active' : ''}${tagOpen ? ' tag-open' : ''}`, contentMarkup: `
+        return renderCard({ tag: 'article', padded: false,
+            attributes: { 'data-active-scenario': active ? scenario.key : undefined },
+            className: `scenario-card${active ? ' active' : ''}${tagOpen ? ' tag-open' : ''}`, contentMarkup: `
         <label class="scenario-option">${renderInput({
             type: 'radio', name: 'comparison-scenario', value: scenario.key, checked: active, disabled: state.import.loading,
         })}

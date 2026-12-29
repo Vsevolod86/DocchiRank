@@ -39,7 +39,7 @@ export function bindResultRatingControls(root: HTMLElement, onMove: (score: numb
     if (event.isTrusted) grip.setPointerCapture(event.pointerId);
     const point = { x: event.clientX, y: event.clientY };
     const next: Drag = {
-      grip, table: grip.closest<HTMLTableElement>('.result-table')!, wrap: grip.closest<HTMLElement>('.result-table-wrap')!,
+      grip, table: grip.closest<HTMLTableElement>('table')!, wrap: grip.closest<HTMLElement>('[data-result-scroll]')!,
       pointerId: event.pointerId, score: Number(grip.dataset.ratingDivider), touch: event.pointerType !== 'mouse',
       origin: point, point, hold: undefined,
     };
@@ -77,7 +77,7 @@ export function bindResultRatingControls(root: HTMLElement, onMove: (score: numb
   root.addEventListener('click', event => {
     const toggle = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-result-fold]') : null;
     if (!toggle || drag) return;
-    setResultSectionExpanded(toggle.closest('.result-table')!, toggle, toggle.getAttribute('aria-expanded') === 'false');
+    setResultSectionExpanded(toggle.closest('table')!, toggle, toggle.getAttribute('aria-expanded') === 'false');
   });
 
   root.addEventListener('keydown', event => {
@@ -92,7 +92,7 @@ export function bindResultRatingControls(root: HTMLElement, onMove: (score: numb
 
     event.preventDefault();
     const position = Number(grip.dataset.ratingPosition);
-    const positions = ratingGaps(grip.closest('.result-table')!).map(gap => gap.position);
+    const positions = ratingGaps(grip.closest('table')!).map(gap => gap.position);
     const index = positions.indexOf(position);
     if (index < 0) return;
     const destination = positions[index + (event.key === 'ArrowUp' ? -1 : 1)];

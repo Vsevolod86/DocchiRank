@@ -54,7 +54,7 @@ export function ratingEditorContent(grades: ResultViewData['grades'], editor: Co
             { value: 'manual', label: 'Вручную' }, { value: 'uniform', label: 'Равномерно' }, { value: 'bell', label: 'Колоколообразно' },
         ]
     })}
-        ${editor.method === 'bell' ? `<label class="rating-center">Центр${renderSelect({
+        ${editor.method === 'bell' ? `<label class="rating-center" data-rating-center>Центр${renderSelect({
         name: 'rating-center', attributes: { 'aria-label': 'Центр распределения' }, value: String(editor.center),
         options: Array.from({ length: 19 }, (_, i) => {
             const value = String(1 + i / 2);

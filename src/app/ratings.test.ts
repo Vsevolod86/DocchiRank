@@ -118,6 +118,7 @@ describe('границы оценок результата', () => {
         button('[data-screen="result"]').click();
         button('nav [data-screen="share"]').click();
         expect(heading().value).toBe('Мой черновик');
+        expect(document.head.querySelectorAll('style[data-share-styles]')).toHaveLength(1);
         const stage = root.querySelector('.collage-stage')!;
         button('nav [data-screen="share"]').click();
         expect(stage.isConnected).toBe(true);
@@ -1690,12 +1691,33 @@ describe('границы оценок результата', () => {
         expect(grades()[ids[1]!]).toBe(7);
     });
 
+    function resize(innerWidth: number): void {
+        Object.assign(window, { innerWidth });
+        window.dispatchEvent(new Event('resize'));
+    }
+
+    it.each([
+        ['settings', 'open-settings'], ['statistics', 'open-statistics'], ['distribution', 'open-rating-distribution'],
+    ])('закрывает мобильное окно %s при переходе от 900 к 901 пикселю', (name, action) => {
+        const width = window.innerWidth;
+        try {
+            resize(900);
+            const toggle = button(`[data-action="${action}"]`);
+            const dialog = root.querySelector<HTMLDialogElement>(`#mobile-${name}-dialog`)!;
+            const panel = root.querySelector('#app-settings-panel')!;
+            toggle.click();
+            expect(dialog.open).toBe(true);
+            resize(901);
+            expect(dialog.open).toBe(false);
+            expect(toggle.getAttribute('aria-expanded')).toBe('false');
+            expect(root.querySelector('.app-shell > #app-settings-panel')).toBe(panel);
+        } finally {
+            resize(width);
+        }
+    });
+
     it('скрывает старую оценку только в узком результате и запоминает ручное включение', () => {
         const width = window.innerWidth;
-        const resize = (innerWidth: number) => {
-            Object.assign(window, { innerWidth });
-            window.dispatchEvent(new Event('resize'));
-        };
         const toggle = () => root.querySelector<HTMLInputElement>('[name="display-field"][value="userScore"]')!;
         try {
             resize(900);

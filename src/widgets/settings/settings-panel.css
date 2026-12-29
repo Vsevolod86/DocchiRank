@@ -1,0 +1,87 @@
+.panel-settings,
+#mobile-settings-heading {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.panel-settings :is(input, textarea):read-write {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.selection-filter {
+    padding-bottom: .8rem;
+}
+
+.display-settings label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: .35rem 0;
+    color: var(--text-secondary);
+    font-size: .8rem;
+    cursor: pointer;
+}
+
+.display-settings input {
+    flex-shrink: 0;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+    accent-color: var(--accent-fill);
+    cursor: pointer;
+}
+
+.display-settings .group-display-select {
+    display: grid;
+    gap: .35rem;
+    margin-top: .45rem;
+}
+
+.group-display-select select {
+    padding: .45rem .55rem;
+    font: inherit;
+}
+
+.sort-direction {
+    display: grid;
+    place-items: center;
+    padding: .3rem;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    color: var(--muted);
+    background: var(--surface);
+}
+
+.sort-direction svg {
+    width: 1.1rem;
+    height: 1.1rem;
+}
+
+.sort-direction[aria-pressed="true"] {
+    color: var(--accent);
+    background: var(--accent-surface);
+    border-color: var(--accent-line);
+}
+
+.sort-options {
+    display: grid;
+    gap: .6rem;
+    padding-bottom: .5rem;
+}
+
+.sort-options label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    font-size: .8rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.sort-options input {
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    accent-color: var(--accent-fill);
+}

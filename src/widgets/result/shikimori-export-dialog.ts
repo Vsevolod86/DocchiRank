@@ -32,7 +32,7 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         closeAttributes: { 'data-close-export': '', title: 'Закрыть' },
         extraMarkup: '<p class="small muted">Четыре шага для синхронизации оценок:</p>',
     }) + `
-    <ol class="small shikimori-export-steps">
+    <ol class="small shikimori-export-steps" data-export-steps>
       <li aria-current="step">
         <p><strong class="shikimori-export-step-title">Проверка профиля</strong>${stepStatus}</p>
         <p>Укажи ник или ссылку на профиль Shikimori.</p>
@@ -64,7 +64,7 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
                 }),
             })}
           </details>
-          <div class="shikimori-export-warning" role="status" hidden>
+          <div class="shikimori-export-warning" data-export-warning role="status" hidden>
             <p>В исходном файле нет этих тайтлов. В обновлённый файл они попадут со статусом «Запланировано» и нулём ${progress}.</p>
             <ul></ul>
           </div>
@@ -103,11 +103,11 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         </div>
       </li>
     </ol>
-    <div class="shikimori-download-overlay" hidden>
+    <div class="shikimori-download-overlay" data-download-overlay hidden>
       <p class="shikimori-download-notice" role="status">Тут могла быть пятиминутная реклама глупой игры. Пять минут твои. Цени.</p>
     </div>`;
 
-    const steps = dialog.querySelectorAll('.shikimori-export-steps > li');
+    const steps = dialog.querySelectorAll('[data-export-steps] > li');
     const profileForm = dialog.querySelector<HTMLFormElement>('#shikimori-export-profile-form')!;
     const nickname = profileForm.querySelector('input')!;
     const verify = profileForm.querySelector('button')!;
@@ -120,8 +120,8 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
     const submit = dialog.querySelector<HTMLButtonElement>('button[form="shikimori-export-file-form"]')!;
     const fileStatus = dialog.querySelector<HTMLElement>('#shikimori-export-file-status')!;
     const downloadStatus = dialog.querySelector<HTMLElement>('#shikimori-export-download-status')!;
-    const downloadOverlay = dialog.querySelector<HTMLElement>('.shikimori-download-overlay')!;
-    const warning = dialog.querySelector<HTMLElement>('.shikimori-export-warning')!;
+    const downloadOverlay = dialog.querySelector<HTMLElement>('[data-download-overlay]')!;
+    const warning = dialog.querySelector<HTMLElement>('[data-export-warning]')!;
     const missingTitles = warning.querySelector('ul')!;
     let checking: AbortController | null = null;
     let loadingSource: AbortController | null = null;
@@ -312,7 +312,7 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
 
 /** Переключает подсказку касанием независимо от фокуса и эмуляции наведения. */
 function bindRankHelp(dialog: HTMLDialogElement): void {
-    const help = dialog.querySelector<HTMLButtonElement>('.export-ranks-help');
+    const help = dialog.querySelector<HTMLButtonElement>('[aria-controls="export-ranks-tooltip"]');
     if (!help) return;
     const tooltip = dialog.querySelector('#export-ranks-tooltip')!;
     help.addEventListener('pointerenter', event => {

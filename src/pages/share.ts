@@ -1,3 +1,4 @@
+import shareStyles from './share.css?inline';
 import { indexWorks } from '../entities/work/work-index';
 import { DEMO_SNAPSHOT } from '../demo/data';
 import { title } from '../entities/work/presentation';
@@ -135,7 +136,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
         content: `<section class="collage-page">
             <div class="section-heading">
                 <h1 tabindex="-1">Поделись впечатлениями</h1>
-                <label class="collage-format" title="Формат коллажа">
+                <label class="collage-format" data-collage-format title="Формат коллажа">
                     <span class="visually-hidden">Формат коллажа</span>
                     ${layoutSelect()}
                 </label>
@@ -151,6 +152,14 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
 
     /** Привязывает настройки к текущему рейтингу и сохраняет масштаб при их смене. */
     function mount(slot: HTMLElement, markup: string, panel: HTMLElement): void {
+        // CSS приходит с модулем, чтобы после обрыва сети повтор загружал редактор целиком.
+        const doc = slot.ownerDocument;
+        if (!doc.head.querySelector('style[data-share-styles]')) {
+            const style = doc.createElement('style');
+            style.dataset.shareStyles = '';
+            style.textContent = shareStyles;
+            doc.head.append(style);
+        }
         const settings = panel.querySelector<HTMLFormElement>('.collage-options')!;
         const field = settings.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
         const resolution = settings.querySelector<HTMLSelectElement>('[name="export-scale"]')!;

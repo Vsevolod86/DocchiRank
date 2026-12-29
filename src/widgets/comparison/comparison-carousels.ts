@@ -17,7 +17,7 @@ export function startComparisonCarousels(container: HTMLElement, works: Work[]):
     if (!cards.length) return null;
 
     const events = new AbortController();
-    const tags = container.querySelector<HTMLElement>('.comparison-tags');
+    const tags = container.querySelector<HTMLElement>('[data-comparison-tags]');
     for (const card of cards) bindCarousel(card, events.signal, refreshTags);
 
     /** Учитывает видимый слайд каждой стороны, включая ручной просмотр. */
@@ -37,8 +37,8 @@ export function startComparisonCarousels(container: HTMLElement, works: Work[]):
 /** Синхронизирует превью мышью, свайпы и автоперелистывание группы. */
 function bindCarousel(card: HTMLElement, signal: AbortSignal, refreshTags: () => void): void {
     const slides = card.querySelectorAll<HTMLElement>('[data-carousel-slide]');
-    const position = card.querySelector<HTMLElement>('.comparison-carousel-position')!;
-    const pause = card.querySelector<HTMLButtonElement>('.comparison-carousel-pause');
+    const position = card.querySelector<HTMLElement>('[data-carousel-position]')!;
+    const pause = card.querySelector<HTMLButtonElement>('[data-carousel-pause]');
     let index = Array.from(slides).findIndex(slide => !slide.hidden);
     let mouseOver = false;
     let touch: GroupTouch | undefined;

@@ -1,6 +1,6 @@
 .anime-choice {
     border-width: 2px;
-    border-radius: 12px;
+    border-radius: var(--radius-panel);
     overflow: hidden;
     cursor: pointer;
     transition: border-color var(--card-border-transition);
@@ -108,7 +108,7 @@
     }
 
     .choice-description {
-        padding: .75rem;
+        padding: var(--space-md);
     }
 
     .choice-description h2 {

@@ -1,14 +1,4 @@
-import '../config/interface.css';
-import '../app/layout.css';
 import '../styles.css';
-import '../pages/share.css';
-import '../entities/anime/anime-card.css';
-import '../widgets/anime-card-layout.css';
-import '../widgets/comparison-history/history-view.css';
-import '../widgets/result/rating-editor.css';
-import '../widgets/result/rating-statistics.css';
-import '../widgets/result/result-table.css';
-import '../widgets/settings/filter-controls.css';
 import './style.css';
 import { restoreTheme } from '../app/theme';
 import { DEMO_SNAPSHOT } from '../demo/data';

@@ -1,0 +1,291 @@
+.comparison-section {
+    text-align: center;
+    max-width: var(--comparison-max-width);
+    margin: 0 auto;
+}
+
+.comparison-section .lead {
+    margin-bottom: var(--space-xl);
+}
+
+.comparison-pair.large {
+    --anime-card-size-divisor: var(--comparison-card-size-divisor);
+    --comparison-card-width: calc((100% - var(--comparison-controls-width) - 2 * var(--space-md)) / (2 * var(--anime-card-size-divisor)));
+    display: grid;
+    grid-template-columns: var(--comparison-card-width) var(--comparison-controls-width) var(--comparison-card-width);
+    grid-template-areas: 'left actions right';
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-md);
+    margin: 1.5rem auto;
+}
+
+.comparison-tags {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .375rem;
+    min-height: 1.625rem;
+}
+
+.comparison-tag {
+    padding: .1875rem .625rem;
+    border-radius: 1rem;
+    font-size: .875rem;
+    line-height: 1.25rem;
+    overflow-wrap: anywhere;
+    color: var(--accent);
+    background: var(--accent-surface);
+}
+
+.comparison-tag.theme {
+    color: var(--text-secondary);
+    background: var(--surface-muted);
+}
+
+.comparison-choice {
+    display: block;
+    width: 100%;
+    text-align: left;
+}
+
+.comparison-pair > [data-comparison-left] {
+    grid-area: left;
+}
+
+.comparison-pair > [data-comparison-right] {
+    grid-area: right;
+}
+
+.comparison-choice-button {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    border-radius: 10px;
+}
+
+[data-comparison-control]:focus-visible {
+    outline: none;
+    box-shadow: none;
+}
+
+.comparison-choice-button:disabled {
+    cursor: default;
+}
+
+.large .comparison-choice .card-meta {
+    padding-right: 0;
+}
+
+.large .comparison-choice .choice-description {
+    inset-block-start: 60%;
+    padding: var(--space-sm);
+}
+
+.comparison-pair-actions {
+    grid-area: actions;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: var(--space-md);
+}
+
+.comparison-pair-actions .button {
+    padding: .6rem .3rem;
+    font-size: .8rem;
+}
+
+.comparison-group {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+    width: 100%;
+    min-width: 0;
+    contain: size;
+    padding: var(--space-sm);
+    text-align: left;
+}
+
+.comparison-group-heading {
+    margin: 0;
+    color: var(--muted);
+    font-size: .8rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.comparison-group-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+
+.comparison-group-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+.comparison-group-list {
+    display: grid;
+    gap: .35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.comparison-group-list li {
+    display: grid;
+    grid-template-columns: 1.375rem minmax(0, 1fr);
+    align-items: center;
+    gap: .35rem;
+    font-size: .8rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.comparison-group-cover {
+    display: block;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--surface-muted);
+}
+
+.comparison-group-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.comparison-group-cover .cover-placeholder {
+    display: none;
+}
+
+.comparison-group > .button {
+    padding: .55rem .4rem;
+    font-size: .8rem;
+    overflow-wrap: anywhere;
+}
+
+.comparison-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    text-align: left;
+}
+
+.comparison-heading > h1 {
+    flex: 1;
+    min-width: min(100%, 20rem);
+    margin-bottom: 0;
+}
+
+.comparison-heading > .lead {
+    flex-basis: 100%;
+}
+
+.comparison-tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-sm);
+}
+
+.comparison-tools .button {
+    padding: .65rem .8rem;
+    font-size: .8rem;
+}
+
+.comparison-progress {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+}
+
+.comparison-progress + .comparison-bottom-actions {
+    margin-top: var(--space-xl);
+}
+
+.comparison-progress-track {
+    position: relative;
+    display: grid;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    min-height: 1.5rem;
+}
+
+.comparison-progress-line {
+    height: .3rem;
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--accent) var(--comparison-fill), var(--line) var(--comparison-fill));
+}
+
+@media (hover: hover) {
+    .comparison-progress-track {
+        cursor: help;
+    }
+
+    .comparison-progress-track:hover::after {
+        position: absolute;
+        z-index: 1;
+        inset-block-end: 100%;
+        inset-inline-start: 50%;
+        transform: translateX(-50%);
+        padding: .2rem .45rem;
+        border-radius: 6px;
+        background: var(--text);
+        color: var(--surface);
+        font-size: .75rem;
+        font-variant-numeric: tabular-nums;
+        pointer-events: none;
+        content: attr(data-progress-percent);
+    }
+}
+
+.comparison-progress-label {
+    flex-shrink: 0;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.comparison-progress-label strong {
+    color: var(--text);
+}
+
+@media (max-width: 900px) {
+    .page-footer:has(> .comparison-shortcuts) {
+        display: none;
+    }
+
+    .comparison-pair.large {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas:
+            'left right'
+            'actions actions';
+        align-items: stretch;
+        max-width: var(--comparison-mobile-pair-max-width);
+    }
+
+    .comparison-pair-actions {
+        flex-direction: row;
+    }
+
+    .comparison-pair-actions .button {
+        flex: 1;
+        padding: .7rem;
+    }
+}

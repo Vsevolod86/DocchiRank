@@ -1,0 +1,62 @@
+.comparison-carousel {
+    position: relative;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    touch-action: pan-y pinch-zoom;
+}
+
+.large .comparison-carousel .choice-description {
+    padding-block-end: 0;
+}
+
+.large .comparison-carousel .card-meta {
+    margin-inline: calc(-1 * var(--space-sm));
+    padding: var(--space-sm);
+    box-shadow: inset 0 1px var(--accent-line);
+}
+
+.comparison-carousel-controls {
+    --carousel-control-size: 1.875rem;
+    position: absolute;
+    inset: .4375rem .4375rem auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .15rem;
+    pointer-events: none;
+}
+
+.comparison-carousel-controls > .icon-button { height: var(--carousel-control-size); }
+
+.comparison-carousel-counter {
+    display: inline-flex;
+    justify-content: center;
+    gap: var(--space-xs);
+    width: auto;
+    min-width: var(--carousel-control-size);
+    padding: 0 .4375rem;
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.comparison-carousel-divider { color: var(--muted); }
+
+.comparison-carousel-pause {
+    width: var(--carousel-control-size);
+    padding: 0;
+    pointer-events: auto;
+}
+
+.comparison-carousel-pause:hover { background: var(--accent-hover); }
+.comparison-carousel-pause svg { width: 1rem; height: 1rem; }
+
+.comparison-carousel-pause .carousel-resume-icon,
+.comparison-carousel-pause[aria-pressed="true"] .carousel-pause-icon {
+    display: none;
+}
+
+.comparison-carousel-pause[aria-pressed="true"] .carousel-resume-icon {
+    display: initial;
+}

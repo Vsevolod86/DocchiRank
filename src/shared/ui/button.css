@@ -2,10 +2,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 46px;
+    min-height: var(--button-height);
     padding: var(--space-md) var(--space-lg);
     border: 1px solid var(--line);
-    border-radius: 9px;
+    border-radius: var(--radius-control);
     font-weight: 600;
     text-decoration: none;
 }
@@ -15,7 +15,7 @@
     background: var(--accent-fill);
     color: var(--on-accent);
     border-color: var(--accent-fill);
-    box-shadow: 0 3px 8px #2346df1a;
+    box-shadow: var(--primary-shadow);
 }
 
 .button.secondary {
@@ -45,8 +45,8 @@
 .icon-button {
     display: grid;
     place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: var(--icon-button-size);
+    height: var(--icon-button-size);
     padding: .4rem;
     border: 1px solid var(--line);
     border-radius: 7px;
@@ -55,8 +55,8 @@
 }
 
 .icon-button svg {
-    width: 20px;
-    height: 20px;
+    width: var(--button-icon-size);
+    height: var(--button-icon-size);
 }
 
 .icon-button:disabled {

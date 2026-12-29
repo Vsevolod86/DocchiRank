@@ -26,6 +26,11 @@ const KIND_LABELS: Record<KindFilter, string> = {
     doujin: 'Додзинси', light_novel: 'Ранобэ', novel: 'Роман', 'unknown-manga': 'Неизвестно',
 };
 
+/** Общий порядок и подписи типов в наборе и фильтрах коллажа. */
+export function kindFilterOptions(media: Collection['media']): [KindFilter, string][] {
+    return kindFilters(media).map(value => [value, KIND_LABELS[value]]);
+}
+
 /** Настройки боковой панели, включая тройной фильтр отметки выбора. */
 export interface SettingsOptions {
     collapsedGroups: Readonly<Record<PanelGroup, boolean>>;
@@ -87,7 +92,7 @@ function filterControls(state: SettingsOptions, collection: Pick<Collection, 'me
     <div id="panel-filters-options" class="panel-section-content filter-section-content" ${state.collapsedGroups.filters ? 'hidden' : ''}>
     <div class="selection-filter">${selectionFilterToggle(state.filters.selection, state.loading)}</div>
     ${filterGroup('status', 'Статус', LIST_STATUSES.map(value => [value, statuses[value]]), state)}
-    ${filterGroup('kind', 'Тип произведения', kindFilters(media).map(value => [value, KIND_LABELS[value]]), state)}
+    ${filterGroup('kind', 'Тип произведения', kindFilterOptions(media), state)}
     ${filterGroup('era', 'Период выпуска', Object.entries(ERA_LABELS), state)}
     ${filterGroup('popularity', 'Популярность', popularity, state)}
     ${filterGroup('genre', 'Жанры', genres.map(({ id, name }) => [id, name]), state)}

@@ -51,6 +51,10 @@ afterEach(() => {
     localStorage.removeItem('docchirank.rating-distribution-opened');
     localStorage.removeItem('docchirank.rating-center-used');
     localStorage.removeItem('docchirank.share-format-opened');
+    localStorage.removeItem('docchirank.collage-download');
+    for (const layout of ['wide', 'list', 'tiers', 'genres', 'taste', 'opinion']) {
+        localStorage.removeItem('docchirank.collage-palette.' + layout);
+    }
     document.body.innerHTML = '';
     vi.restoreAllMocks();
 });
@@ -70,7 +74,7 @@ function selectStatisticsTop(host: string, value: string) {
 }
 
 /** Переключает один из флажков фильтра коллажа. */
-function toggleFilter(group: 'era' | 'popularity', value: string) {
+function toggleFilter(group: 'kind' | 'era' | 'popularity' | 'genre' | 'theme', value: string) {
     root.querySelector<HTMLInputElement>(`[name="collage-${group}"][value="${value}"]`)!.click();
 }
 
@@ -146,6 +150,89 @@ describe('границы оценок результата', () => {
         expect(count()).toBe('2 из 4');
         toggleFilter('popularity', 'niche');
         expect(count()).toBe('1 из 4');
+    });
+
+    it('пересекает тип, жанры и темы до отбора обложек и сбрасывает только фильтры формата', async () => {
+        const collection = store.get('ratings')!;
+        collection.works.forEach((work, i) => {
+            work.kind = i === 3 ? 'movie' : 'tv';
+            work.genres = [i >= 4 ? { id: '9', name: 'Вне рейтинга' }
+                : i === 1 ? { id: '2', name: 'Экшен' } : { id: '1', name: 'Драма' }];
+            work.themes = i === 0 ? [] : [{ id: '1', name: 'Школа' }];
+        });
+        await store.set(collection);
+        await startApp();
+        observePosterText();
+        button('[data-screen="share"]').click();
+        selectShareLayout('tiers');
+        const covers = () => [...root.querySelectorAll<HTMLButtonElement>('.collage-work button')].map(cell => cell.value);
+        expect(root.querySelector('.collage-genre')!.textContent).not.toContain('Вне рейтинга');
+        toggleFilter('kind', 'tv');
+        toggleFilter('genre', '1');
+        toggleFilter('theme', '1');
+        expect(covers()).toEqual([ids[2]]);
+        toggleFilter('genre', '2');
+        expect(covers()).toEqual(ids.slice(1, 3));
+        button('.collage-genre button').click();
+        expect(root.querySelectorAll('[name="collage-genre"]:checked')).toHaveLength(0);
+        button('.collage-genre button').click();
+        expect(root.querySelectorAll('[name="collage-genre"]:checked')).toHaveLength(2);
+        selectShareLayout('wide');
+        expect(root.querySelector('.collage-filters summary span')!.textContent).toBe('4 из 4');
+        selectShareLayout('tiers');
+        expect(covers()).toEqual(ids.slice(1, 3));
+        button('[name="palette"][value="3"]').click();
+        button('[data-reset-collage-filters]').click();
+        expect(covers()).toEqual(ids);
+        expect(root.querySelector<HTMLInputElement>('[name="palette"]:checked')!.value).toBe('3');
+    });
+
+    it('при раскрытии тем подгружает теги и сохраняет текущие параметры коллажа', async () => {
+        const enrich = vi.fn<ListMetadataSource['enrich']>(async snapshot => ({
+            snapshot: { ...snapshot, works: snapshot.works.map((work, i) => ({
+                ...work, genres: [], themes: i === 1 ? [{ id: '23', name: 'Школа' }] : [],
+            })) },
+            matched: snapshot.works.length, error: null,
+        }));
+        await startApp(enrich);
+        observePosterText();
+        button('[data-screen="share"]').click();
+        selectShareLayout('tiers');
+        toggleFilter('kind', 'tv');
+        root.querySelector<HTMLElement>('.collage-theme > summary')!.click();
+        await vi.waitFor(() => expect(root.querySelector('[name="collage-theme"][value="23"]')).not.toBeNull());
+        expect(enrich).toHaveBeenCalledTimes(1);
+        expect(enrich.mock.calls[0]![0].works.map(work => work.id)).toEqual(ids);
+        expect(enrich.mock.calls[0]![0].entries.map(entry => entry.workId)).toEqual(ids);
+        expect(store.get('ratings')!.works).toHaveLength(LIST_FIXTURE.works.length);
+        expect(root.querySelector('[name="collage-kind"][value="tv"]:checked')).not.toBeNull();
+        toggleFilter('theme', '23');
+        expect(button('.collage-work button').value).toBe(ids[1]);
+        expect(root.querySelectorAll('.collage-work')).toHaveLength(1);
+    });
+
+    it('позволяет отменить загрузку жанров и показывает ошибку при неудачном повторе', async () => {
+        const enrich = vi.fn<ListMetadataSource['enrich']>()
+            .mockImplementationOnce((snapshot, options) => new Promise(resolve => {
+                options!.signal!.addEventListener('abort', () => resolve({
+                    snapshot, matched: 0, error: new ImportError('cancelled', 'Отменено'),
+                }));
+            }))
+            .mockRejectedValueOnce(new Error('Нет сети'));
+        await startApp(enrich);
+        observePosterText();
+        button('[data-screen="share"]').click();
+        const open = () => root.querySelector<HTMLElement>('.collage-genre > summary')!.click();
+        open();
+        expect(button('[data-screen="result"]').disabled).toBe(true);
+        button('.collage-filters [data-action="cancel-import"]').click();
+        await vi.waitFor(() => expect(button('[data-screen="result"]').disabled).toBe(false));
+        expect(root.querySelector('.collage-tag-status')!.textContent).toContain('отменена');
+        open();
+        open();
+        await vi.waitFor(() => expect(root.querySelector('.collage-tag-status')!.textContent).toContain('Не удалось'));
+        expect(enrich).toHaveBeenCalledTimes(2);
+        expect(button('[data-screen="result"]').disabled).toBe(false);
     });
 
     it('учитывает место в жанре вместе с личной σ, сохраняет поиск и независимо показывает крайние группы', async () => {
@@ -355,7 +442,8 @@ describe('границы оценок результата', () => {
         expect(root.querySelector<HTMLInputElement>('[name="tier-count"]')!.value).toBe('4');
     });
 
-    it('возвращает вытесненную обложку, когда при расширении тира автоподбор совпал с ручной заменой', async () => {
+    /** Открывает тир-лист, где ряды C и D можно расширить сверх начального лимита. */
+    async function openTierList() {
         const order = Array.from({ length: 22 }, (_, i) => String(i + 1));
         const collection = createCollection({
             ...LIST_FIXTURE, profile: store.get('ratings')!.profile,
@@ -368,6 +456,183 @@ describe('границы оценок результата', () => {
         observePosterText();
         button('[data-screen="share"]').click();
         selectShareLayout('tiers');
+    }
+
+    it('подгоняет ширину тир-листа под самый длинный видимый ряд и сохраняет размер обложек', async () => {
+        await openTierList();
+        const canvas = root.querySelector<HTMLCanvasElement>('.collage-preview canvas')!;
+        const resolution = root.querySelector<HTMLSelectElement>('[name="export-scale"]')!;
+        resolution.value = '3';
+        const width = canvas.width;
+        const height = canvas.height;
+        button('[data-tier="C"] button:first-child').click();
+        expect(canvas.width).toBeGreaterThan(width);
+        expect(resolution.selectedOptions[0]!.textContent).toBe(`${canvas.width * 1.5} × ${height * 1.5} px`);
+        expect(canvas.height).toBe(height);
+        const cells = root.querySelectorAll<HTMLElement>('.collage-work');
+        expect(new Set(Array.from(cells, cell => cell.style.width)).size).toBe(1);
+        button('[data-tier="C"] button:last-child').click();
+        expect(canvas.width).toBe(width);
+        button('[data-tier="D"] button:last-child').click();
+        expect(canvas.width).toBe(width);
+        button('[data-tier="C"] button:last-child').click();
+        expect(canvas.width).toBeLessThan(width);
+    });
+
+    it('применяет общий размер ко всем макетам и пересчитывает разрешение при удалении заголовка', async () => {
+        observePosterText();
+        const sizes: number[][] = [];
+        vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (this: HTMLCanvasElement, done, type) {
+            sizes.push([this.width, this.height]);
+            done(new Blob([], { type: type! }));
+        });
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:collage');
+        button('[data-screen="share"]').click();
+        const resolution = root.querySelector<HTMLSelectElement>('[name="export-scale"]')!;
+        const changeSize = (value: string) => {
+            resolution.value = value;
+            resolution.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        const canvas = root.querySelector<HTMLCanvasElement>('.collage-preview canvas')!;
+        expect(resolution.value).toBe('2');
+        expect(resolution.selectedOptions[0]!.textContent).toBe(`3200 × ${canvas.height} px`);
+        changeSize('1');
+        button('[data-zoom="in"]').click();
+        expect(canvas.width).toBe(3200);
+        button('.collage-actions .primary').click();
+        await vi.waitFor(() => expect(sizes).toEqual([[1600, canvas.height / 2]]));
+        selectShareLayout('list');
+        expect(resolution.value).toBe('1');
+        expect(resolution.selectedOptions[0]!.textContent).toBe('1080 × 936 px');
+        changeSize('3');
+        const heading = root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
+        heading.value = '';
+        heading.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(resolution.selectedOptions[0]!.textContent).toBe('3240 × 2424 px');
+        button('.collage-actions .primary').click();
+        await vi.waitFor(() => expect(sizes.slice(1)).toEqual([[3240, 2424]]));
+        selectShareLayout('wide');
+        expect(resolution.value).toBe('3');
+        toggleFilter('kind', 'movie');
+        expect(resolution.closest('details')!.hidden).toBe(true);
+        button('[data-reset-collage-filters]').click();
+        expect(resolution.closest('details')!.hidden).toBe(false);
+        expect(resolution.value).toBe('3');
+        selectShareLayout('list');
+        expect(resolution.value).toBe('3');
+    });
+
+    it('начинает со среднего JPG и запоминает выбор без скачивания после перезапуска', async () => {
+        observePosterText();
+        button('[data-screen="share"]').click();
+        const scale = () => root.querySelector<HTMLSelectElement>('[name="export-scale"]')!;
+        const format = () => root.querySelector<HTMLInputElement>('[name="export-format"]:checked')!.value;
+        expect([format(), scale().value]).toEqual(['jpg', '2']);
+        selectShareLayout('list');
+        root.querySelector<HTMLInputElement>('[name="export-format"][value="png"]')!.click();
+        scale().value = '1';
+        scale().dispatchEvent(new Event('input', { bubbles: true }));
+        await startApp();
+        button('[data-screen="share"]').click();
+        for (const layout of ['wide', 'tiers', 'opinion', 'genres', 'taste', 'list']) {
+            selectShareLayout(layout);
+            expect([format(), scale().value]).toEqual(['png', '1']);
+        }
+    });
+
+    it('без доступа к хранилищу применяет выбор ко всем макетам до перезагрузки', async () => {
+        localStorage.setItem('docchirank.collage-download', '{"format":"bmp","scale":"9"}');
+        await startApp();
+        observePosterText();
+        button('[data-screen="share"]').click();
+        const scale = root.querySelector<HTMLSelectElement>('[name="export-scale"]')!;
+        expect(scale.value).toBe('2');
+        expect(root.querySelector<HTMLInputElement>('[name="export-format"]:checked')!.value).toBe('jpg');
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Недоступно'); });
+        scale.value = '3';
+        scale.dispatchEvent(new Event('input', { bubbles: true }));
+        selectShareLayout('tiers');
+        expect(scale.value).toBe('3');
+    });
+
+    it('показывает размер и разрешение каждого файла и скачивает только выбранный формат', async () => {
+        observePosterText();
+        const png = new Blob([new Uint8Array(2 * 1024 ** 2)], { type: 'image/png' });
+        const jpg = new Blob([new Uint8Array(240 * 1024)], { type: 'image/jpeg' });
+        const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) => {
+            done(type === 'image/jpeg' ? jpg : png);
+        });
+        const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+        const url = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:collage');
+        button('[data-screen="share"]').click();
+        const trigger = button('.collage-actions .primary');
+        const section = root.querySelector<HTMLDetailsElement>('.collage-options > .collage-download:last-child')!;
+        const format = (value: string) => section.querySelector<HTMLInputElement>(`[name="export-format"][value="${value}"]`)!;
+        expect(trigger.textContent).toBe('Скачать');
+        expect(trigger.hasAttribute('aria-expanded')).toBe(false);
+        expect(format('jpg').checked).toBe(true);
+        expect(encode).not.toHaveBeenCalled();
+        section.querySelector('summary')!.click();
+        const choice = (value: string) => format(value).closest('label')!;
+        await vi.waitFor(() => expect(choice('jpg').querySelector('strong')!.textContent).toBe('240 КБ'));
+        expect(encode).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', 0.95);
+        expect(choice('png').querySelector('strong')!.textContent).toBe('2 МБ');
+        expect(choice('jpg').querySelector('strong')!.textContent).toBe('240 КБ');
+        expect(choice('jpg').querySelector('small')!.textContent).toBe('(3200 × 1336 px)');
+        expect(download).not.toHaveBeenCalled();
+        format('jpg').click();
+        expect(download).not.toHaveBeenCalled();
+        trigger.click();
+        await vi.waitFor(() => expect(url).toHaveBeenCalledWith(jpg));
+        expect((download.mock.contexts[0] as HTMLAnchorElement).download).toBe('DocchiRank-top.jpg');
+        format('png').click();
+        trigger.click();
+        await vi.waitFor(() => expect(url).toHaveBeenLastCalledWith(png));
+        expect((download.mock.contexts[1] as HTMLAnchorElement).download).toBe('DocchiRank-top.png');
+        expect(encode).toHaveBeenCalledTimes(2);
+        selectShareLayout('list');
+        expect(format('png').checked).toBe(true);
+        format('jpg').click();
+        selectShareLayout('wide');
+        expect(format('jpg').checked).toBe(true);
+    });
+
+    it('после изменения заголовка скачивает только свежую версию коллажа', async () => {
+        observePosterText();
+        const pending: BlobCallback[] = [];
+        vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => { pending.push(done); });
+        const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+        const url = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:collage');
+        button('[data-screen="share"]').click();
+        const trigger = button('.collage-actions .primary');
+        trigger.click();
+        await vi.waitFor(() => expect(pending).toHaveLength(1));
+        const heading = root.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
+        heading.value = 'Мой новый топ';
+        heading.dispatchEvent(new Event('input', { bubbles: true }));
+        trigger.click();
+        await vi.waitFor(() => expect(pending).toHaveLength(2));
+        const fresh = new Blob(['fresh'], { type: 'image/jpeg' });
+        pending[0]!(new Blob(['old'], { type: 'image/jpeg' }));
+        pending[1]!(fresh);
+        await vi.waitFor(() => expect(download).toHaveBeenCalledOnce());
+        expect(url).toHaveBeenCalledWith(fresh);
+    });
+
+    it('при скачивании одним нажатием не выдаёт PNG за JPG', async () => {
+        observePosterText();
+        vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => done(new Blob([], { type: 'image/png' })));
+        const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+        button('[data-screen="share"]').click();
+        root.querySelector<HTMLInputElement>('[name="export-format"][value="jpg"]')!.click();
+        button('.collage-actions .primary').click();
+        await vi.waitFor(() => expect(root.querySelector('.collage-actions [role="status"]')!.textContent).toContain('Не удалось'));
+        expect(download).not.toHaveBeenCalled();
+    });
+
+    it('возвращает вытесненную обложку, когда при расширении тира автоподбор совпал с ручной заменой', async () => {
+        await openTierList();
         const row = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.collage-work button[aria-label*="Тир D"]'),
             cell => cell.value);
         button('[data-tier="D"] button:last-child').click();
@@ -467,6 +732,40 @@ describe('границы оценок результата', () => {
                 .toEqual(['Кобальт', 'Бумага', 'Классика', 'Сирень']);
             expect(choices.findIndex(input => input.checked)).toBe(selected);
         }
+    });
+
+    it('после перезапуска восстанавливает палитру каждого макета, включая последний выбор без скачивания', async () => {
+        observePosterText();
+        button('[data-screen="share"]').click();
+        const selected = { wide: '1', list: '3', tiers: '0', genres: '2', taste: '3', opinion: '1' };
+        for (const [layout, value] of Object.entries(selected)) {
+            selectShareLayout(layout);
+            root.querySelector<HTMLInputElement>(`[name="palette"][value="${value}"]`)!.click();
+        }
+        await startApp();
+        button('[data-screen="share"]').click();
+        const current = () => root.querySelector<HTMLInputElement>('[name="palette"]:checked')!.value;
+        expect(current()).toBe(selected.wide);
+        for (const [layout, value] of Object.entries(selected)) {
+            selectShareLayout(layout);
+            expect(current()).toBe(value);
+        }
+    });
+
+    it('игнорирует неизвестную палитру и при ошибке записи запоминает выбор до перезагрузки', async () => {
+        localStorage.setItem('docchirank.collage-palette.wide', 'Неизвестная');
+        localStorage.setItem('docchirank.collage-palette.list', 'Сирень');
+        await startApp();
+        observePosterText();
+        button('[data-screen="share"]').click();
+        const current = () => root.querySelector<HTMLInputElement>('[name="palette"]:checked')!.value;
+        expect(current()).toBe('0');
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Недоступно'); });
+        root.querySelector<HTMLInputElement>('[name="palette"][value="2"]')!.click();
+        selectShareLayout('list');
+        expect(current()).toBe('3');
+        selectShareLayout('wide');
+        expect(current()).toBe('2');
     });
 
     it('меняет палитру на прежнем холсте и при вводе заголовка обновляет только шапку', async () => {
@@ -932,6 +1231,17 @@ describe('границы оценок результата', () => {
         expect(download).toHaveBeenCalledTimes(2);
     });
 
+    it('закрывает окно сохранения в Shikimori крестиком в заголовке', () => {
+        button('[data-action="export-shikimori-json"]').click();
+        const dialog = document.querySelector<HTMLDialogElement>('.shikimori-export-dialog')!;
+        const close = dialog.querySelector<HTMLButtonElement>('header [data-close-export]')!;
+        expect(close.getAttribute('aria-label')).toBe('Закрыть');
+        expect(close.querySelector('svg')).not.toBeNull();
+        expect(dialog.querySelector('footer')).toBeNull();
+        close.click();
+        expect(dialog.open).toBe(false);
+    });
+
     it('при сетевом отказе открывает ручной выбор и готовит выбранный JSON', async () => {
         loadExport.mockRejectedValueOnce(new ImportError('network', 'Сетевая ошибка.'));
         button('[data-action="export-shikimori-json"]').click();
@@ -1280,6 +1590,40 @@ describe('границы оценок результата', () => {
         expect(grades()[ids[1]!]).toBe(7);
     });
 
+    it('скрывает старую оценку только в узком результате и запоминает ручное включение', () => {
+        const width = window.innerWidth;
+        const resize = (innerWidth: number) => {
+            Object.assign(window, { innerWidth });
+            window.dispatchEvent(new Event('resize'));
+        };
+        const toggle = () => root.querySelector<HTMLInputElement>('[name="display-field"][value="userScore"]')!;
+        try {
+            resize(900);
+            expect(toggle().checked).toBe(false);
+            expect(root.querySelector('.result-score-column, .result-table [data-card-field="userScore"]')).toBeNull();
+            expect(root.querySelector('.result-new-score-column')).not.toBeNull();
+            resize(901);
+            expect(root.querySelector('.result-score-column')).not.toBeNull();
+            resize(360);
+            button('nav [data-screen="selection"]').click();
+            expect(toggle().checked).toBe(true);
+            button('nav [data-screen="result"]').click();
+            expect(toggle().checked).toBe(false);
+            button('[data-action="open-settings"]').click();
+            toggle().click();
+            expect(root.querySelectorAll('.result-table [data-card-field="userScore"]')).toHaveLength(4);
+            button('#mobile-settings-dialog [data-close-settings]').click();
+            resize(1024);
+            toggle().click();
+            expect(root.querySelector('.result-score-column')).toBeNull();
+            resize(360);
+            expect(toggle().checked).toBe(true);
+            expect(root.querySelector('.result-score-column')).not.toBeNull();
+        } finally {
+            resize(width);
+        }
+    });
+
     it('применяет настройки колонок, сохраняя прокрутку таблицы и диаграмму', () => {
         const previousTable = root.querySelector<HTMLElement>('.result-table-wrap')!;
         const chart = root.querySelector('.rating-distribution')!;
@@ -1436,14 +1780,14 @@ describe('границы оценок результата', () => {
 });
 
 /** Восстанавливает сохранённую коллекцию без сети в новом экземпляре приложения. */
-async function startApp(): Promise<void> {
+async function startApp(enrich: ListMetadataSource['enrich'] = vi.fn()): Promise<void> {
     await persisted;
     document.body.innerHTML = '<div id="app"></div>';
     root = document.querySelector<HTMLElement>('#app')!;
     store = await BrowserCollectionStore.open(database);
     const save = store.set.bind(store);
     vi.spyOn(store, 'set').mockImplementation(collection => persisted = save(collection));
-    mountApp(root, { demo: demoSource, shikimori: { load: vi.fn(), enrich: vi.fn(), lookupProfile, loadExport } }, store, new BrowserSelectionStore(storage));
+    mountApp(root, { demo: demoSource, shikimori: { load: vi.fn(), enrich, lookupProfile, loadExport } }, store, new BrowserSelectionStore(storage));
     root.querySelector<HTMLButtonElement>('[data-action="resume-selection"]')?.click();
     await vi.waitFor(() => { expect(root.querySelector('.result-table')).not.toBeNull(); });
 }
@@ -1523,7 +1867,7 @@ function button(selector: string): HTMLButtonElement { return root.querySelector
 function observePosterText() {
     const fillText = vi.fn();
     const context = {
-        fillText, scale: vi.fn(), arc: vi.fn(), lineTo: vi.fn(), roundRect: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn(), fill: vi.fn(),
+        fillText, scale: vi.fn(), translate: vi.fn(), arc: vi.fn(), lineTo: vi.fn(), roundRect: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn(), fill: vi.fn(),
         measureText: () => ({ width: 100 }),
     };
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {

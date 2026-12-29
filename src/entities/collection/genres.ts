@@ -2,6 +2,7 @@ import { RATING_STATISTICS_TAG_WEIGHT } from '../../config/classification';
 import type { Collection, Work, WorkTag, WorkTagKind } from './model';
 
 const alphabet = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
+type TaggedWork = Pick<Work, 'genres' | 'themes'>;
 
 /** Описывает выбранную тему или жанр и исходную коллекцию. */
 export interface TagRanking {
@@ -18,7 +19,7 @@ export function tagRanking({ genreRanking, themeRanking }: Collection): TagRanki
 }
 
 /** Собирает теги одной категории и сортирует по числу тайтлов и названию. */
-export function tagOptions(works: readonly Work[], kind: WorkTagKind): (WorkTag & { count: number })[] {
+export function tagOptions(works: readonly TaggedWork[], kind: WorkTagKind): (WorkTag & { count: number })[] {
   const tags = new Map<string, WorkTag & { count: number }>();
   for (const work of works) {
     for (const tag of workTags(work, kind)) {
@@ -44,7 +45,7 @@ export function selectedRankingIds(collection: Collection): string[] {
 }
 
 /** Возвращает теги одной категории, если метаданные уже загружены. */
-export function workTags(work: Work | undefined, kind: WorkTagKind): readonly WorkTag[] {
+export function workTags(work: TaggedWork | undefined, kind: WorkTagKind): readonly WorkTag[] {
   return work?.[`${kind}s`] ?? [];
 }
 

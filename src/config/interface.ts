@@ -11,6 +11,7 @@ export const SCREEN_DEFAULTS = {
         communityScore: true,
         shikimoriLink: true,
     },
+    mobileResultUserScore: false, // Столбец «Старая» на узком экране результата.
     listSort: {
         key: 'alphabet', // alphabet, my-score, community-score или status.
         reversed: false,

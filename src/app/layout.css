@@ -144,21 +144,24 @@ main { width: 100%; max-width: var(--workspace-max-width); margin: 0 auto; paddi
   .sidebar {
     position: static;
     height: auto;
-    padding: 1rem;
+    padding: .5rem 1rem;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
   .brand { font-size: 1.4rem; }
-  .sidebar-heading { margin: 0 0 1.25rem; }
+  .sidebar-heading { margin: 0 0 .5rem; }
   .sidebar-actions > :is(.mobile-settings-toggle, .mobile-statistics-toggle, .mobile-distribution-toggle):not([hidden]) { display: inline-grid; }
   .sidebar nav { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .25rem; }
   .nav-step small, .sidebar-footer { display: none; }
   .nav-step {
     flex-direction: column;
-    gap: .45rem;
-    padding: .65rem .25rem;
+    gap: .2rem;
+    padding: .3rem .25rem;
+    min-height: 2.75rem;
+    justify-content: center;
     text-align: center;
   }
+  .step-icon { display: flex; }
   .nav-step strong { font-size: clamp(.625rem, 2.8vw, .875rem); overflow-wrap: anywhere; }
   main { padding: 1.75rem 1.25rem; }
   .page-footer { padding: 1rem 1.25rem; font-size: .8rem; }

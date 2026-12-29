@@ -7,19 +7,22 @@ import { categoryCoverOptions } from '../features/collection/category-covers';
 import { isCollagePreset, presetGroups, presetNames, type ClassifiedTitle } from '../features/collection/collage-presets';
 import type { ResultViewData } from '../features/collection/result-view-data';
 import { tierCoverPositions, tierEnds, tierReplacementOptions, type TierLetter } from '../features/collection/tier-list';
-import { downloadBlob } from '../shared/lib/download';
+import { unknownKind } from '../features/selection/filters';
 import { renderButton } from '../shared/ui/button';
 import { bindDialogClose } from '../shared/ui/dialog';
 import { renderInput } from '../shared/ui/input';
 import { renderSelect } from '../shared/ui/select';
-import { collageFilters, filterCollageTitles } from '../widgets/collage-filters';
+import { bindCollageDownload, DownloadPreferences, downloadSettings } from '../widgets/collage-download';
+import { bindCollageFilters, collageFilters, filterCollageTitles } from '../widgets/collage-filters';
 import { bindZoom } from '../widgets/collage-zoom';
 import { tierLabelBox, drawGrid, drawGridCell, drawGridCover, drawGridHeading } from '../widgets/cover-grid';
-import { drawTop, drawTopHeading, palettes, tierLevels, type Palette, type TopImage } from '../widgets/top-image';
+import { panelSummary } from '../widgets/panel-group-toggle';
+import { drawTop, drawTopHeading, palettes, PREVIEW_SCALE, tierLevels, type Palette, type TopImage } from '../widgets/top-image';
 import { tierOptions } from '../widgets/tier-options';
 import type { PageView } from './page-view';
 
 const QUICK_CHOICES = 3;
+const paletteKey = (layout: string) => 'docchirank.collage-palette.' + layout;
 
 /** Пока данные рейтинга те же, восстанавливаем всю сетку. При изменении сохраняем ручной выбор. */
 interface SavedTags {
@@ -62,8 +65,31 @@ interface FormatDraft {
 
 /** Хранит черновики в памяти открытого приложения, отдельно для каждого рейтинга. */
 export class ShareDrafts {
+    readonly downloads = new DownloadPreferences();
+    private readonly paletteNames = { ...defaultPalettes };
     private readonly drafts = new Map<string, ShareDraft>();
     private capture: (() => void) | undefined;
+
+    /** Выбор палитры зависит от макета и действует во всех рейтингах. */
+    constructor() {
+        try {
+            for (const layout of Object.keys(defaultPalettes)) {
+                const saved = localStorage.getItem(paletteKey(layout));
+                const palette = palettes.find(item => item.name === saved);
+                if (palette) this.paletteNames[layout] = palette.name;
+            }
+        } catch { /* При недоступном хранилище остаются исходные палитры. */ }
+    }
+
+    paletteFor(layout: string): Palette['name'] {
+        return this.paletteNames[layout] ?? defaultPalettes.wide!;
+    }
+
+    rememberPalette(layout: string, palette: Palette): void {
+        this.paletteNames[layout] = palette.name;
+        try { localStorage.setItem(paletteKey(layout), palette.name); }
+        catch { /* Выбор остаётся в памяти до перезагрузки. */ }
+    }
 
     /** Привязывает чтение формы на время показа коллажа. */
     open(id: string, read: () => ShareDraft): ShareDraft | undefined {
@@ -90,8 +116,9 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
         const work = works.get(id)!;
         const { ratings, popularity } = classifications.get(id)!;
         return {
-            id, place: places.get(id) ?? index, genres: work.genres, themes: work.themes, russian: title(work), original: work.name,
-            cover: work.coverUrl, year: Number(work.releaseDate?.slice(0, 4)),
+            id, place: places.get(id) ?? index, genres: work.genres ?? [], themes: work.themes ?? [],
+            russian: title(work), original: work.name,
+            kind: work.kind ?? unknownKind(collection.media), cover: work.coverUrl, year: Number(work.releaseDate?.slice(0, 4)),
             ratings, popularity: popularity?.group, popularityIndex: popularity?.index, franchise: work.franchise ?? null,
         };
     });
@@ -111,7 +138,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
         </section>`,
         panel: {
             className: 'filter-panel collage-panel', label: 'Настройки коллажа',
-            sections: { settings: shareOptions(collageFilters(ranked, collection.profile.source === 'shikimori')) },
+            sections: { settings: shareOptions(collageFilters(ranked, collection.media, collection.profile.source === 'shikimori')) },
         },
         details: [{ id: 'collage-top', markup: JSON.stringify({ ranked, heading, tag, author }), replace: mount }],
     };
@@ -120,6 +147,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
     function mount(slot: HTMLElement, markup: string, panel: HTMLElement): void {
         const settings = panel.querySelector<HTMLFormElement>('.collage-options')!;
         const field = settings.querySelector<HTMLInputElement>('[name="collage-heading"]')!;
+        const resolution = settings.querySelector<HTMLSelectElement>('[name="export-scale"]')!;
         const resetHeading = settings.querySelector<HTMLButtonElement>('.collage-heading-reset')!;
         const layoutField = slot.closest('.collage-page')!.querySelector<HTMLSelectElement>('[name="collage-layout"]')!;
         const listOptions = settings.querySelector<HTMLElement>('.collage-list-options')!;
@@ -128,7 +156,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
         const tierPanel = settings.querySelector<HTMLElement>('.collage-tier-options')!;
         const presetPanel = settings.querySelector<HTMLElement>('.collage-preset-options')!;
         const selections = new Map<string, TagSelection>();
-        const groups = [...settings.querySelectorAll('details')];
+        const groups = [...settings.querySelectorAll<HTMLDetailsElement>('details:not(.collage-download)')];
         const initiallyOpen = groups.map(group => group.open);
         const draft = drafts.open(collection.id, () => {
             saveFormat();
@@ -158,12 +186,18 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
             preview?.heading(field.value);
         };
         settings.onsubmit = event => event.preventDefault();
+        bindCollageFilters(settings, update);
         layoutField.oninput = () => {
             saveFormat();
             activeLayout = layoutField.value;
             restoreFormat();
         };
         settings.oninput = event => {
+            if (event.target === resolution || event.target instanceof HTMLInputElement && event.target.name === 'export-format') {
+                drafts.downloads.remember(settings);
+                if (event.target === resolution) preview?.refreshDownload();
+                return;
+            }
             if (event.target instanceof HTMLInputElement && event.target.name === 'tier-count') tierCounts.clear();
             if (event.target === field) {
                 field.dataset.edited = 'true';
@@ -172,7 +206,9 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
                 return;
             }
             if (event.target instanceof HTMLInputElement && event.target.name === 'palette') {
-                preview?.recolor(palettes[Number(event.target.value)]!);
+                const palette = palettes[Number(event.target.value)]!;
+                drafts.rememberPalette(activeLayout, palette);
+                preview?.recolor(palette);
                 return;
             }
             update();
@@ -182,8 +218,12 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
         /** Запоминает форму и положение коллажа до переключения формата или вкладки. */
         function saveFormat(): void {
             const stage = slot.querySelector<HTMLElement>('.collage-stage');
+            const fields = new FormData(settings);
+            fields.delete('export-format');
+            fields.delete('export-scale');
+            fields.delete('palette');
             formats.set(activeLayout, {
-                fields: new FormData(settings), edited: !!field.dataset.edited,
+                fields, edited: !!field.dataset.edited,
                 expanded: groups.map(group => group.open), zoom: slot.style.getPropertyValue('--zoom'),
                 left: stage?.scrollLeft ?? 0, top: stage?.scrollTop ?? 0,
             });
@@ -195,7 +235,8 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
             layoutField.value = activeLayout;
             layoutField.nextElementSibling!.textContent = layoutField.selectedOptions[0]!.textContent;
             settings.reset();
-            paletteField.innerHTML = paletteOptions(activeLayout);
+            drafts.downloads.apply(settings);
+            paletteField.innerHTML = paletteOptions(drafts.paletteFor(activeLayout));
             if (saved) {
                 for (const input of settings.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')) {
                     if (input instanceof HTMLInputElement && input.type === 'checkbox') {
@@ -239,10 +280,11 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
             listOptions.hidden = layout !== 'list';
             tagPanel.hidden = layout !== 'genres';
             presetPanel.hidden = layout !== 'opinion';
-            const { filtered, selectionKey } = filterCollageTitles(settings, ranked, preset);
+            const { filtered, selectionKey } = filterCollageTitles(settings, options, ranked, preset);
             tierPanel.querySelector('output')!.value = String(options.get('tier-count'));
             const original = options.get('collage-title') === 'original';
             if (!filtered.length) {
+                resolution.closest('details')!.hidden = true;
                 tagPanel.hidden = true;
                 preview = undefined;
                 const message = layout === 'opinion' ? 'Нет тайтлов с противоположными оценками у тебя и Shikimori.'
@@ -280,7 +322,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
                         },
                     };
                 }));
-                preview = mountTop(slot, covers, {
+                preview = mountTop(slot, covers, resolution, {
                     layout, heading: field.value, tag, author, rows, columns, items: cells.map(cellItem),
                 }, palette, { cells });
                 return;
@@ -301,7 +343,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
                     cells.push(...tierCells(row, positions, letter, selectionKey, tierTitles));
                 }
                 const items = cells.map(cellItem);
-                preview = mountTop(slot, covers, { layout, heading: field.value, tag, author, tiers, items, limit }, palette, {
+                preview = mountTop(slot, covers, resolution, { layout, heading: field.value, tag, author, tiers, items }, palette, {
                     cells,
                     resize(letter, count) {
                         tierCounts.set(letter, count);
@@ -313,10 +355,9 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
             if (layout === 'genres') {
                 let selection = selections.get(selectionKey);
                 if (!selection) {
-                    const candidates = filtered.map(item => works.get(item.id)!);
                     const entries = filtered.map((item, index) => ({ ...item, rank: index + 1, title: item.russian }));
-                    const categories = (kind: WorkTagKind): Category[] => tagOptions(candidates, kind).map(tag => {
-                        const matches = entries.filter((_, i) => workTags(candidates[i], kind).some(t => t.id === tag.id));
+                    const categories = (kind: WorkTagKind): Category[] => tagOptions(entries, kind).map(tag => {
+                        const matches = entries.filter(item => workTags(item, kind).some(t => t.id === tag.id));
                         return {
                             id: `${kind}:${tag.id}`, label: tag.name, kind,
                             works: matches, chosen: matches[0]!, assigned: undefined,
@@ -362,13 +403,14 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
                     selections.set(selectionKey, selection);
                 }
                 if (!selection.cells.length) {
+                    resolution.closest('details')!.hidden = true;
                     tagPanel.hidden = true;
                     preview = undefined;
                     slot.innerHTML = '<p class="empty-state" role="status">В выборке нет тайтлов с жанрами или темами.</p>';
                     return;
                 }
                 const items = selection.cells.map(cellItem);
-                preview = mountTop(slot, covers, { layout, heading: field.value, tag, author, items }, palette, {
+                preview = mountTop(slot, covers, resolution, { layout, heading: field.value, tag, author, items }, palette, {
                     ...selection, panel: tagPanel,
                 });
                 return;
@@ -377,17 +419,17 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
                 rank: index + 1, title: original ? item.original : item.russian, cover: item.cover, year: item.year,
             }));
             if (preview?.updateItems(items)) return;
-            preview = mountTop(slot, covers, { layout, heading: field.value, tag, author, items }, palette);
+            preview = mountTop(slot, covers, resolution, { layout, heading: field.value, tag, author, items }, palette);
         }
     }
 }
 
 /** Формирует панель настроек выбранного коллажа. */
 function shareOptions(filters: string): string {
-    return `<div class="panel-section">
-        <div class="panel-section-heading"><h2>Настройки</h2></div>
+    return `<details class="panel-section panel-settings" open>
+        ${panelSummary(2, 'Настройки')}
         ${formatSettings(filters)}
-    </div>`;
+    </details>`;
 }
 
 /** Выводит выбор формата рядом с заголовком страницы. */
@@ -406,43 +448,47 @@ function layoutSelect(): string {
 
 /** Объединяет поля, которые сохраняются отдельно для каждого формата. */
 function formatSettings(filters: string): string {
-    return `<form class="collage-options">
-        <div class="collage-field">
-            <label for="collage-heading">Заголовок коллажа</label>
-            <div class="collage-heading-row">
-                ${renderInput({ type: 'text', name: 'collage-heading', value: '', autocomplete: 'off', appearance: 'outlined',
-                    attributes: { id: 'collage-heading' } })}
-                ${renderButton({
-                    label: 'Сбросить заголовок', variant: 'icon', className: 'collage-heading-reset',
-                    attributes: { title: 'Вернуть автоматический заголовок' },
-                    iconPaths: '<path d="M20 10a8.25 8.25 0 1 0 .1 4M20 4v6h-6"/>',
-                })}
+    return `<form class="collage-options panel-section-content settings-subgroups">
+        <details class="settings-subgroup" open>
+            ${panelSummary(3, 'Отображение')}
+            <div class="collage-field">
+                <label for="collage-heading">Заголовок коллажа</label>
+                <div class="collage-heading-row">
+                    ${renderInput({ type: 'text', name: 'collage-heading', value: '', autocomplete: 'off', appearance: 'outlined',
+                        attributes: { id: 'collage-heading' } })}
+                    ${renderButton({
+                        label: 'Сбросить заголовок', variant: 'icon', className: 'collage-heading-reset',
+                        attributes: { title: 'Вернуть автоматический заголовок' },
+                        iconPaths: '<path d="M20 10a8.25 8.25 0 1 0 .1 4M20 4v6h-6"/>',
+                    })}
+                </div>
             </div>
-        </div>
-        <details class="collage-palette-group" open>
-            <summary>Палитра</summary>
-            <fieldset class="collage-palettes" aria-label="Палитра">${paletteOptions('wide')}</fieldset>
+            ${tierOptions()}
+            <div class="collage-preset-options" hidden>
+                <label class="collage-field">Тайтлов в ряду
+                    ${renderSelect({ name: 'opinion-count', value: '3', appearance: 'outlined',
+                        options: [{ value: '3', label: '3' }, { value: '5', label: '5' }] })}
+                </label>
+            </div>
+            <div class="collage-list-options">
+                <fieldset class="collage-switch"><legend>Названия тайтлов</legend>
+                    <label><input type="radio" name="collage-title" value="russian" checked>Русские</label>
+                    <label><input type="radio" name="collage-title" value="original">Оригинальные</label>
+                </fieldset>
+            </div>
+        </details>
+        <details class="settings-subgroup collage-palette-group" open>
+            ${panelSummary(3, 'Палитра')}
+            <fieldset class="collage-palettes" aria-label="Палитра"></fieldset>
         </details>
         ${filters}
-        ${tierOptions()}
-        <div class="collage-preset-options" hidden>
-            <label class="collage-field">Тайтлов в ряду
-                ${renderSelect({ name: 'opinion-count', value: '3', appearance: 'outlined',
-                    options: [{ value: '3', label: '3' }, { value: '5', label: '5' }] })}
-            </label>
-        </div>
-        <div class="collage-list-options">
-            <fieldset class="collage-switch"><legend>Названия тайтлов</legend>
-                <label><input type="radio" name="collage-title" value="russian" checked>Русские</label>
-                <label><input type="radio" name="collage-title" value="original">Оригинальные</label>
-            </fieldset>
-        </div>
-        <details class="collage-tags" open hidden>
-            <summary>Выбор категорий</summary>
+        <details class="settings-subgroup collage-tags" open hidden>
+            ${panelSummary(3, 'Выбор категорий')}
             <p role="status"></p>
-            <details><summary>Жанры</summary><div class="collage-tag-list" data-kind="genre"></div></details>
-            <details><summary>Темы</summary><div class="collage-tag-list" data-kind="theme"></div></details>
+            <details class="filter-group">${panelSummary(4, 'Жанры')}<div class="collage-tag-list" data-kind="genre"></div></details>
+            <details class="filter-group">${panelSummary(4, 'Темы')}<div class="collage-tag-list" data-kind="theme"></div></details>
         </details>
+        ${downloadSettings()}
     </form>`;
 }
 
@@ -456,10 +502,10 @@ const defaultPalettes: Record<string, Palette['name']> = {
 };
 
 /** Сохраняет порядок миниатюр при смене формата. */
-function paletteOptions(layout: string): string {
+function paletteOptions(selected: Palette['name']): string {
     return palettes.map(({ name, paper, ink, accent, line }, index) => {
         return `<label style="--paper:${paper};--ink:${ink};--tone:${accent};--rule:${line}">
-            <input type="radio" name="palette" value="${index}" ${name === defaultPalettes[layout] ? 'checked' : ''}>
+            <input type="radio" name="palette" value="${index}" ${name === selected ? 'checked' : ''}>
             <span aria-hidden="true">01</span>${name}
         </label>`;
     }).join('');
@@ -551,7 +597,7 @@ function assignCategory(cell: Category, others: readonly Category[]): boolean {
     return true;
 }
 
-/** Возвращает общие данные ячейки для предпросмотра и PNG. */
+/** Возвращает общие данные ячейки для предпросмотра и экспорта. */
 function cellItem(cell: TitleCell): TopImage['items'][number] {
     return 'kind' in cell ? { ...cell.chosen, caption: cell.label } : cell.chosen;
 }
@@ -794,7 +840,7 @@ function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, c
 }
 
 /** Сохраняет рабочую область при изменении состава коллажа в том же формате. */
-function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, top: TopImage, palette: Palette,
+function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, resolution: HTMLSelectElement, top: TopImage, palette: Palette,
     selection?: (TagSelection & { panel: HTMLElement }) | { cells: TitleCell[]; resize?: (letter: string, count: number) => void }) {
     const urls = top.items.map(item => exportCover(item.cover));
     const reuse = !!slot.querySelector('.collage-stage');
@@ -808,7 +854,7 @@ function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, top:
             ${zoomButton('in', 'Увеличить')}
         </div>
         <p class="small" role="status"></p>
-        ${renderButton({ label: 'Скачать PNG', variant: 'primary' })}
+        ${renderButton({ label: 'Скачать', variant: 'primary' })}
     </div>`;
     const preview = slot.querySelector<HTMLElement>('.collage-preview')!;
     const sheet = preview.querySelector<HTMLElement>('.collage-sheet')!;
@@ -817,6 +863,7 @@ function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, top:
     const button = slot.querySelector<HTMLButtonElement>('.primary')!;
     const ctx = canvas.getContext('2d');
     if (!ctx) {
+        resolution.closest('details')!.hidden = true;
         status.textContent = 'Браузер не поддерживает создание картинки.';
         button.disabled = true;
         return;
@@ -833,10 +880,17 @@ function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, top:
         if (!sources.has(source)) covers.delete(source);
     }
     const boxes = grid ? drawGrid(ctx, top, palette) : drawTop(ctx, top, palette);
+    const layoutWidth = canvas.width / PREVIEW_SCALE;
+    const layoutHeight = canvas.height / PREVIEW_SCALE;
     const fitHeading = () => {
         const crop = headingCrop(top);
-        preview.style.setProperty('--ratio', String(canvas.width / (canvas.height - crop)));
-        sheet.style.marginTop = `-${100 * crop / canvas.width}%`;
+        preview.style.setProperty('--ratio', String(layoutWidth / (layoutHeight - crop)));
+        sheet.style.marginTop = `-${100 * crop / layoutWidth}%`;
+        resolution.closest('details')!.hidden = false;
+        for (const option of resolution.options) {
+            const scale = Number(option.value);
+            option.textContent = `${layoutWidth * scale} × ${(layoutHeight - crop) * scale} px`;
+        }
     };
     fitHeading();
     if (!reuse) bindZoom(slot);
@@ -853,7 +907,7 @@ function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, top:
         painted.delete(index);
         drawGridCell(ctx, boxes[index]!, top, palette, index);
         showCover(index);
-        if (!button.disabled) status.textContent = '';
+        refreshDownload();
     };
 
     if (selection && 'panel' in selection) mountCategories(selection.panel, selection, redraw);
@@ -861,7 +915,7 @@ function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, top:
         const resize = selection.resize;
         let first = 0;
         for (const { letter, count, maximum } of top.tiers) {
-            const box = tierLabelBox(boxes[first]!.y, top.limit);
+            const box = tierLabelBox(boxes[first]!.y);
             first += count;
             if (maximum < 2) continue;
             const controls = document.createElement('div');
@@ -895,14 +949,13 @@ function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, top:
         showCover(index);
     });
 
-    /** Переводит координаты макета в доли листа с учётом двойного разрешения PNG. */
+    /** Переводит координаты макета в доли листа независимо от разрешения файла. */
     function position({ x, y, w, h }: typeof boxes[number]): string {
-        return `left:${200*x/canvas.width}%;width:${200*w/canvas.width}%;top:${200*y/canvas.height}%;height:${200*h/canvas.height}%`;
+        return `left:${100*x/layoutWidth}%;width:${100*w/layoutWidth}%;top:${100*y/layoutHeight}%;height:${100*h/layoutHeight}%`;
     }
 
     /** Запоздавшая загрузка не должна перекрыть новый выбор. */
     function showCover(index: number): void {
-        const { x, y, w, h } = boxes[index]!;
         const item = top.items[index]!;
         if (!item.cover || !urls[index]) return;
         const source = item.cover;
@@ -932,55 +985,37 @@ function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, top:
                 };
             }
         } else {
-            img.style.cssText = `left:${100*x/canvas.width}%;top:${100*y/canvas.height}%;width:${100*w/canvas.width}%;height:${100*h/canvas.height}%`;
+            img.style.cssText = position(boxes[index]!);
             if (img.parentNode !== sheet) sheet.append(img);
         }
         if (!cached) img.src = source;
     }
 
-    button.onclick = async function download() {
+    const refreshDownload = bindCollageDownload(button, status, resolution, async current => {
         const exportPalette = palette;
-        button.disabled = true;
-        status.textContent = 'Готовим картинку…';
-        try {
-            const snapshot = { ...top, items: top.items.slice() };
-            const crop = headingCrop(snapshot);
-            const output = document.createElement('canvas');
-            output.width = canvas.width;
-            output.height = canvas.height - crop;
-            const context = output.getContext('2d')!;
-            context.imageSmoothingQuality = 'high';
-            // Прямые обложки в предпросмотре не разрешают чтение пикселей через Canvas.
-            if (grid) drawGrid(context, snapshot, exportPalette, crop);
-            else {
-                context.translate(0, -crop);
-                context.drawImage(canvas, 0, 0);
-            }
-            const images = await Promise.all(urls.map(loadCover));
-            if (!canvas.isConnected || button.onclick !== download) return;
-            images.forEach((img, i) => {
-                if (!img) return;
-                if (grid) return drawGridCover(context, boxes[i]!, img, snapshot, exportPalette);
-                const { x, y, w, h } = boxes[i]!;
-                const scale = Math.min(w / img.naturalWidth, h / img.naturalHeight);
-                const width = img.naturalWidth * scale;
-                const height = img.naturalHeight * scale;
-                context.drawImage(img, x + (w - width) / 2, y + (h - height) / 2, width, height);
-            });
-            const blob = await new Promise<Blob | null>(resolve => output.toBlob(resolve, 'image/png'));
-            if (!canvas.isConnected || button.onclick !== download) return;
-            if (!blob) throw new Error();
-            downloadBlob('DocchiRank-top.png', blob);
-            const missing = images.filter(img => !img).length;
-            status.textContent = missing ? `В PNG отсутствуют обложки (${missing}). Можно попробовать скачать ещё раз.` : '';
-        } catch {
-            if (button.onclick === download) status.textContent = 'Не удалось создать PNG. Попробуй ещё раз.';
-        } finally {
-            if (button.onclick === download) button.disabled = false;
-        }
-    };
+        const snapshot = { ...top, items: top.items.slice() };
+        const size = { scale: Number(resolution.value), crop: headingCrop(snapshot) };
+        const images = await Promise.all(urls.map(loadCover));
+        if (!current()) return;
+        const output = document.createElement('canvas');
+        const context = output.getContext('2d')!;
+        // Заново рисуем текст и обложки в выбранном разрешении, независимо от предпросмотра.
+        if (grid) drawGrid(context, snapshot, exportPalette, size);
+        else drawTop(context, snapshot, exportPalette, size);
+        images.forEach((img, i) => {
+            if (!img) return;
+            if (grid) return drawGridCover(context, boxes[i]!, img, snapshot, exportPalette, size.scale);
+            const { x, y, w, h } = boxes[i]!;
+            const scale = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+            const width = img.naturalWidth * scale;
+            const height = img.naturalHeight * scale;
+            context.drawImage(img, x + (w - width) / 2, y + (h - height) / 2, width, height);
+        });
+        return { canvas: output, missing: images.filter((img, i) => urls[i] && !img).length };
+    });
     const drawHeading = grid ? drawGridHeading : drawTopHeading;
     return {
+        refreshDownload,
         /** При прежней геометрии сетки оставляет неизменившиеся ячейки нетронутыми. */
         updateItems(items: TopImage['items']): boolean {
             if (selection || items.length !== top.items.length) return false;
@@ -1004,23 +1039,25 @@ function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, top:
             top.heading = heading;
             drawHeading(ctx, top, palette);
             if (resized) fitHeading();
+            refreshDownload();
         },
         /** Оставляет обложки, кнопки и незавершённый выбор категории на месте. */
         recolor(next: Palette) {
             if (palette === next) return;
             palette = next;
-            if (grid) drawGrid(ctx, top, palette, 0, painted);
+            refreshDownload();
+            if (grid) drawGrid(ctx, top, palette, undefined, painted);
             else drawTop(ctx, top, palette);
         },
     };
 }
 
-/** Убирает шапку в пикселях PNG, оставляя поля и отдельную подпись жанра или темы. */
+/** Высота убираемой шапки в координатах макета, без полей и подписи жанра или темы. */
 function headingCrop(top: TopImage): number {
     if (top.heading.trim()) return 0;
-    if (top.layout === 'tiers') return 2 * 94;
-    if (top.tag) return 2 * (top.layout === 'list' ? 105 : 94);
-    return 2 * ({ list: 128, wide: 92, genres: 104, opinion: 104, taste: 104 })[top.layout];
+    if (top.layout === 'tiers') return 94;
+    if (top.tag) return top.layout === 'list' ? 105 : 94;
+    return { list: 128, wide: 92, genres: 104, opinion: 104, taste: 104 }[top.layout];
 }
 
 /** Формирует кнопку изменения масштаба предпросмотра. */

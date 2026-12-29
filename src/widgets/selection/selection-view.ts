@@ -3,7 +3,7 @@ import { MIN_COMPARISON_TITLES } from '../../config/selection';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
 import type { Collection, ListEntry, ListMedia, Work } from '../../entities/collection/model';
 import type { PopularityById } from '../../entities/collection/popularity';
-import { COMPARISON_MINIMUM_HINT, importedRanking } from '../../entities/collection/comparison';
+import { COMPARISON_MINIMUM_HINT } from '../../entities/collection/comparison';
 import { tagOptions, tagRanking } from '../../entities/collection/genres';
 import type { TagRanking } from '../../entities/collection/genres';
 import { COMPARISON_SCENARIOS } from '../../features/collection/comparison-scenarios';
@@ -107,15 +107,9 @@ export function selectionCard(anime: Work, entry: ListEntry, { fields, media = '
 
 /** Показывает сценарии и размещает переход внутри выбранной карточки. */
 function scenarioCards(collection: Collection, state: SelectionViewOptions, canCompare: boolean): string {
-    const ranked = importedRanking(collection).length;
     return `<section class="comparison-scenarios" aria-labelledby="scenario-heading">
     <h2 id="scenario-heading">Что хочешь сделать с рейтингом?</h2>
     <div class="scenario-grid">
-    ${ranked ? renderCard({ tag: 'article', padded: false, className: 'scenario-card', contentMarkup: `
-      <strong class="card-title">Восстановить рейтинг из Shikimori</strong>
-      <p class="scenario-description">Тайтлов с уникальным местом в комментариях: ${ranked}. Остальные можно добавить позже.</p>
-      <div class="scenario-footer">${renderButton({ label: 'Восстановить', variant: 'secondary',
-        disabled: state.import.loading, attributes: { 'data-action': 'restore-ranking' } })}</div>` }) : ''}
     ${COMPARISON_SCENARIOS.filter(scenario => scenario.key !== 'resume' || state.canResumeSelection).map(scenario => {
         const active = state.scenario === scenario.key;
         const selectionHint = scenario.key === 'tag' && !tagRanking(collection)

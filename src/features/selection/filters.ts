@@ -144,6 +144,6 @@ export function visibleEntries(collection: Pick<Collection, 'entries' | 'selecte
 }
 
 /** Хранит фильтр неизвестного типа отдельно для каждого каталога. */
-function unknownKind(media: ListMedia): 'unknown' | 'unknown-manga' {
+export function unknownKind(media: ListMedia): 'unknown' | 'unknown-manga' {
   return media === 'manga' ? 'unknown-manga' : 'unknown';
 }

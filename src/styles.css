@@ -547,14 +547,20 @@ svg {
 }
 
 .shikimori-export-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: var(--space-sm);
     margin-bottom: var(--space-md);
 }
 
 .shikimori-export-header h2 {
     margin-bottom: .25rem;
+    font-size: clamp(1rem, 5vw, 1.2rem);
 }
 
 .shikimori-export-header p {
+    grid-column: 1 / -1;
     margin: 0;
 }
 
@@ -767,14 +773,6 @@ svg {
     text-align: center;
 }
 
-.shikimori-export-footer {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: var(--space-md);
-    padding-top: var(--space-md);
-    border-top: 1px solid var(--line);
-}
-
 .shikimori-download-overlay:not([hidden]) {
     position: fixed;
     z-index: 1;
@@ -895,6 +893,17 @@ svg {
 
 .selection-content {
     min-width: 0;
+}
+
+.panel-settings,
+#mobile-settings-heading {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.panel-settings :is(input, textarea):read-write {
+    -webkit-user-select: text;
+    user-select: text;
 }
 
 .panel-section-heading {

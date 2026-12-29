@@ -4,6 +4,7 @@
     background: var(--canvas);
     font-synthesis: none;
     text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
 }
 
 * {
@@ -17,12 +18,6 @@ body {
 button,
 input {
     font: inherit;
-}
-
-button,
-a,
-input {
-    -webkit-tap-highlight-color: transparent;
 }
 
 button {
@@ -42,4 +37,9 @@ a:focus-visible,
 input:focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 4px;
+}
+
+/* Не снимаем сам фокус, чтобы поля, списки и диалоги оставались управляемыми. */
+:root[data-pointer-focus] :focus {
+    outline: none;
 }

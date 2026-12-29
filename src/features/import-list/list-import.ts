@@ -1,6 +1,7 @@
 import { DEFAULT_IMPORT_MEDIA, SCREEN_DEFAULTS } from '../../config/interface';
 import { mergeAnimeMetadata } from '../../entities/collection/anime-metadata';
 import { createCollection } from '../../entities/collection/collection';
+import { restoreImportedRanking } from '../../entities/collection/comparison';
 import type { Collection, ListMedia, SourceSnapshot } from '../../entities/collection/model';
 import { mergeImportedList } from '../../entities/collection/reimport';
 import type { ListMetadataSource, ListSource, ImportOptions, ImportProgress } from '../../integrations/list-source';
@@ -32,7 +33,7 @@ export interface ImportSources {
 /** Связывает сценарий с активной коллекцией, сохранением и уведомлениями. */
 interface ImportCallbacks {
   currentCollection(): Collection | null;
-  apply(collection: Collection, reason: 'import' | 'restore' | 'update'): void;
+  apply(collection: Collection, reason: 'import' | 'ranking' | 'update'): void;
   save(collection: Collection): Promise<void>;
   onChange(event: 'start' | 'profile-verified' | 'finish'): void;
   onProgress(message: string): void;
@@ -137,10 +138,13 @@ export class ListImport {
 
   /** Открывает импорт в отдельной коллекции или применяет явное обновление списка. */
   private async applyImportedList(snapshot: SourceSnapshot, refresh?: Collection): Promise<void> {
-    const next = refresh ? mergeImportedList(refresh, snapshot) : this.createImportedCollection(snapshot);
-    this.callbacks.apply(next, 'import');
+    const imported = refresh ? mergeImportedList(refresh, snapshot) : this.createImportedCollection(snapshot);
+    const ranking = restoreImportedRanking(imported);
+    const next = ranking ?? imported;
+    this.callbacks.apply(next, ranking ? 'ranking' : 'import');
     if (this.state.method === 'profile') this.state.profileInput = snapshot.profile.nickname;
-    this.state.message = `${refresh ? 'Список обновлён' : 'Список загружен'}. Получено записей: ${snapshot.entries.length}.`;
+    this.state.message = ranking ? 'Рейтинг восстановлен.'
+      : `${refresh ? 'Список обновлён' : 'Список загружен'}. Получено записей: ${snapshot.entries.length}.`;
     await this.callbacks.save(next);
   }
 
@@ -162,14 +166,17 @@ export class ListImport {
   }
 
   /** Дополняет импортированный или восстановленный список, сохраняя успешно загруженные пакеты. */
-  async enrichCollection(onlyMissingTags = false): Promise<void> {
+  async enrichCollection(scope: 'all' | 'missing-tags' | 'ranking-tags' = 'all'): Promise<void> {
     const current = this.callbacks.currentCollection();
     if (!current || current.profile.source === 'demo' || this.state.loading) return;
 
-    const works = onlyMissingTags ? current.works.filter(work => work.genres === undefined || work.themes === undefined) : current.works;
+    const ranked = scope === 'ranking-tags' ? new Set(current.orderedIds) : null;
+    const works = scope === 'all' ? current.works : current.works.filter(work =>
+      (!ranked || ranked.has(work.id)) && (work.genres === undefined || work.themes === undefined));
     if (works.length === 0) return;
     const ids = new Set(works.map(work => work.id));
-    const input = onlyMissingTags ? { ...current, works, entries: current.entries.filter(entry => ids.has(entry.workId)) } : current;
+    const input = scope === 'all' ? current : { ...current, works, entries: current.entries.filter(entry => ids.has(entry.workId)) };
+    const restoredMessage = this.state.method === 'file' && current.session ? this.state.message : '';
     const options = this.start('metadata', 'Подгружаю сведения о тайтлах…', true);
     try {
       const result = await this.sources.shikimori.enrich(input, options);
@@ -180,14 +187,17 @@ export class ListImport {
       if (result.error instanceof ImportError && result.error.code === 'cancelled') {
         this.state.message += ' Подгрузка отменена; список и полученные сведения сохранены.';
       } else if (result.error) {
-        this.state.error = { message: `Подгрузка завершена не полностью. ${result.error.message} Чтобы повторить её, импортируй тот же JSON.` };
+        this.state.error = { message: scope === 'ranking-tags' ? 'Не удалось загрузить все жанры и темы. Раскрой группу ещё раз.'
+          : `Подгрузка завершена не полностью. ${result.error.message} Чтобы повторить её, импортируй тот же JSON.` };
       } else if (result.matched < works.length) {
         this.state.message += ` Для ${works.length - result.matched} произведений Shikimori не вернул сведения; они остались в наборе.`;
       }
     } catch {
       this.state.message = '';
-      this.state.error = { message: 'Не удалось подгрузить сведения о тайтлах. Чтобы повторить подгрузку, импортируй тот же JSON.' };
+      this.state.error = { message: scope === 'ranking-tags' ? 'Не удалось загрузить жанры и темы. Раскрой группу ещё раз.'
+        : 'Не удалось подгрузить сведения о тайтлах. Чтобы повторить подгрузку, импортируй тот же JSON.' };
     } finally {
+      if (restoredMessage) this.state.message = (restoredMessage + ' ' + this.state.message).trimEnd();
       this.finish();
     }
   }

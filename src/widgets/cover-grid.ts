@@ -1,6 +1,6 @@
-import type { Palette, TopImage } from './top-image';
+import { prepareCanvas, PREVIEW_SCALE, type Palette, type TopImage } from './top-image';
 
-/** Область постера в координатах макета до удвоения разрешения. */
+/** Область постера в координатах макета. */
 interface GridCell {
     x: number;
     y: number;
@@ -11,20 +11,21 @@ interface GridCell {
 const byGenre = { columns: 3, width: 1080, margin: 30, gap: 18, top: 134, height: 446, step: 534 };
 const horizontal = { columns: 5, width: 1600, margin: 40, gap: 15, top: 132, height: 395, step: 462 };
 
-const tierGrid = { columns: 5, width: 1080, margin: 26, gap: 5, top: 120, height: 238, step: 243 };
+const tierGrid = { labelWidth: 143, coverWidth: 172, margin: 26, gap: 5, top: 120, height: 238 };
 const rowHeading = 86;
 
-/** Ограничивает высоту коротких рядов и уменьшает обложки в длинных. */
-function tierLayout(limit: number) {
-    const columns = Math.max(3, limit);
-    const height = Math.round(tierGrid.height * tierGrid.columns / columns);
-    return { ...tierGrid, columns, height, step: height + tierGrid.gap };
+/** Самый длинный ряд задаёт ширину листа при одинаковом размере обложек во всех тирах. */
+function tierLayout({ tiers }: Extract<TopImage, { layout: 'tiers' }>) {
+    const columns = Math.max(...tiers.map(tier => tier.count));
+    const { margin, labelWidth, coverWidth, gap, height } = tierGrid;
+    const width = 2 * margin + labelWidth + columns * (coverWidth + gap);
+    return { ...tierGrid, columns, width, step: height + gap };
 }
 
 /** Область буквы тира для отрисовки и управления длиной ряда. */
-export function tierLabelBox(y: number, limit: number): GridCell {
-    const { margin, height } = tierLayout(limit);
-    return { x: margin, y, w: 141, h: height };
+export function tierLabelBox(y: number): GridCell {
+    const { margin, height, labelWidth } = tierGrid;
+    return { x: margin, y, w: labelWidth, h: height };
 }
 
 /** Выделяет место под подпись каждого ряда. */
@@ -35,11 +36,11 @@ function presetLayout({ columns }: Extract<TopImage, { rows: unknown }>) {
 }
 
 /** Рисует сетку с подписями вместо отсутствующих обложек и центрирует неполный ряд. */
-export function drawGrid(ctx: CanvasRenderingContext2D, top: TopImage, palette: Palette, cropPixels = 0,
+export function drawGrid(ctx: CanvasRenderingContext2D, top: TopImage, palette: Palette, size?: { scale: number; crop: number },
     painted?: ReadonlyMap<number, GridCell>): GridCell[] {
     const wide = top.layout === 'wide';
     const layout = 'rows' in top ? presetLayout(top)
-        : top.layout === 'tiers' ? tierLayout(top.limit) : wide ? horizontal : byGenre;
+        : top.layout === 'tiers' ? tierLayout(top) : wide ? horizontal : byGenre;
     const { columns, width, margin, gap, step } = layout;
     const count = top.items.length;
     const start = layout.top + (top.tag ? 56 : 0);
@@ -48,10 +49,7 @@ export function drawGrid(ctx: CanvasRenderingContext2D, top: TopImage, palette: 
     const bottom = start + rows * step - gap;
     const height = bottom + (wide ? 89 : 80);
     if (!painted) {
-        ctx.canvas.width = width * 2;
-        ctx.canvas.height = height * 2 - cropPixels;
-        if (cropPixels) ctx.translate(0, -cropPixels);
-        ctx.scale(2, 2);
+        prepareCanvas(ctx, width, height, size);
     } else if (painted.size) {
         // При смене палитры исключаем готовые постеры из заливки, включая размытые поля сетки.
         ctx.save();
@@ -72,10 +70,11 @@ export function drawGrid(ctx: CanvasRenderingContext2D, top: TopImage, palette: 
     ctx.fillStyle = palette.ink;
     ctx.textAlign = 'left';
     ctx.font = '700 31px "Segoe UI", sans-serif';
-    if (top.author) ctx.fillText('@' + top.author, margin, bottom + 40, right - margin - 300);
+    const brandWidth = Math.min(300, (right - margin) / 2);
+    if (top.author) ctx.fillText('@' + top.author, margin, bottom + 40, right - margin - brandWidth);
     ctx.textAlign = 'right';
     ctx.font = '700 36px "Segoe UI", sans-serif';
-    ctx.fillText('DocchiRank', right, bottom + 40);
+    ctx.fillText('DocchiRank', right, bottom + 40, brandWidth - 16);
 
     const boxes = 'rows' in top ? drawPresetRows(ctx, top, palette, start)
         : top.layout === 'tiers' ? drawTierRows(ctx, top, palette, start, painted) : top.items.map((_, index) => {
@@ -128,14 +127,12 @@ function drawPresetRows(ctx: CanvasRenderingContext2D, top: Extract<TopImage, { 
 /** Центрирует обложки каждого уровня в полосе справа от буквенной плашки. */
 function drawTierRows(ctx: CanvasRenderingContext2D, top: Extract<TopImage, { layout: 'tiers' }>,
     palette: Palette, start: number, painted?: ReadonlyMap<number, GridCell>): GridCell[] {
-    const { margin, gap, height, step, width, columns } = tierLayout(top.limit);
-    const labelWidth = tierLabelBox(start, top.limit).w;
+    const { margin, gap, height, step, width, columns, labelWidth, coverWidth } = tierLayout(top);
+    const stride = coverWidth + gap;
     const left = margin + labelWidth + gap;
     const rowWidth = width - margin - left;
     const cells: GridCell[] = [];
     top.tiers.forEach(({ letter, color, count }, row) => {
-        const slots = Math.max(columns, count);
-        const stride = (rowWidth + gap) / slots;
         const y = start + row * step;
         ctx.fillStyle = color;
         ctx.fillRect(margin, y, labelWidth, height);
@@ -146,8 +143,8 @@ function drawTierRows(ctx: CanvasRenderingContext2D, top: Extract<TopImage, { la
         ctx.fillStyle = palette.line;
         ctx.fillRect(left, y, rowWidth, height);
         for (let col = 0; col < count; col++) {
-            const x = Math.round(2 * (left + (col + (slots - count) / 2) * stride)) / 2;
-            const cell = { x, y, w: Math.round(2 * (stride - gap)) / 2, h: height };
+            const x = left + (col + (columns - count) / 2) * stride;
+            const cell = { x, y, w: coverWidth, h: height };
             if (!painted?.has(cells.length)) drawGridCell(ctx, cell, top, palette, cells.length);
             cells.push(cell);
         }
@@ -159,7 +156,7 @@ function drawTierRows(ctx: CanvasRenderingContext2D, top: Extract<TopImage, { la
 export function drawGridHeading(ctx: CanvasRenderingContext2D, top: TopImage, palette: Palette): void {
     const wide = top.layout === 'wide';
     if (top.layout === 'tiers') {
-        const { width, margin } = tierGrid;
+        const { width, margin } = tierLayout(top);
         ctx.fillStyle = palette.paper;
         ctx.fillRect(0, 0, width, tierGrid.top + (top.tag ? 56 : 0));
         ctx.fillStyle = palette.ink;
@@ -237,7 +234,7 @@ export function drawGridCell(ctx: CanvasRenderingContext2D, box: GridCell, top: 
 
 /** Вписывает постер целиком, заполняя поля размытой копией того же изображения. */
 export function drawGridCover(ctx: CanvasRenderingContext2D, box: GridCell, img: HTMLImageElement,
-    top: TopImage, palette: Palette): GridCell {
+    top: TopImage, palette: Palette, pixelScale = PREVIEW_SCALE): GridCell {
     const { x, y, w, h } = box;
     const sx = w / img.naturalWidth;
     const sy = h / img.naturalHeight;
@@ -253,7 +250,7 @@ export function drawGridCover(ctx: CanvasRenderingContext2D, box: GridCell, img:
     // Полупрозрачные края размытия не должны зависеть от прежней палитры.
     ctx.fillStyle = '#17171c';
     ctx.fillRect(x, y, w, h);
-    ctx.filter = 'blur(30px) brightness(58%)';
+    ctx.filter = `blur(${15 * pixelScale}px) brightness(58%)`;
     paint(Math.max(sx, sy) * 1.2);
     ctx.restore();
     paint(Math.min(sx, sy));
@@ -262,11 +259,12 @@ export function drawGridCover(ctx: CanvasRenderingContext2D, box: GridCell, img:
 
     /** Возвращает занятую обложкой область без однотонных полей. */
     function paint(scale: number): GridCell {
-        // Границы картинки и маски должны совпадать до пикселя при масштабе 2×.
-        const width = Math.round(img.naturalWidth * scale * 2) / 2;
-        const height = Math.round(img.naturalHeight * scale * 2) / 2;
-        const left = Math.round(2 * x + w - width) / 2;
-        const upper = Math.round(2 * y + h - height) / 2;
+        // Границы картинки и маски должны совпадать до пикселя.
+        const snap = (value: number) => Math.round(value * pixelScale) / pixelScale;
+        const width = snap(img.naturalWidth * scale);
+        const height = snap(img.naturalHeight * scale);
+        const left = snap(x + (w - width) / 2);
+        const upper = snap(y + (h - height) / 2);
         ctx.drawImage(img, left, upper, width, height);
         return { x: left, y: upper, w: width, h: height };
     }

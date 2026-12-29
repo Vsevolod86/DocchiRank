@@ -6,6 +6,7 @@ import { demoSource } from '../integrations/demo';
 import { DEMO_SNAPSHOT } from '../demo/data';
 import type { ListMetadataSource } from '../integrations/list-source';
 import { createCollection } from '../entities/collection/collection';
+import { ratingAssignments } from '../entities/collection/ratings';
 import { PairwiseSorterEngine } from '../entities/sorting/engine';
 import { BrowserCollectionStore } from '../storage/collection-store';
 import { BrowserSelectionStore } from '../storage/selection-store';
@@ -15,13 +16,13 @@ import { mountApp } from './mount-app';
 let root: HTMLElement;
 let store: BrowserCollectionStore;
 let source: ListMetadataSource;
-let values: Map<string, string>;
 let database: IDBFactory;
 let persisted: Promise<unknown> | undefined;
 let storage: Pick<Storage, 'getItem' | 'setItem'>;
 
 beforeEach(async () => {
-  values = new Map();
+  // Запоздалые записи предыдущего теста не должны менять указатель текущего рейтинга.
+  const values = new Map<string, string>();
   database = new IDBFactory();
   persisted = undefined;
   storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => { values.set(key, value); } };
@@ -40,19 +41,24 @@ beforeEach(async () => {
 afterEach(() => { document.body.innerHTML = ''; vi.restoreAllMocks(); });
 
 describe('сравнение реальной коллекции', () => {
-  it('восстанавливает уникальные места и сравнивает только добавленные тайтлы', async () => {
+  it('сразу восстанавливает уникальные места на экране набора и сравнивает только добавленные тайтлы', async () => {
     const snapshot = await source.load('public-user');
     const ids = snapshot.entries.map(entry => entry.workId);
     snapshot.entries.forEach((entry, index) => { entry.originalRank = [4, 6, 6, 1][index]!; });
     vi.mocked(source.load).mockResolvedValueOnce(snapshot);
-    await importAndSelect();
-    button('[data-action="restore-ranking"]').click();
+    submitProfile();
+    await vi.waitFor(() => expect(root.querySelectorAll('.anime-choice')).toHaveLength(4));
     const restored = parseCollectionBackup(serializeCollectionBackup(store.get('shikimori:42')!));
     expect(restored.orderedIds).toEqual([ids[3], ids[0]]);
     expect(restored.selectedIds).toEqual(restored.orderedIds);
-    expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('result');
-    button('[data-action="edit-selection"]').click();
+    expect(ratingAssignments(restored.session!.progress.orderedGroups, restored.ratings)).toEqual({ [ids[3]!]: 9, [ids[0]!]: 9 });
+    expect(restored.ratingTransition).toBeUndefined();
+    expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('selection');
+    expect(root.querySelector('[name="comparison-scenario"]:checked')?.getAttribute('value')).toBe('resume');
+    expect(root.querySelectorAll('input[name="anime"]:checked')).toHaveLength(2);
     expect(root.querySelector('[data-action="restore-ranking"]')).toBeNull();
+    expect(button('[data-screen="result"]').disabled).toBe(false);
+    expect(button('[data-action="start-comparison"]').disabled).toBe(false);
     button('[data-action="select-all"]').click();
     button('[data-action="start-comparison"]').click();
     expect(store.get('shikimori:42')!.session!.input.pending.sort()).toEqual(ids.slice(1, 3).sort());
@@ -759,6 +765,7 @@ describe('сравнение реальной коллекции', () => {
     };
     incoming.entries[0]!.originalScore = 1;
     incoming.entries[4]!.originalScore = 7;
+    incoming.entries[4]!.originalRank = 1;
     vi.mocked(source.load).mockResolvedValue(incoming);
     button('[data-screen="selection"]').click();
     button('[data-action="refresh"]').click();
@@ -942,13 +949,18 @@ async function importAndStartWithThemes(): Promise<void> {
   await persisted;
 }
 
-/** Загружает публичный список и отмечает доступные произведения. */
-async function importAndSelect(): Promise<void> {
+/** Запускает импорт по нику без действий на странице набора. */
+function submitProfile(): void {
   const method = root.querySelector<HTMLSelectElement>('#import-method')!;
   method.value = 'profile';
   method.dispatchEvent(new Event('change', { bubbles: true }));
   root.querySelector<HTMLInputElement>('#profile-input')!.value = 'public-user';
   root.querySelector<HTMLFormElement>('#profile-form')!.requestSubmit();
+}
+
+/** Загружает публичный список и отмечает доступные произведения. */
+async function importAndSelect(): Promise<void> {
+  submitProfile();
   await vi.waitFor(() => { expect(root.querySelectorAll('.anime-choice')).toHaveLength(4); expect(root.querySelector('[data-action="cancel-import"]')).toBeNull(); });
   button('[data-action="select-all"]').click();
 }

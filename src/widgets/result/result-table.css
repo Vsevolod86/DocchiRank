@@ -33,7 +33,7 @@
     background: var(--surface);
 }
 .result-table-wrap:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.result-table [data-ordered-id]:focus { outline: 2px solid var(--focus); outline-offset: -2px; }
+:where(.result-table) [data-ordered-id]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .result-table {
     width: 100%;
     min-width: 38rem;
@@ -207,7 +207,7 @@
 
 @container (max-width: 38rem) {
     .ordered-result .result-table {
-        min-width: 22.5rem;
+        min-width: 17rem;
     }
 
     .result-table :is(th, td) {
@@ -220,4 +220,20 @@
     .result-new-score-column { width: 2.75rem; }
     .result-community-column { width: 4rem; }
     .result-review-column { width: 2.5rem; }
+}
+
+@media (max-width: 380px) {
+    .ordered-result { margin-inline: -.75rem; }
+}
+
+@container (max-width: 21rem) {
+    .ordered-result .result-title-column { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .result-table :is(th, td) { padding-inline: .1rem; }
+    .result-table thead th { font-size: .65rem; }
+    .result-number-column { width: 1.65rem; }
+    .result-cover-column { width: 2.5rem; }
+    .result-score-column { width: 2.6rem; }
+    .result-new-score-column { width: 2.4rem; }
+    .result-community-column { width: 3.5rem; }
+    .result-review-column { width: 2.25rem; }
 }

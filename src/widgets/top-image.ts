@@ -28,23 +28,30 @@ export type TopImage = {
     }[];
 } & (
     | { layout: 'list' | 'wide' | 'genres' }
-    | { layout: 'tiers'; limit: number; tiers: { letter: string; color: string; count: number; maximum: number }[] }
+    | { layout: 'tiers'; tiers: { letter: string; color: string; count: number; maximum: number }[] }
     | { layout: CollagePreset; columns: number; rows: { label: string; count: number }[] }
 );
 
-/** Рисует рейтинг и возвращает области для обложек в координатах PNG. */
-export function drawTop(ctx: CanvasRenderingContext2D, top: TopImage, palette: Palette) {
+export const PREVIEW_SCALE = 2;
+
+/** Размеры и отступ задаются в координатах макета, масштаб применяется один раз. */
+export function prepareCanvas(ctx: CanvasRenderingContext2D, width: number, height: number,
+    { scale = PREVIEW_SCALE, crop = 0 } = {}): void {
+    ctx.canvas.width = width * scale;
+    ctx.canvas.height = (height - crop) * scale;
+    ctx.scale(scale, scale);
+    if (crop) ctx.translate(0, -crop);
+    ctx.imageSmoothingQuality = 'high';
+}
+
+/** Рисует рейтинг и возвращает области для обложек в координатах макета. */
+export function drawTop(ctx: CanvasRenderingContext2D, top: TopImage, palette: Palette, size?: { scale: number; crop: number }) {
     const { paper, ink, accent, line } = palette;
     const count = top.items.length;
     const leaders = Math.min(3, count);
     const offset = top.tag ? 56 : 0;
     const bottom = 749 + 94 * (count - leaders) + offset;
-    const scale = 2;
-    if (ctx.canvas.width !== 1080 * scale || ctx.canvas.height !== (bottom + 93) * scale) {
-        ctx.canvas.width = 1080 * scale;
-        ctx.canvas.height = (bottom + 93) * scale;
-        ctx.scale(scale, scale);
-    }
+    prepareCanvas(ctx, 1080, bottom + 93, size);
     ctx.fillStyle = paper;
     ctx.fillRect(0, 0, 1080, bottom + 93);
     ctx.textBaseline = 'middle';
@@ -57,19 +64,14 @@ export function drawTop(ctx: CanvasRenderingContext2D, top: TopImage, palette: P
         if (index < leaders) {
             const x = 46 + (3 - leaders) * 169 + index * 338;
             rankedTitle(number, title, x + 156, 682 + offset);
-            return coverBox(x, 160 + offset, 312, 462);
+            return { x, y: 160 + offset, w: 312, h: 462 };
         }
         const y = 790 + (index - leaders) * 94 + offset;
         rule(y - 47, line, 2);
         label(number, 73, y, 37, 54, accent, 'center');
         name(title, 223, y, 33, 806, 'left');
-        return coverBox(128, y - 41, 68, 82);
+        return { x: 128, y: y - 41, w: 68, h: 82 };
     });
-
-    /** Переводит координаты макета в пиксели файла для отрисовки обложек. */
-    function coverBox(x: number, y: number, w: number, h: number) {
-        return { x: x * scale, y: y * scale, w: w * scale, h: h * scale };
-    }
 
     /** Центрирует номер и название под обложкой по ширине самой длинной строки. */
     function rankedTitle(number: string, title: string, center: number, y: number): void {

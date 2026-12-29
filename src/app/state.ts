@@ -16,6 +16,7 @@ import type { ShareDrafts } from '../pages/share';
 export interface ScreenPreferences {
   cardLayout: 'compact' | 'large' | 'list';
   displayFields: AnimeDisplayFields;
+  mobileResultUserScore: boolean;
   showCommonTags: boolean;
   groupDisplay: GroupDisplay;
   filters: DisplayFilters;

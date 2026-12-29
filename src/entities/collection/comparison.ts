@@ -17,7 +17,7 @@ export function canStartComparison(collection: Collection, scenario: 'new' | 'ta
 }
 
 /** Отбирает однозначные места только для общей коллекции без локального порядка. */
-export function importedRanking(collection: Collection) {
+function importedRanking(collection: Collection) {
   if (collection.session || collection.orderedIds.length || tagRanking(collection)) return [];
   const counts = new Map<number, number>();
   for (const { originalRank: rank } of collection.entries) {
@@ -27,15 +27,17 @@ export function importedRanking(collection: Collection) {
     .sort((a, b) => a.originalRank! - b.originalRank!);
 }
 
-/** Создаёт завершённую сессию с известным порядком и исходными оценками Shikimori. */
-export function restoreImportedRanking(collection: Collection): Collection {
+/** Восстанавливает сессию по комментариям, если есть однозначные места и нет локального рейтинга. */
+export function restoreImportedRanking(collection: Collection): Collection | null {
   const entries = importedRanking(collection);
-  if (!entries.length) throw new Error('В списке нет однозначных мест для восстановления.');
+  if (!entries.length) return null;
   const ids = entries.map(entry => entry.workId);
   const item = comparisonItemLookup(collection);
   const engine = new PairwiseSorterEngine({ known: ids.map(id => [item(id)]), pending: [] });
+  // При обновлении списка сохраняем отметки для следующего сравнения вне готового рейтинга.
+  const selectedIds = [...new Set([...ids, ...collection.selectedIds])];
   return {
-    ...collection, session: engine.getState(), orderedIds: ids, selectedIds: [...ids], ratingSetIds: [...ids],
+    ...collection, session: engine.getState(), orderedIds: ids, selectedIds, ratingSetIds: [...ids],
     comparisonSelection: { ids: [...ids], scenario: 'new' },
     ratingTransition: {
       scores: Object.fromEntries(entries.filter(entry => entry.originalScore !== null)

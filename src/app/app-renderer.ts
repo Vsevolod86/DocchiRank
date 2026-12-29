@@ -174,6 +174,8 @@ export class AppRenderer {
 
     /** Помещает текущую боковую панель в модальное окно, сохраняя её элементы. */
     showSettings(): void {
+        const settings = this.panel.querySelector<HTMLDetailsElement>('details.panel-settings');
+        if (settings) settings.open = true;
         this.settingsDialog.show();
         if (this.previous?.screen === 'comparison') this.comparisonFocus.update(true);
     }

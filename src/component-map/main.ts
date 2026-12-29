@@ -14,6 +14,7 @@ import { DEMO_SNAPSHOT } from '../demo/data';
 import { createDisplayFilters, cycleDisplayFilter, visibleEntries } from '../features/selection/filters';
 import { escapeHtml } from '../shared/lib/escape-html';
 import { renderButton } from '../shared/ui/button';
+import { bindFocusVisibility } from '../shared/ui/focus';
 import { preventLabelActivationOnCardTitle, renderCard } from '../shared/ui/card';
 import { renderInput } from '../shared/ui/input';
 import { renderSelect } from '../shared/ui/select';
@@ -25,6 +26,7 @@ import { openApplicationSample } from './application-sample';
 
 const exampleFilters = createDisplayFilters();
 restoreTheme(document);
+bindFocusVisibility(document);
 const exampleSelection = { ...DEMO_SNAPSHOT, selectedIds: DEMO_SNAPSHOT.entries.slice(0, 2).map(entry => entry.workId) };
 
 const layers = [

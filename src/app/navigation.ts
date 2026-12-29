@@ -10,7 +10,7 @@ const screens = [
     { id: 'selection', title: 'Набор', caption: 'Выбери произведения', icon: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="m14 17 3 3 5-6"/>' },
     { id: 'comparison', title: 'Сравнение', caption: 'Выбери из двух', icon: '<rect x="2" y="5" width="8" height="14" rx="2"/><rect x="14" y="5" width="8" height="14" rx="2"/>' },
     { id: 'result', title: 'Результат', caption: 'Порядок и оценки', icon: '<path d="M8 5h13M8 12h10M8 19h7M3 5h.01M3 12h.01M3 19h.01"/>' },
-    { id: 'share', title: 'Поделиться', caption: 'Скачай топ в PNG', icon: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10.5 6-4m-6 7 6 4"/>' },
+    { id: 'share', title: 'Поделиться', caption: 'Скачай PNG или JPG', icon: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10.5 6-4m-6 7 6 4"/>' },
 ] as const;
 
 /** Выбирает экран приложения и запоминает, куда вернуться при отмене пересмотра. */

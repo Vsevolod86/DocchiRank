@@ -121,6 +121,61 @@ describe('карточки импорта и восстановление выб
         expect(document.querySelector(dialogSelector)).toBeNull();
     });
 
+    it('восстанавливает места из комментариев JSON и сохраняет их после подгрузки и перезапуска', async () => {
+        selectImportMethod('file');
+        const content = JSON.stringify(['Личная заметка\nDocchiRank: 7;', 'DocchiRank: 1;', 'DocchiRank: -;'].map((text, i) => ({
+            target_id: i + 1, target_type: 'Anime', target_title: 'Тайтл ' + i,
+            status: 'completed', score: i === 1 ? 10 : 8, text,
+        })));
+        const files = new DataTransfer();
+        files.items.add(new File([content], 'public-user_animes.json'));
+        root.querySelector<HTMLInputElement>('#json-input')!.files = files.files;
+        root.querySelector<HTMLFormElement>('#json-import-form')!.requestSubmit();
+        await vi.waitFor(() => {
+            expect(source.enrich).toHaveBeenCalledOnce();
+            expect(button('[data-action="start-comparison"]').disabled).toBe(false);
+        });
+        expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('selection');
+        expect(root.querySelector('[name="comparison-scenario"][value="resume"]:checked')).not.toBeNull();
+        expect(root.querySelector('#import-status')!.textContent).toContain('Рейтинг восстановлен');
+        expect(store.get('shikimori-json:public-user_animes.json')!.orderedIds).toEqual(['2', '1']);
+        button('[data-action="start-comparison"]').click();
+        expect(Array.from(root.querySelectorAll('.result-score-badge'), badge => badge.textContent)).toEqual(['10', '8']);
+        startApp(store);
+        button('[data-action="resume-selection"]').click();
+        expect(Array.from(root.querySelectorAll<HTMLElement>('[data-ordered-id]'), row => row.dataset.orderedId)).toEqual(['2', '1']);
+    });
+
+    it('при обновлении добавляет места из комментариев к уже отмеченному набору', async () => {
+        root.querySelector<HTMLInputElement>('#profile-input')!.value = 'public-user';
+        root.querySelector<HTMLFormElement>('#profile-form')!.requestSubmit();
+        await vi.waitFor(() => expect(root.querySelectorAll('.anime-choice')).toHaveLength(5));
+        root.querySelector<HTMLElement>('[data-anime="5114"]')!.click();
+        const incoming = profileSnapshot();
+        incoming.entries[1]!.originalRank = 2;
+        incoming.entries[2]!.originalRank = 1;
+        vi.mocked(source.load).mockResolvedValueOnce(incoming);
+        button('[data-action="refresh"]').click();
+        await vi.waitFor(() => expect(button('[data-screen="result"]').disabled).toBe(false));
+        const restored = store.get('shikimori:42')!;
+        expect(restored.orderedIds).toEqual(['1', '9253']);
+        expect(restored.selectedIds).toEqual(['1', '9253', '5114']);
+        expect(restored.ratingSetIds).toEqual(restored.orderedIds);
+        button('[data-action="start-comparison"]').click();
+        expect(store.get('shikimori:42')!.session!.input.pending).toEqual(['5114']);
+    });
+
+    it('оставляет обычный набор, если все места повторяются', async () => {
+        const snapshot = profileSnapshot();
+        snapshot.entries[0]!.originalRank = snapshot.entries[1]!.originalRank = 1;
+        vi.mocked(source.load).mockResolvedValue(snapshot);
+        root.querySelector<HTMLInputElement>('#profile-input')!.value = 'public-user';
+        root.querySelector<HTMLFormElement>('#profile-form')!.requestSubmit();
+        await vi.waitFor(() => expect(root.querySelector('[name="comparison-scenario"][value="new"]:checked')).not.toBeNull());
+        expect(store.get('shikimori:42')!.session).toBeNull();
+        expect(button('[data-screen="result"]').disabled).toBe(true);
+    });
+
     it.each([
         { targetType: 'Anime', fileName: 'public-user_animes.json', collectionId: 'shikimori-json:public-user_animes.json', catalog: 'animes' },
         { targetType: 'Manga', fileName: 'public-user_mangas.json', collectionId: 'manga:shikimori-json:public-user_mangas.json', catalog: 'mangas' },

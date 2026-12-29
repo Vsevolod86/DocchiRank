@@ -1,6 +1,6 @@
 import { statisticsTops } from '../widgets/result/rating-statistics';
 import { COMPARISON_KEYS, SCREEN_DEFAULTS } from '../config/interface';
-import { canStartComparison, restoreImportedRanking } from '../entities/collection/comparison';
+import { canStartComparison } from '../entities/collection/comparison';
 import { tagRanking } from '../entities/collection/genres';
 import type { TagRanking } from '../entities/collection/genres';
 import type { Collection } from '../entities/collection/model';
@@ -44,6 +44,8 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   const state: ScreenPreferences = { ...structuredClone(SCREEN_DEFAULTS), filters: createDisplayFilters() };
   const commands = new CollectionCommands();
   const navigation = new AppNavigation(commands);
+  const narrowLayout = root.ownerDocument.defaultView?.matchMedia('(max-width: 900px)');
+  const isMobileResult = () => navigation.screen === 'result' && narrowLayout?.matches;
   const keyboardScope: EventTarget = root.closest('dialog') ?? root.ownerDocument;
   const pressedAnswers = new Map<string, Element>();
   const rememberedTags = new Map<string, Pick<TagRanking, 'kind' | 'tag'> & { rankingId: string }>();
@@ -72,6 +74,30 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       }
     },
   });
+
+  /** До стандартного раскрытия details отличает открытие группы от закрытия и восстановления черновика. */
+  async function loadCollageTags(event: MouseEvent): Promise<void> {
+    if (navigation.screen !== 'share' || imports.status.loading || !(event.target instanceof Element)) return;
+    if (event.target.closest('button')) return;
+    const summary = event.target.closest('.collage-filters :is(.collage-genre, .collage-theme):not([open]) > summary');
+    if (!summary) return;
+    const request = imports.enrichCollection('ranking-tags');
+    if (!imports.status.loading) return;
+    summary.setAttribute('aria-busy', 'true');
+    showTagStatus(imports.status.message, true);
+    await request;
+    summary.removeAttribute('aria-busy');
+    showTagStatus(imports.status.error?.message ?? imports.status.message, false);
+  }
+
+  /** После подгрузки панель может быть заменена вместе со списком жанров. */
+  function showTagStatus(message: string, loading: boolean): void {
+    const status = root.querySelector<HTMLElement>('.collage-tag-status');
+    if (!status) return;
+    status.hidden = !message;
+    status.querySelector('span')!.textContent = message;
+    status.querySelector('button')!.hidden = !loading;
+  }
 
   /** Обрабатывает переходы, выбор набора, обновление и отмену загрузки. */
   async function handleClick(event: MouseEvent): Promise<void> {
@@ -103,7 +129,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
           state.selectionSettingsCollapsed = false;
           render();
         }
-      } else if (groups.settings) {
+      } else if (navigation.screen !== 'share' && groups.settings) {
         groups.settings = false;
         groups.display = false;
         render();
@@ -130,7 +156,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       if (navigation.screen !== 'comparison' || dialog) {
         host.querySelector<HTMLButtonElement>(`[data-action="toggle-panel-group"][data-panel-group="${group}"]`)?.focus({ preventScroll: true });
       }
-      if ((group === 'genre' || group === 'theme') && !groups[group] && navigation.screen === 'selection') void imports.enrichCollection(true);
+      if ((group === 'genre' || group === 'theme') && !groups[group] && navigation.screen === 'selection') void imports.enrichCollection('missing-tags');
       return;
     }
     if (imports.status.loading) return;
@@ -170,7 +196,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     }
     if (target.dataset.action === 'load-demo') {
       const demo = await imports.loadDemo();
-      applyImportedCollection(demo, 'restore');
+      applyImportedCollection(demo, 'demo');
       imports.resetFeedback();
       render(true);
       return;
@@ -189,14 +215,6 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
         switchRanking(ranking);
         root.querySelector<HTMLButtonElement>('[data-action="toggle-tag-picker"]')?.focus({ preventScroll: true });
       }
-      return;
-    }
-    if (navigation.screen === 'selection' && target.dataset.action === 'restore-ranking') {
-      commands.open(restoreImportedRanking(collection));
-      state.scenario = 'resume';
-      changeScreen('result');
-      void saveSelection();
-      render(true);
       return;
     }
     if (target.dataset.action === 'start-comparison') { startComparison(); return; }
@@ -294,7 +312,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   function showTagPicker(open: boolean): void {
     state.tagPickerOpen = open;
     render();
-    if (open) void imports.enrichCollection(true);
+    if (open) void imports.enrichCollection('missing-tags');
   }
 
   /** Запоминает последний выбранный жанр или тему для исходной коллекции. */
@@ -497,20 +515,24 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   }
 
   /** Применяет готовую коллекцию и обновляет настройки её экрана. */
-  function applyImportedCollection(collection: Collection, reason: 'import' | 'restore' | 'update'): void {
+  function applyImportedCollection(collection: Collection, reason: 'import' | 'ranking' | 'demo' | 'update'): void {
     const previousId = commands.collection?.id;
-    commands.replaceCollection(collection);
+    const restored = reason === 'ranking';
+    // Согласуем оценки до записи импорта, оставив набор доступным для дополнения.
+    if (restored) commands.open(collection);
+    else commands.replaceCollection(collection);
     if (reason === 'update') return;
-    if (reason === 'restore' || previousId !== collection.id) {
-      selectionResumeId = null;
+    if (restored || reason === 'demo' || previousId !== collection.id) {
+      selectionResumeId = restored ? collection.id : null;
       state.filters = initialDisplayFilters(collection.media);
-      setRankingScenario(collection);
+      setRankingScenario(collection, restored ? 'resume' : undefined);
     }
     navigate('selection');
   }
 
   /** Показывает прогресс, сохраняя фокус и состояние остальной разметки. */
   function showImportProgress(message: string): void {
+    if (navigation.screen === 'share') return showTagStatus(message, true);
     const status = root.querySelector<HTMLElement>('#import-status');
     if (status) {
       status.textContent = message;
@@ -610,7 +632,8 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       if (field !== 'russianTitle' && field !== 'originalTitle' && field !== 'status' && field !== 'userScore' && field !== 'communityScore' && field !== 'shikimoriLink') return;
       const enableResultLinks = field === 'shikimoriLink' && input.checked && !state.displayFields.shikimoriLink
         && navigation.screen === 'result';
-      state.displayFields[field] = input.checked;
+      if (field === 'userScore' && isMobileResult()) state.mobileResultUserScore = input.checked;
+      else state.displayFields[field] = input.checked;
       render();
       if (enableResultLinks) highlightResultLinks(root);
       if (navigation.screen !== 'comparison' || input.closest('dialog')) {
@@ -778,6 +801,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const canResumeSelection = Boolean(collection?.session || selectionResumeId);
     return {
       ...state, ...commands.view, ...persistence.summary(collection?.id), shareDrafts,
+      displayFields: isMobileResult() ? { ...state.displayFields, userScore: state.mobileResultUserScore } : state.displayFields,
       import: imports.status, backup: backups.preview, selectedTag: selectedTag ?? null, canResumeSelection,
     };
   }
@@ -787,12 +811,16 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const collection = commands.collection;
     renderer.render(prepareAppView(navigation.screen, collection, prepareView()), focusHeading);
     if (!firstSelectionNoticeHandled && navigation.screen === 'selection' && !imports.status.loading
-        && collection && collection.profile.source !== 'demo') {
+        && collection && !collection.session && collection.profile.source !== 'demo') {
       firstSelectionNoticeHandled = true;
       showFirstSelectionNotice(root.querySelector<HTMLElement>('.selection-heading h1')!, collection.media);
     }
   }
 
+  narrowLayout?.addEventListener('change', function onLayoutChange() {
+    if (!root.isConnected) narrowLayout?.removeEventListener('change', onLayoutChange);
+    else if (navigation.screen === 'result') render();
+  });
   bindResultRatingControls(root, (score, position) => {
     if (navigation.screen !== 'result' || !commands.moveRatingBoundary(score, position)) return;
     void saveSelection();
@@ -801,6 +829,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     grip?.focus({ preventScroll: true });
     grip?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   });
+  root.addEventListener('click', loadCollageTags, true);
   root.addEventListener('click', preventLabelActivationOnCardTitle);
   root.addEventListener('click', event => { void handleClick(event); });
   keyboardScope.addEventListener('keydown', handleComparisonShortcut);

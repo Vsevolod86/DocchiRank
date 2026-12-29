@@ -26,6 +26,10 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
     const stepStatus = '<span class="visually-hidden shikimori-export-step-status">Шаг выполнен</span>';
     dialog.innerHTML = `<header class="shikimori-export-header">
       <h2 id="shikimori-export-heading">Сохранить оценки в Shikimori</h2>
+      ${renderButton({
+        label: 'Закрыть', variant: 'icon', attributes: { 'data-close-export': '', title: 'Закрыть' },
+        iconPaths: '<path d="M6 6l12 12M18 6 6 18"/>',
+    })}
       <p class="small muted">Четыре шага для синхронизации оценок:</p>
     </header>
     <ol class="small shikimori-export-steps">
@@ -97,9 +101,6 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
         </div>
       </li>
     </ol>
-    <footer class="shikimori-export-footer">
-      ${renderButton({ label: 'Закрыть', variant: 'secondary', attributes: { 'data-close-export': '' } })}
-    </footer>
     <div class="shikimori-download-overlay" hidden>
       <p class="shikimori-download-notice" role="status">Тут могла быть пятиминутная реклама глупой игры. Пять минут твои. Цени.</p>
     </div>`;

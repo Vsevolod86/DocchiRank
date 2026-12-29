@@ -1,6 +1,7 @@
 import { compareWorkTitles } from '../../entities/collection/anime-metadata';
 import { LIST_STATUSES } from '../../entities/collection/model';
-import type { ListEntry, SourceSnapshot } from '../../entities/collection/model';
+import type { ListEntry } from '../../entities/collection/model';
+import type { WorksById } from '../../entities/work/work-index';
 
 export const LIST_SORTS = [
   { key: 'my-score', label: 'Моя оценка' },
@@ -16,13 +17,12 @@ export interface ListSort {
 }
 
 /** Сортирует копию записей; пустые оценки всегда в конце, равные ключи — по алфавиту. */
-export function sortEntries(source: Pick<SourceSnapshot, 'works'>, entries: readonly ListEntry[], sort: ListSort): ListEntry[] {
-  const works = new Map(source.works.map(anime => [anime.id, anime]));
+export function sortEntries(works: WorksById, entries: readonly ListEntry[], sort: ListSort): ListEntry[] {
   const direction = sort.reversed ? -1 : 1;
   return [...entries].sort((left, right) => {
-    const leftAnime = works.get(left.workId)!;
-    const rightAnime = works.get(right.workId)!;
-    const byName = compareWorkTitles(leftAnime, rightAnime);
+    const leftWork = works.get(left.workId)!;
+    const rightWork = works.get(right.workId)!;
+    const byName = compareWorkTitles(leftWork, rightWork);
     if (sort.key === 'alphabet') return byName * direction;
     if (sort.key === 'status') {
       if (left.status === null || right.status === null) {
@@ -30,8 +30,8 @@ export function sortEntries(source: Pick<SourceSnapshot, 'works'>, entries: read
       }
       return (LIST_STATUSES.indexOf(left.status) - LIST_STATUSES.indexOf(right.status)) * direction || byName;
     }
-    const leftScore = sort.key === 'my-score' ? left.originalScore : leftAnime.communityScore;
-    const rightScore = sort.key === 'my-score' ? right.originalScore : rightAnime.communityScore;
+    const leftScore = sort.key === 'my-score' ? left.originalScore : leftWork.communityScore;
+    const rightScore = sort.key === 'my-score' ? right.originalScore : rightWork.communityScore;
     if (leftScore === null || rightScore === null) {
       return leftScore === rightScore ? byName : leftScore === null ? 1 : -1;
     }

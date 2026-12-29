@@ -1,3 +1,4 @@
+import type { WorkIndex } from '../../entities/work/work-index';
 import type { Collection, Score, Work, WorkTagKind } from '../../entities/collection/model';
 import { smoothedTagScore, workTags } from '../../entities/collection/genres';
 import { ratingAssignments, reconcileRatings } from '../../entities/collection/ratings';
@@ -48,14 +49,12 @@ interface ScorePair {
 }
 
 /** Собирает точные изменения в порядке итоговых мест, включая неизменившиеся оценки. */
-export function scorePairs(collection: Collection, data: ResultViewData): ScorePair[] {
-    const works = new Map(collection.works.map(work => [work.id, work]));
-    const scores = new Map(collection.entries.map(entry => [entry.workId, entry.originalScore]));
+export function scorePairs({ worksById, entriesByWorkId }: WorkIndex, data: ResultViewData): ScorePair[] {
     return data.groups.flat().flatMap(id => {
-        const before = scores.get(id);
+        const before = entriesByWorkId.get(id)?.originalScore;
         const after = data.grades[id];
         if (!before || !after) return [];
-        return [{ work: works.get(id)!, before, after, delta: after - before }];
+        return [{ work: worksById.get(id)!, before, after, delta: after - before }];
     });
 }
 

@@ -40,6 +40,30 @@ describe('фильтры отображения', () => {
     expect(createDisplayFilters().status.completed).toBe(false);
   });
 
+  it('применяет сохранённые условия только при наличии тегов и охвата в текущем списке', () => {
+    const collection = fixture();
+    const filters = createDisplayFilters();
+    filters.theme['42'] = true;
+    filters.popularity.niche = true;
+    expect(visibleEntries(collection, filters)).toEqual(collection.entries);
+    collection.works[0]!.themes = [{ id: '42', name: 'Школа' }];
+    collection.works[1]!.themes = [{ id: '42', name: 'Школа' }];
+    expect(visibleEntries(collection, filters)).toEqual(collection.entries.slice(0, 2));
+    const coverage = new Map([['1', { group: 'niche' as const, index: 1 }]]);
+    expect(visibleEntries(collection, filters, coverage)).toEqual(collection.entries.slice(0, 1));
+  });
+
+  it('различает неизвестные типы аниме и манги при смене каталога', () => {
+    const collection = fixture();
+    const filters = createDisplayFilters();
+    filters.kind.unknown = true;
+    collection.media = 'manga';
+    collection.works[0]!.kind = 'manga';
+    expect(visibleEntries(collection, filters)).toEqual(collection.entries);
+    filters.kind['unknown-manga'] = true;
+    expect(visibleEntries(collection, filters)).toEqual(collection.entries.slice(1));
+  });
+
   it('показывает только включённые статусы', () => {
     const filters = createDisplayFilters();
     for (const status of LIST_STATUSES) filters.status[status] = status === 'completed' || status === 'watching';

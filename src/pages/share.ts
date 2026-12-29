@@ -1,14 +1,16 @@
+import { indexWorks } from '../entities/work/work-index';
 import { DEMO_SNAPSHOT } from '../demo/data';
-import { title } from '../entities/anime/anime-card';
+import { title } from '../entities/work/presentation';
+import { unknownKind } from '../entities/work/filters';
 import { classifyTitles } from '../entities/collection/classification';
 import { tagOptions, tagRanking, workTags } from '../entities/collection/genres';
 import type { Collection, WorkTagKind } from '../entities/collection/model';
 import type { PopularityById } from '../entities/collection/popularity';
 import { categoryCoverOptions } from '../features/collection/category-covers';
+import { filterCollageTitles } from '../features/collection/collage-selection';
 import { isCollagePreset, presetGroups, presetNames, type ClassifiedTitle } from '../features/collection/collage-presets';
 import type { ResultViewData } from '../features/collection/result-view-data';
 import { tierCoverPositions, tierEnds, tierReplacementOptions, type TierLetter } from '../features/collection/tier-list';
-import { unknownKind } from '../features/selection/filters';
 import { renderButton } from '../shared/ui/button';
 import { showTemporaryDialog, renderDialogHeader } from '../shared/ui/dialog';
 import { renderIcon } from '../shared/ui/icon';
@@ -17,7 +19,7 @@ import { renderEmptyState, renderStatusMessage } from '../shared/ui/status-messa
 import { renderInput } from '../shared/ui/input';
 import { renderSelect } from '../shared/ui/select';
 import { bindCollageDownload, DownloadPreferences, downloadSettings } from '../widgets/collage-download';
-import { bindCollageFilters, collageFilters, filterCollageTitles } from '../widgets/collage-filters';
+import { bindCollageFilters, collageFilters, readCollageFilters, updateCollageFilters } from '../widgets/collage-filters';
 import { bindZoom } from '../widgets/collage-zoom';
 import { tierLabelBox, drawGrid, drawGridCell, drawGridCover, drawGridHeading } from '../widgets/cover-grid';
 import { panelSummary } from '../widgets/panel-group-toggle';
@@ -112,8 +114,8 @@ export class ShareDrafts {
 /** Фильтрует рейтинг до отбора тайтлов для выбранного формата коллажа. */
 export function sharePage(collection: Collection, drafts: ShareDrafts, result: Pick<ResultViewData, 'groups' | 'grades'>,
     collectionPopularity: PopularityById): PageView {
-    const works = new Map(collection.works.map(work => [work.id, work]));
-    const classifications = classifyTitles(collection, result.grades, collectionPopularity);
+    const works = indexWorks(collection.works);
+    const classifications = classifyTitles(collection, result.grades, collectionPopularity, works);
     const places = new Map<string, number>();
     result.groups.forEach((group, place) => group.forEach(id => places.set(id, place)));
     const ranked = collection.orderedIds.map((id, index) => {
@@ -284,7 +286,9 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
             listOptions.hidden = layout !== 'list';
             tagPanel.hidden = layout !== 'genres';
             presetPanel.hidden = layout !== 'opinion';
-            const { filtered, selectionKey } = filterCollageTitles(settings, options, ranked, preset);
+            const selection = filterCollageTitles(readCollageFilters(options), ranked, preset);
+            updateCollageFilters(settings, selection);
+            const { filtered, selectionKey } = selection;
             tierPanel.querySelector('output')!.value = String(options.get('tier-count'));
             const original = options.get('collage-title') === 'original';
             if (!filtered.length) {

@@ -1,5 +1,5 @@
-import { title } from '../../entities/anime/anime-card';
-import type { Collection } from '../../entities/collection/model';
+import { titleById } from '../../entities/work/presentation';
+import type { WorksById } from '../../entities/work/work-index';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { bindDialogClose } from '../../shared/ui/dialog';
@@ -10,12 +10,11 @@ import { ratingChart } from './rating-chart';
 import { panelSection } from '../panel-group-toggle';
 
 /** Показывает тайтлы, чьи оценки нужно пересчитать при подтверждении переноса. */
-export function ratingReevaluationDialog(collection: Collection, message: string, affectedIds: readonly string[]): string {
-    const titles = new Map(collection.works.map(anime => [anime.id, title(anime)]));
+export function ratingReevaluationDialog(works: WorksById, message: string, affectedIds: readonly string[]): string {
     return `<dialog id="rating-reevaluation" class="rating-reevaluation-dialog" aria-labelledby="rating-reevaluation-heading" aria-describedby="rating-reevaluation-description">
       <h2 id="rating-reevaluation-heading">Пересчёт оценок</h2>
       <p id="rating-reevaluation-description">${escapeHtml(message)} DocchiRank пересчитает оценки этих тайтлов.</p>
-      <ul>${affectedIds.map(id => `<li>${escapeHtml(titles.get(id) ?? `Тайтл #${id}`)}</li>`).join('')}</ul>
+      <ul>${affectedIds.map(id => `<li>${escapeHtml(titleById(works, id))}</li>`).join('')}</ul>
       <footer>
         ${renderButton({ label: 'Позже', variant: 'secondary', attributes: { 'data-close-reevaluation': '' } })}
         ${renderButton({ label: 'Пересчитать оценки', variant: 'primary', attributes: { 'data-action': 'reevaluate-ratings' } })}

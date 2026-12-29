@@ -1,7 +1,8 @@
 import { renderEmptyState } from '../../shared/ui/status-message';
-import { cardLink, renderAnimeCard, statusLabels, title } from '../../entities/anime/anime-card';
+import { cardLink, renderWorkCard } from '../../entities/work/work-card';
+import { displayTitles, scoreText, statusText, title, type WorkDisplayFields } from '../../entities/work/presentation';
+import type { WorksById } from '../../entities/work/work-index';
 import { MIN_COMPARISON_TITLES } from '../../config/selection';
-import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
 import type { Collection, ListEntry, ListMedia, Work } from '../../entities/collection/model';
 import type { PopularityById } from '../../entities/collection/popularity';
 import { COMPARISON_MINIMUM_HINT } from '../../entities/collection/comparison';
@@ -23,7 +24,7 @@ import { renderInput } from '../../shared/ui/input';
 /** Настройки выборки и состояние, которое показывает виджет набора. */
 export interface SelectionViewOptions {
     cardLayout: 'compact' | 'large' | 'list';
-    displayFields: Readonly<AnimeDisplayFields>;
+    displayFields: Readonly<WorkDisplayFields>;
     filters: DisplayFilters;
     popularity: PopularityById;
     listSort: ListSort;
@@ -52,8 +53,8 @@ export function selectionEstimateLabel(collection: Collection, scenario: Compari
 export function selectionView(collection: Collection, state: SelectionViewOptions, canCompare: boolean): string {
     const media = collection.media;
     const details = selectionDetails(collection, state.filters, state.scenario, state.popularity);
-    const entries = sortEntries(collection, details.entries, state.listSort);
-    const works = new Map(collection.works.map(anime => [anime.id, anime]));
+    const entries = sortEntries(details.worksById, details.entries, state.listSort);
+    const works = details.worksById;
     const refresh = collection.profile.source === 'shikimori' ? renderButton({
         label: 'Обновить список', variant: 'icon', disabled: state.import.loading,
         attributes: { 'data-action': 'refresh', title: 'Обновить список' },
@@ -85,7 +86,7 @@ export function selectionView(collection: Collection, state: SelectionViewOption
     </div>
     ${entries.length === 0 ? renderEmptyState(state.scenario === 'tag' && !tagRanking(collection) ? 'Выбери жанр или тему в карточке выше.'
         : collection.entries.length === 0 ? 'Список пока пуст.' : 'Нет произведений по заданным фильтрам.') : ''}
-    ${state.cardLayout === 'list' ? selectionTable(collection, entries, state) : `<div id="anime-cards" class="anime-grid ${state.cardLayout}">${entries.map(entry => {
+    ${state.cardLayout === 'list' ? selectionTable(media, entries, state, works, details.selected) : `<div id="anime-cards" class="anime-grid ${state.cardLayout}">${entries.map(entry => {
         const anime = works.get(entry.workId)!;
         return selectionCard(anime, entry, {
             fields: state.displayFields, media,
@@ -98,11 +99,11 @@ export function selectionView(collection: Collection, state: SelectionViewOption
 
 /** Добавляет к карточке произведения флажок выбора. */
 export function selectionCard(anime: Work, entry: ListEntry, { fields, media = 'anime', selected, disabled }: {
-    fields: Readonly<AnimeDisplayFields>; media?: ListMedia; selected: boolean; disabled: boolean;
+    fields: Readonly<WorkDisplayFields>; media?: ListMedia; selected: boolean; disabled: boolean;
 }): string {
-    return renderAnimeCard(anime, entry, {
+    return renderWorkCard(anime, entry, {
         tag: 'label', fields, media, selected, attributes: { 'data-anime': anime.id },
-        coverControl: animeSelectionInput(anime, selected, disabled),
+        coverControl: workSelectionInput(anime, selected, disabled),
     });
 }
 
@@ -173,7 +174,7 @@ function layoutControls(state: SelectionViewOptions): string {
 }
 
 /** Формирует один и тот же флажок выбора произведения для карточки и таблицы. */
-function animeSelectionInput(anime: Work, checked: boolean, disabled: boolean, id?: string): string {
+function workSelectionInput(anime: Work, checked: boolean, disabled: boolean, id?: string): string {
     return renderInput({
         type: 'checkbox', name: 'anime', value: anime.id, checked, disabled,
         attributes: { id, 'aria-label': `Выбрать: ${title(anime)}` },
@@ -181,10 +182,7 @@ function animeSelectionInput(anime: Work, checked: boolean, disabled: boolean, i
 }
 
 /** Показывает выбор произведений в таблице без обложек. */
-function selectionTable(collection: Collection, entries: ListEntry[], state: SelectionViewOptions): string {
-    const statuses = statusLabels(collection.media);
-    const works = new Map(collection.works.map(anime => [anime.id, anime]));
-    const selected = new Set(collection.selectedIds);
+function selectionTable(media: ListMedia, entries: ListEntry[], state: SelectionViewOptions, works: WorksById, selected: ReadonlySet<string>): string {
     const fields = state.displayFields;
     return `<div id="anime-cards" class="anime-table-wrap" role="region" aria-label="Список тайтлов" tabindex="0">
     <table class="anime-table" aria-label="Набор тайтлов">
@@ -192,10 +190,12 @@ function selectionTable(collection: Collection, entries: ListEntry[], state: Sel
       <thead><tr><th scope="col" aria-label="Выбор"></th>${sortColumn('alphabet', 'Название', state)}${fields.status ? sortColumn('status', 'Статус', state) : ''}${fields.userScore ? sortColumn('my-score', 'Моя оценка', state) : ''}${fields.communityScore ? sortColumn('community-score', 'Оценка Shikimori', state) : ''}</tr></thead>
       <tbody>${entries.map(entry => {
         const anime = works.get(entry.workId)!;
+        const { primary, secondary } = displayTitles(anime, fields);
+        const original = fields.russianTitle ? secondary : primary;
         return `<tr class="anime-row ${selected.has(anime.id) ? 'selected' : ''}" data-anime="${escapeHtml(anime.id)}" title="${escapeHtml(title(anime))}">
-          <td>${animeSelectionInput(anime, selected.has(anime.id), state.import.loading, `list-anime-${anime.id}`)}</td>
-          <th scope="row"><div class="table-title"><label for="list-anime-${escapeHtml(anime.id)}">${fields.russianTitle ? `<span data-card-field="russianTitle">${escapeHtml(title(anime))}</span>` : ''}${fields.originalTitle && (!fields.russianTitle || anime.name !== title(anime)) ? `<span class="table-original-title" data-card-field="originalTitle" lang="en">${escapeHtml(anime.name)}</span>` : ''}</label>${fields.shikimoriLink ? cardLink(anime) : ''}</div></th>
-          ${fields.status ? `<td data-card-field="status">${entry.status === null ? '—' : statuses[entry.status]}</td>` : ''}${fields.userScore ? `<td class="source-score" data-card-field="userScore">${entry.originalScore ?? '—'}</td>` : ''}${fields.communityScore ? `<td class="source-score" data-card-field="communityScore">${anime.communityScore ?? '—'}</td>` : ''}
+          <td>${workSelectionInput(anime, selected.has(anime.id), state.import.loading, `list-anime-${anime.id}`)}</td>
+          <th scope="row"><div class="table-title"><label for="list-anime-${escapeHtml(anime.id)}">${fields.russianTitle && primary ? `<span data-card-field="russianTitle">${escapeHtml(primary)}</span>` : ''}${original ? `<span class="table-original-title" data-card-field="originalTitle" lang="en">${escapeHtml(original)}</span>` : ''}</label>${fields.shikimoriLink ? cardLink(anime) : ''}</div></th>
+          ${fields.status ? `<td data-card-field="status">${statusText(media, entry.status, '—')}</td>` : ''}${fields.userScore ? `<td class="source-score" data-card-field="userScore">${scoreText(entry.originalScore)}</td>` : ''}${fields.communityScore ? `<td class="source-score" data-card-field="communityScore">${scoreText(anime.communityScore)}</td>` : ''}
         </tr>`;
     }).join('')}</tbody>
     </table>
@@ -214,4 +214,13 @@ function sortColumn(key: ListSort['key'], caption: string, state: SelectionViewO
       <span>${caption}</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${arrow}"/></svg>
     </button>
   </th>`;
+}
+
+/** Пропускает обычный клик по названию и отменяет активацию метки при выделении текста. */
+export function preventSelectionOnTextHighlight(event: MouseEvent): void {
+  if (!(event.target instanceof Element)) return;
+  const title = event.target.closest('label .card-title, .table-title label span');
+  if (!title) return;
+  const selection = title.ownerDocument.getSelection();
+  if (selection && !selection.isCollapsed && selection.containsNode(title, true)) event.preventDefault();
 }

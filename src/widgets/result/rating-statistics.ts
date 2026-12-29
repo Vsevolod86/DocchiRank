@@ -1,5 +1,5 @@
-import { title } from '../../entities/anime/anime-card';
-import type { Collection } from '../../entities/collection/model';
+import { title } from '../../entities/work/presentation';
+import type { WorkIndex } from '../../entities/work/work-index';
 import type { RatingChange, ResultViewData } from '../../features/collection/result-view-data';
 import { scorePairs, topRatedTags } from '../../features/collection/result-view-data';
 import { escapeHtml } from '../../shared/lib/escape-html';
@@ -34,9 +34,9 @@ export function ratingStatistics(content: string, collapsed: boolean): string {
 }
 
 /** Показывает диаграмму и выбранный топ в панели и мобильном окне. */
-export function ratingStatisticsContent(collection: Collection, data: ResultViewData, collapsed: Readonly<Record<PanelGroup, boolean>>, category: StatisticsTop): string {
+export function ratingStatisticsContent(index: WorkIndex, data: ResultViewData, collapsed: Readonly<Record<PanelGroup, boolean>>, category: StatisticsTop): string {
     if (!data.changes.size) return '<p class="small muted">Оценки ещё не назначены.</p>';
-    const pairs = scorePairs(collection, data);
+    const pairs = scorePairs(index, data);
     const chart = `<h3 class="statistics-title">${panelGroupToggle('ratingChart', 'Диаграмма изменения оценок', collapsed.ratingChart)}</h3>`
         + (collapsed.ratingChart ? '' : ratingChangeChart(data.changes));
     const tags = category === 'genre' || category === 'theme' ? topRatedTags(pairs, category) : [];

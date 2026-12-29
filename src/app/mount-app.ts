@@ -4,6 +4,8 @@ import { canStartComparison } from '../entities/collection/comparison';
 import { tagRanking } from '../entities/collection/genres';
 import type { TagRanking } from '../entities/collection/genres';
 import type { Collection } from '../entities/collection/model';
+import { isWorkDisplayField } from '../entities/work/presentation';
+import { COVER_PLACEHOLDER } from '../entities/work/cover';
 import { CollectionBackups, exportBackup } from '../features/backup/collection-backups';
 import { CollectionCommands } from '../features/collection/collection-commands';
 import { mergeRankingSource, openTagRanking, openGeneralRanking } from '../features/collection/genre-rankings';
@@ -12,16 +14,15 @@ import { canExportShikimori, resultViewData } from '../features/collection/resul
 import { ListImport } from '../features/import-list/list-import';
 import type { ImportSources } from '../features/import-list/list-import';
 import { createDisplayFilters, cycleDisplayFilter, initialDisplayFilters, toggleFilterGroup, withScoreBound } from '../features/selection/filters';
-import { selectAnime, selectionDetails, toggleVisibleSelection } from '../features/selection/selection';
+import { selectWork, selectionDetails, toggleVisibleSelection } from '../features/selection/selection';
 import { SelectionPersistence } from '../features/selection/selection-persistence';
 import { downloadJson } from '../shared/lib/download';
-import { preventLabelActivationOnCardTitle } from '../shared/ui/card';
 import { showDeleteCollectionDialog } from '../widgets/import/delete-collection-dialog';
 import { showMissingProfileDialog } from '../widgets/import/import-view';
 import { bindResultRatingControls } from '../widgets/result/rating-divider-drag';
 import { highlightResultLinks } from '../widgets/result/result-table';
 import { openShikimoriExportDialog } from '../widgets/result/shikimori-export-dialog';
-import { selectionEstimateLabel } from '../widgets/selection/selection-view';
+import { preventSelectionOnTextHighlight, selectionEstimateLabel } from '../widgets/selection/selection-view';
 import { showFirstSelectionNotice } from '../widgets/selection/first-selection-notice';
 import { previewScoreRange, scoreAtPosition, scoreInputBound } from '../widgets/settings/score-filter';
 import { normalizeShikimoriProfilePaste } from '../widgets/shikimori/profile-field';
@@ -632,7 +633,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     }
     if (input.name === 'display-field') {
       const field = input.value;
-      if (field !== 'russianTitle' && field !== 'originalTitle' && field !== 'status' && field !== 'userScore' && field !== 'communityScore' && field !== 'shikimoriLink') return;
+      if (!isWorkDisplayField(field)) return;
       const enableResultLinks = field === 'shikimoriLink' && input.checked && !state.displayFields.shikimoriLink
         && navigation.screen === 'result';
       if (field === 'userScore' && isMobileResult()) state.mobileResultUserScore = input.checked;
@@ -679,7 +680,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
       return;
     }
     if (input.name === 'anime') {
-      if (!selectAnime(collection, input.value, input.checked)) return;
+      if (!selectWork(collection, input.value, input.checked)) return;
       void saveSelection();
       if (state.filters.selection !== 'neutral') {
         const inputs = Array.from(root.querySelectorAll<HTMLInputElement>('input[name="anime"]'));
@@ -716,12 +717,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   /** Заменяет недоступную обложку, сохраняя работоспособность карточки. */
   function handleImageError(event: Event): void {
     if (!(event.target instanceof HTMLImageElement)) return;
-    const placeholder = document.createElement('div');
-    placeholder.className = 'cover-placeholder';
-    placeholder.setAttribute('role', 'img');
-    placeholder.setAttribute('aria-label', 'Нет обложки');
-    placeholder.textContent = 'Нет обложки';
-    event.target.replaceWith(placeholder);
+    event.target.outerHTML = COVER_PLACEHOLDER;
   }
 
   /** Передаёт нажатие по свободной области строки её нативному флажку. */
@@ -844,7 +840,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     grip?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   });
   root.addEventListener('click', loadCollageTags, true);
-  root.addEventListener('click', preventLabelActivationOnCardTitle);
+  root.addEventListener('click', preventSelectionOnTextHighlight, true);
   root.addEventListener('click', event => { void handleClick(event); });
   keyboardScope.addEventListener('keydown', handleComparisonShortcut);
   keyboardScope.addEventListener('keyup', handleComparisonShortcut);

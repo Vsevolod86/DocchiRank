@@ -1,3 +1,4 @@
+import { indexWorks } from '../../entities/work/work-index';
 import { forecastComparisons } from '../../entities/sorting/contracts';
 import { checkpointAnswers } from '../../entities/sorting/checkpoint';
 import { activeActions, effectiveAnswers, isRelation } from '../../entities/sorting/journal';
@@ -10,7 +11,8 @@ import type { DisplayFilters } from './filters';
 
 /** Готовит видимые записи и состояние выборки для счётчика и массового действия. */
 export function selectionDetails(collection: Collection, filters: DisplayFilters, scenario: ComparisonScenario, popularity: PopularityById) {
-  const visible = visibleEntries(collection, filters, popularity);
+  const worksById = indexWorks(collection.works);
+  const visible = visibleEntries(collection, filters, popularity, worksById);
   const ranking = tagRanking(collection);
   const candidates = ranking ? taggedTitleIds(collection, ranking) : scenario === 'tag' ? new Set<string>() : null;
   const entries = candidates ? visible.filter(entry => candidates.has(entry.workId)) : visible;
@@ -21,7 +23,7 @@ export function selectionDetails(collection: Collection, filters: DisplayFilters
   const hidden = selectedCount - visibleSelected;
   const allSelected = entries.length > 0 && visibleSelected === entries.length;
   return {
-    entries, eligibleCount, selected, selectedCount, allSelected,
+    worksById, entries, eligibleCount, selected, selectedCount, allSelected,
     countLabel: `Выбрано: ${selectedCount}${hidden ? ` (вне фильтра: ${hidden})` : ''}`,
     actionLabel: allSelected ? 'Снять видимые отметки' : 'Отметить видимые',
   };
@@ -53,7 +55,7 @@ export function selectionEstimate(collection: Collection, scenario: ComparisonSc
 }
 
 /** Меняет отметку произведения из исходного списка активной коллекции. */
-export function selectAnime(collection: Collection, id: string, checked: boolean): boolean {
+export function selectWork(collection: Collection, id: string, checked: boolean): boolean {
   if (!collection.entries.some(entry => entry.workId === id)) return false;
   const selected = new Set(collection.selectedIds);
   if (checked) selected.add(id);

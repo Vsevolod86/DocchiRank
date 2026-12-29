@@ -1,3 +1,4 @@
+import type { WorksById } from '../../entities/work/work-index';
 import { tagRanking } from '../../entities/collection/genres';
 import type { Collection } from '../../entities/collection/model';
 import type { CollectionView } from '../../features/collection/collection-commands';
@@ -8,7 +9,7 @@ import { escapeHtml } from '../../shared/lib/escape-html';
 
 /** Показывает результат, общую таблицу рейтинга и переход к сравнению. */
 export function resultView(collection: Collection, state: Pick<CollectionView, 'sorting' | 'comparisonError' | 'comparisonConflict'>,
-    { complete, changes }: Pick<ResultViewData, 'complete' | 'changes'>): string {
+    { complete, changes }: Pick<ResultViewData, 'complete' | 'changes'>, works: WorksById): string {
     const showShikimoriExport = collection.profile.source !== 'demo';
     const ranking = tagRanking(collection);
     const previousScores = complete && [...changes.values()].some(change => change !== 'new');
@@ -20,7 +21,7 @@ export function resultView(collection: Collection, state: Pick<CollectionView, '
     ${ranking ? `<p class="small muted">${ranking.kind === 'theme' ? 'Тема' : 'Жанр'}: ${escapeHtml(ranking.tag.name)}</p>` : ''}
     <p class="lead">${lead}</p></div></div>
     ${showShikimoriExport ? '<div id="result-shikimori-export"></div>' : ''}
-    ${comparisonFeedback(collection, state)}
+    ${comparisonFeedback(collection, state, works)}
     <div id="result-rating-conflict"></div>
     <div id="result-table-section"></div>
     <div class="comparison-actions result-actions">${editSelectionButton(collection, 'secondary')}

@@ -1,3 +1,4 @@
+import type { WorksById } from '../entities/work/work-index';
 import type { Collection } from '../entities/collection/model';
 import { historyPanel } from '../widgets/comparison-history/history-view';
 import type { HistoryPanelOptions } from '../widgets/comparison-history/history-view';
@@ -12,9 +13,9 @@ export interface ComparisonPanelOptions {
 }
 
 /** Собирает общую боковую панель сравнения и результата. */
-export function comparisonSections(collection: Collection, { settings, history }: ComparisonPanelOptions): SidePanelView['sections'] {
+export function comparisonSections(collection: Collection, { settings, history }: ComparisonPanelOptions, works: WorksById): SidePanelView['sections'] {
   return {
     settings: settingsPanel(settings),
-    history: historyPanel(collection, history),
+    history: historyPanel(collection, history, works),
   };
 }

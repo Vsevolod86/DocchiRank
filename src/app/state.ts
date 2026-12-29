@@ -1,5 +1,5 @@
 import type { StatisticsTop } from '../widgets/result/rating-statistics';
-import type { AnimeDisplayFields } from '../entities/anime/anime-card';
+import type { WorkDisplayFields } from '../entities/work/presentation';
 import type { TagRanking } from '../entities/collection/genres';
 import type { BackupPreview } from '../features/backup/collection-backups';
 import type { CollectionView } from '../features/collection/collection-commands';
@@ -15,7 +15,7 @@ import type { ShareScreen } from './share-screen';
 /** Настройки отображения, которыми владеет оболочка приложения. */
 export interface ScreenPreferences {
   cardLayout: 'compact' | 'large' | 'list';
-  displayFields: AnimeDisplayFields;
+  displayFields: WorkDisplayFields;
   mobileResultUserScore: boolean;
   showCommonTags: boolean;
   groupDisplay: GroupDisplay;

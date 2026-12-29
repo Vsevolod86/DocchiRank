@@ -1,3 +1,5 @@
+import { title } from '../work/presentation';
+import { createWorkIndex } from '../work/work-index';
 import type { Collection } from './model';
 import { taggedTitleIds, selectedRankingIds, tagRanking } from './genres';
 import { ratingAssignments } from './ratings';
@@ -177,18 +179,17 @@ function reviewOpponents(previousOrder: readonly string[], pending: ReadonlySet<
 
 /** Готовит неизменяемый снимок тайтла для движка по данным текущей коллекции. */
 function comparisonItemLookup(collection: Collection): (id: string) => Item {
-  const items = new Map(collection.works.map(anime => [anime.id, anime]));
-  const entries = new Map(collection.entries.map(entry => [entry.workId, entry]));
+  const { worksById, entriesByWorkId } = createWorkIndex(collection);
   return id => {
-    const anime = items.get(id);
-    const entry = entries.get(id);
+    const anime = worksById.get(id);
+    const entry = entriesByWorkId.get(id);
     if (!anime || !entry) throw new Error('В коллекции отсутствуют данные произведения.');
     const tagIds = [
       ...(anime.genres ?? []).map(genre => genre.id),
       ...(anime.themes ?? []).map(theme => 'theme:' + theme.id),
     ];
     return {
-      id, title: anime.russian || anime.name, userScore: entry.originalScore, communityScore: anime.communityScore,
+      id, title: title(anime), userScore: entry.originalScore, communityScore: anime.communityScore,
       franchise: anime.franchise ?? null,
       ...(tagIds.length ? { tagIds } : {}),
     };

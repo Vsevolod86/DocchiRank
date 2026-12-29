@@ -1,3 +1,4 @@
+import { indexWorks } from '../../entities/work/work-index';
 import { describe, expect, it } from 'vitest';
 import type { ListStatus, Score, SourceSnapshot } from '../../entities/collection/model';
 import { sortEntries } from './list-order';
@@ -16,14 +17,14 @@ describe('порядок отображения тайтлов', () => {
   ])('сортирует по $sort, оставляя алфавит внутри равных ключей и отсутствие оценки в конце', ({ sort, expected }) => {
     const source = fixture();
     const before = structuredClone(source);
-    expect(sortEntries(source, source.entries, sort).map(entry => entry.workId)).toEqual(expected);
+    expect(sortEntries(indexWorks(source.works), source.entries, sort).map(entry => entry.workId)).toEqual(expected);
     expect(source).toEqual(before);
   });
 
   it('работает с пустым и отфильтрованным списком, не возвращая скрытые записи', () => {
     const source = fixture();
-    expect(sortEntries(source, [], { key: 'my-score', reversed: false })).toEqual([]);
-    expect(sortEntries(source, source.entries.slice(0, 2), { key: 'alphabet', reversed: false }).map(entry => entry.workId)).toEqual(['2', '1']);
+    expect(sortEntries(indexWorks(source.works), [], { key: 'my-score', reversed: false })).toEqual([]);
+    expect(sortEntries(indexWorks(source.works), source.entries.slice(0, 2), { key: 'alphabet', reversed: false }).map(entry => entry.workId)).toEqual(['2', '1']);
   });
 });
 

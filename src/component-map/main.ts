@@ -15,18 +15,19 @@ import { DEMO_SNAPSHOT } from '../demo/data';
 import { createDisplayFilters, cycleDisplayFilter, visibleEntries } from '../features/selection/filters';
 import { escapeHtml } from '../shared/lib/escape-html';
 import { renderButton } from '../shared/ui/button';
+import { renderCheckboxGroup } from '../shared/ui/checkbox-group';
 import { renderCollapsibleSection } from '../shared/ui/collapsible-section';
 import { bindDialogClose, renderDialog, showMessageDialog } from '../shared/ui/dialog';
 import { renderFormField } from '../shared/ui/form-field';
 import { renderIcon } from '../shared/ui/icon';
 import { renderEmptyState, renderStatusMessage } from '../shared/ui/status-message';
 import { bindFocusVisibility } from '../shared/ui/focus';
-import { preventLabelActivationOnCardTitle, renderCard } from '../shared/ui/card';
+import { renderCard } from '../shared/ui/card';
 import { renderInput } from '../shared/ui/input';
 import { renderSelect } from '../shared/ui/select';
 import { observeAnimeCardTitles } from '../widgets/anime-card-layout';
 import { observeRatingChart, ratingChart } from '../widgets/result/rating-chart';
-import { selectionCard } from '../widgets/selection/selection-view';
+import { preventSelectionOnTextHighlight, selectionCard } from '../widgets/selection/selection-view';
 import { selectionFilterToggle } from '../widgets/settings/selection-filter';
 import { openApplicationSample } from './application-sample';
 
@@ -44,6 +45,7 @@ const layers = [
       { id: 'dialogs', title: 'Диалоги', source: 'shared/ui/dialog.ts', markup: dialogSamples() },
       { id: 'sections', title: 'Сворачиваемые секции', source: 'shared/ui/collapsible-section.ts', markup: sectionSamples() },
       { id: 'inputs', title: 'Поля ввода', source: 'shared/ui/input.ts', markup: inputSamples() },
+      { id: 'checkbox-groups', title: 'Группы флажков', source: 'shared/ui/checkbox-group.ts', markup: checkboxSamples() },
       { id: 'fields', title: 'Подписи и сообщения', source: 'shared/ui/form-field.ts · status-message.ts', markup: fieldSamples() },
       { id: 'select', title: 'Раскрывающийся список', source: 'shared/ui/select.ts', markup: selectSample() },
       { id: 'cards', title: 'Карточки', source: 'shared/ui/card.ts', markup: cardSample() },
@@ -53,7 +55,7 @@ const layers = [
   {
     title: 'Виджеты', path: 'widgets',
     sections: [
-      { id: 'sample-anime-cards', title: 'Карточка произведения', source: 'widgets/selection', markup: animeCardSamples() },
+      { id: 'sample-anime-cards', title: 'Карточка произведения', source: 'entities/work/work-card.ts', markup: animeCardSamples() },
       { id: 'selection-filter', title: 'Тройной флажок', source: 'widgets/settings', markup: `<div class="catalog-surface" id="filter-sample">${filterSample()}</div>` },
       { id: 'rating-chart', title: 'Диаграмма оценок', source: 'widgets/result/rating-chart.ts', markup: chartSamples() },
       { id: 'composite-widgets', title: 'Составные виджеты', source: 'widgets', markup: `<div class="catalog-surface">
@@ -86,7 +88,7 @@ document.querySelector('#buttons')!.addEventListener('click', event => {
 });
 const animeCards = document.querySelector<HTMLElement>('#sample-anime-cards')!;
 observeAnimeCardTitles(animeCards);
-animeCards.addEventListener('click', preventLabelActivationOnCardTitle);
+animeCards.addEventListener('click', preventSelectionOnTextHighlight, true);
 animeCards.addEventListener('change', event => {
   const input = event.target;
   if (input instanceof HTMLInputElement && input.name === 'anime') {
@@ -154,6 +156,20 @@ function sectionSamples(): string {
       label: 'Пустая секция', collapsed: true, contentMarkup: renderEmptyState('Здесь пока нет записей.'),
     })}
   </div>`;
+}
+
+function checkboxSamples(): string {
+  const options = [{ caption: 'Сериал', checked: true }, { caption: 'Фильм', checked: false }];
+  return `<div class="catalog-surface field-grid">${[
+    { label: 'Тип произведения', options },
+    { label: 'Недоступная группа', options, disabled: true, action: {} },
+    { label: 'Жанры', options: [] },
+  ].map(group => {
+    const { actionMarkup, optionsMarkup } = renderCheckboxGroup({ ...group, empty: 'Жанры пока недоступны.' });
+    return `<div role="group" aria-label="${group.label}">
+      <div class="panel-section-heading">${group.label}${actionMarkup}</div>${optionsMarkup}
+    </div>`;
+  }).join('')}</div>`;
 }
 
 function fieldSamples(): string {

@@ -1,5 +1,6 @@
+import { createWorkIndex } from '../entities/work/work-index';
 import { renderEmptyState } from '../shared/ui/status-message';
-import type { AnimeDisplayFields } from '../entities/anime/anime-card';
+import type { WorkDisplayFields } from '../entities/work/presentation';
 import type { Collection } from '../entities/collection/model';
 import type { CollectionView } from '../features/collection/collection-commands';
 import { canExportShikimori, type ResultViewData } from '../features/collection/result-view-data';
@@ -16,7 +17,7 @@ interface ResultPageOptions {
   data: ResultViewData;
   shareIcon: string;
   statisticsTop: StatisticsTop;
-  displayFields: Readonly<AnimeDisplayFields>;
+  displayFields: Readonly<WorkDisplayFields>;
   feedback: Parameters<typeof resultView>[1];
   editor: CollectionView['ratingEditor'];
   panel: ComparisonPanelOptions;
@@ -24,19 +25,20 @@ interface ResultPageOptions {
 
 /** Раскладывает результат, таблицу и секции боковой панели по независимым участкам. */
 export function resultPage(collection: Collection, { data, shareIcon, statisticsTop, displayFields, feedback, editor, panel }: ResultPageOptions): PageView {
+  const index = createWorkIndex(collection);
   const { collapsedGroups } = panel.settings;
   const transition = data.transition;
   const conflict = transition?.conflict;
   const distribution = data.complete && !conflict ? ratingEditorContent(data.grades, editor) : undefined;
-  const statistics = data.complete ? ratingStatisticsContent(collection, data, collapsedGroups, statisticsTop) : undefined;
-  const table = data.groups.length > 0 ? resultTables(collection, displayFields, data) : renderEmptyState('Размещённых произведений пока нет.');
+  const statistics = data.complete ? ratingStatisticsContent(index, data, collapsedGroups, statisticsTop) : undefined;
+  const table = data.groups.length > 0 ? resultTables(index, collection.media, displayFields, data) : renderEmptyState('Размещённых произведений пока нет.');
   const exportControl = collection.profile.source === 'demo'
     ? null : shikimoriExportButton(!feedback.comparisonConflict && canExportShikimori(collection, data));
   const shareButton = shareIcon
     ? `<button type="button" class="icon-button" data-screen="share" aria-label="Поделиться" title="Поделиться">${shareIcon}</button>`
     : '';
   return {
-    content: resultView(collection, feedback, data),
+    content: resultView(collection, feedback, data, index.worksById),
     ...(distribution ? { mobileDistribution: distribution } : {}),
     ...(statistics ? { mobileStatistics: statistics } : {}),
     details: [
@@ -47,7 +49,7 @@ export function resultPage(collection: Collection, { data, shareIcon, statistics
       },
       {
         id: 'result-rating-conflict',
-        markup: conflict ? ratingReevaluationDialog(collection, conflict, transition.affectedIds) : '',
+        markup: conflict ? ratingReevaluationDialog(index.worksById, conflict, transition.affectedIds) : '',
         replace: replaceRatingReevaluationDialog,
       },
       ...(exportControl === null ? [] : [
@@ -61,7 +63,7 @@ export function resultPage(collection: Collection, { data, shareIcon, statistics
       sections: {
         ...(distribution ? { distribution: ratingEditor(distribution, collapsedGroups.distribution) } : {}),
         ...(statistics ? { statistics: ratingStatistics(statistics, collapsedGroups.statistics) } : {}),
-        ...comparisonSections(collection, panel),
+        ...comparisonSections(collection, panel, index.worksById),
       },
     },
   };

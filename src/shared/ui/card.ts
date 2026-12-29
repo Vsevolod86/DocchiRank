@@ -15,12 +15,3 @@ export function renderCard({ tag = 'section', padded = true, className, attribut
   const attrs = renderAttributes({ ...attributes, class: classes });
   return `<${tag}${attrs}>${contentMarkup}</${tag}>`;
 }
-
-/** Пропускает обычный клик по названию и отменяет активацию метки при выделении текста. */
-export function preventLabelActivationOnCardTitle(event: MouseEvent): void {
-  if (!(event.target instanceof Element)) return;
-  const title = event.target.closest('label .card-title');
-  if (!title) return;
-  const selection = title.ownerDocument.getSelection();
-  if (selection && !selection.isCollapsed && selection.containsNode(title, true)) event.preventDefault();
-}

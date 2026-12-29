@@ -1,6 +1,8 @@
 import { COMPARISON_KEYS } from '../../config/interface';
-import { cover, renderAnimeCard, title } from '../../entities/anime/anime-card';
-import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
+import { cover } from '../../entities/work/cover';
+import { renderWorkCard } from '../../entities/work/work-card';
+import { displayTitles, title, type WorkDisplayFields } from '../../entities/work/presentation';
+import type { WorkIndex } from '../../entities/work/work-index';
 import { compareReleaseDates } from '../../entities/collection/anime-metadata';
 import { tagOptions } from '../../entities/collection/genres';
 import type { Collection, ListEntry, Work } from '../../entities/collection/model';
@@ -17,22 +19,22 @@ const groupCount = new Intl.PluralRules('ru');
 
 /** Сравниваемая пара, состояние пересмотра и настройки карточек сравнения. */
 export type ComparisonOptions = Pick<CollectionView, 'sorting' | 'comparisonError' | 'comparisonRevision' | 'comparisonConflict'> & {
-    displayFields: Readonly<AnimeDisplayFields>;
+    displayFields: Readonly<WorkDisplayFields>;
     showCommonTags: boolean;
     groupDisplay: GroupDisplay;
     loading: boolean;
 };
 
 /** Показывает текущую пару или состояние завершённого сравнения. */
-export function comparisonView(collection: Collection, state: ComparisonOptions): string {
+export function comparisonView(collection: Collection, state: ComparisonOptions, index: WorkIndex): string {
     const view = state.sorting;
     if (!view) return `<section><h1 tabindex="-1">Начать сравнение</h1><p class="lead">Выбери сценарий и набор тайтлов.</p>
       ${renderButton({ label: 'К набору', variant: 'primary', attributes: { 'data-screen': 'selection' } })}</section>`;
     const revision = state.comparisonRevision;
     const complete = !revision && view.status === 'complete';
     const { pair: current, swapped } = displayedComparison(state);
-    const left = current && collection.works.find(anime => anime.id === current.leftId);
-    const right = current && collection.works.find(anime => anime.id === current.rightId);
+    const left = current && index.worksById.get(current.leftId);
+    const right = current && index.worksById.get(current.rightId);
     const groups = revision ? null : view.currentGroups;
     const leftGroup = groups?.left;
     const rightGroup = groups?.right;
@@ -56,10 +58,10 @@ export function comparisonView(collection: Collection, state: ComparisonOptions)
       <p class="lead">${lead}</p>
     </div>
     ${revision ? '' : comparisonProgress(view)}
-    ${comparisonFeedback(collection, state)}
+    ${comparisonFeedback(collection, state, index.worksById)}
     ${left && right ? `<div class="comparison-pair large">
-      ${comparisonSide(left, leftGroup, collection, state, 'left', disabled || previous === 'left')}
-      ${comparisonSide(right, rightGroup, collection, state, 'right', disabled || previous === 'right')}
+      ${comparisonSide(left, leftGroup, collection, index, state, 'left', disabled || previous === 'left')}
+      ${comparisonSide(right, rightGroup, collection, index, state, 'right', disabled || previous === 'right')}
       <div class="comparison-pair-actions">${renderButton({
         label: 'Одинаково', variant: 'secondary', disabled: disabled || previous === 'tie',
         attributes: { 'data-action': 'answer', 'data-answer': 'tie', 'aria-keyshortcuts': COMPARISON_KEYS.tie.key },
@@ -101,9 +103,9 @@ export function comparisonShortcuts({ sorting, comparisonRevision, comparisonCon
 }
 
 /** Показывает сторону сравнения в выбранном режиме, сохраняя действие для всей группы. */
-function comparisonSide(anime: Work, members: string[] | undefined, collection: Collection, { displayFields, groupDisplay }: ComparisonOptions, side: 'left' | 'right', disabled: boolean): string {
+function comparisonSide(anime: Work, members: string[] | undefined, collection: Collection, index: WorkIndex, { displayFields, groupDisplay }: ComparisonOptions, side: 'left' | 'right', disabled: boolean): string {
     if (!members || members.length < 2) {
-        const entry = collection.entries.find(item => item.workId === anime.id)!;
+        const entry = index.entriesByWorkId.get(anime.id)!;
         return comparisonCard(anime, entry, collection, displayFields, side, disabled);
     }
 
@@ -111,7 +113,7 @@ function comparisonSide(anime: Work, members: string[] | undefined, collection: 
     const works = collection.works.filter(work => ids.has(work.id)).sort(compareReleaseDates);
     if (groupDisplay === 'list') return comparisonGroup(anime.id, works, displayFields, side, disabled);
 
-    const entries = new Map(collection.entries.map(entry => [entry.workId, entry]));
+    const entries = index.entriesByWorkId;
     const startIndex = works.findIndex(work => work.id === anime.id);
     const slides = works.map((work, index) =>
         `<div data-carousel-slide ${index === startIndex ? '' : 'hidden'}>${comparisonCard(work, entries.get(work.id)!, collection, displayFields, side, disabled, true)}</div>`);
@@ -133,10 +135,10 @@ function comparisonSide(anime: Work, members: string[] | undefined, collection: 
 }
 
 /** Использует обычную карточку и подписывает действие по его области применения. */
-function comparisonCard(anime: Work, entry: ListEntry, collection: Collection, fields: Readonly<AnimeDisplayFields>, side: 'left' | 'right', disabled: boolean, carousel = false): string {
+function comparisonCard(anime: Work, entry: ListEntry, collection: Collection, fields: Readonly<WorkDisplayFields>, side: 'left' | 'right', disabled: boolean, carousel = false): string {
     const sideLabel = side === 'left' ? 'слева' : 'справа';
     const label = carousel ? `Выбрать группу ${sideLabel}` : `Предпочитаю ${sideLabel}: ${title(anime)}`;
-    return renderAnimeCard(anime, entry, {
+    return renderWorkCard(anime, entry, {
         tag: 'article', fields, media: collection.media, comparison: true,
         attributes: carousel ? { 'data-carousel-work': anime.id } : { [`data-comparison-${side}`]: anime.id },
         action: `<button type="button" class="comparison-choice-button" data-action="answer" data-answer="${side}"
@@ -146,12 +148,12 @@ function comparisonCard(anime: Work, entry: ListEntry, collection: Collection, f
 }
 
 /** Показывает все тайтлы группы и действие для выбора всей стороны. */
-function comparisonGroup(id: string, works: Work[], fields: Readonly<AnimeDisplayFields>, side: 'left' | 'right', disabled: boolean): string {
+function comparisonGroup(id: string, works: Work[], fields: Readonly<WorkDisplayFields>, side: 'left' | 'right', disabled: boolean): string {
     const label = groupLabel(works.length);
     const titleAttributes = fields.russianTitle || fields.originalTitle ? '' : ' class="visually-hidden"';
     const rows = works.map(work => `<li>
       <div class="comparison-group-cover" aria-hidden="true">${cover(work)}</div>
-      <span${titleAttributes}>${escapeHtml(fields.originalTitle && !fields.russianTitle ? work.name : title(work))}</span>
+      <span${titleAttributes}>${escapeHtml(displayTitles(work, fields).primary ?? title(work))}</span>
     </li>`).join('');
     return renderCard({
         tag: 'article', padded: false, className: 'comparison-group',

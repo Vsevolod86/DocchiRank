@@ -1,8 +1,11 @@
+import { indexWorks } from '../../entities/work/work-index';
 import { SELECTION_DEFAULTS } from '../../config/selection';
 import { tagOptions, workTags } from '../../entities/collection/genres';
-import { LIST_KINDS, LIST_STATUSES } from '../../entities/collection/model';
-import type { Collection, ListEntry, ListMedia, ListStatus, Score, Work, WorkKind } from '../../entities/collection/model';
-import { ERAS, matchesEra, type Era, popularityById, type Popularity } from '../../entities/collection/popularity';
+import { LIST_STATUSES } from '../../entities/collection/model';
+import type { Collection, ListEntry, ListMedia, ListStatus, Score, Work, WorkTagKind } from '../../entities/collection/model';
+import { ERAS, type Era, popularityById, type Popularity } from '../../entities/collection/popularity';
+import { kindFilters, matchesPopularity, matchesTags, matchesWork, unknownKind,
+  type KindFilter, type WorkFilterGroup, type WorkFilters } from '../../entities/work/filters';
 
 export type FilterMode = 'neutral' | 'include' | 'exclude';
 /** Границы личной оценки и независимый режим просмотра тайтлов без оценок. */
@@ -11,13 +14,7 @@ export interface ScoreRange {
   max: Score;
   unratedOnly: boolean;
 }
-export type KindFilter = WorkKind | 'unknown' | 'unknown-manga';
 const allKindFilters = [...kindFilters('anime'), ...kindFilters('manga')];
-
-/** Возвращает варианты фильтра по типу для каталога текущего списка. */
-export function kindFilters(media: ListMedia): KindFilter[] {
-  return [...LIST_KINDS[media], unknownKind(media)];
-}
 
 /** Условия отображения тайтлов без изменения самого набора. */
 export interface DisplayFilters {
@@ -31,7 +28,7 @@ export interface DisplayFilters {
   selection: FilterMode;
 }
 
-export type BinaryFilterGroup = 'status' | 'kind' | 'era' | 'popularity' | 'genre' | 'theme';
+export type BinaryFilterGroup = 'status' | WorkFilterGroup;
 
 /** Оставляет все группы без ограничений с выключенными флагами. */
 export function createDisplayFilters(): DisplayFilters {
@@ -113,37 +110,32 @@ export function withScoreBound(range: ScoreRange, bound: 'min' | 'max', value: n
 
 /** Не ограничивает пустые группы; активные группы пересекаются. */
 export function visibleEntries(collection: Pick<Collection, 'entries' | 'selectedIds' | 'works' | 'media'>,
-  filters: DisplayFilters, popularity = popularityById(collection.works)): ListEntry[] {
+  filters: DisplayFilters, popularity = popularityById(collection.works), works = indexWorks(collection.works)): ListEntry[] {
   const selected = new Set(collection.selectedIds);
   const statusesActive = Object.values(filters.status).some(Boolean);
   const { min, max, unratedOnly } = filters.score;
   const media = collection.media;
-  const kindsActive = kindFilters(media).some(kind => filters.kind[kind]);
-  const eras = ERAS.filter(key => filters.era[key]);
-  const popularityActive = popularity.size > 0 && Object.values(filters.popularity).some(Boolean);
+  const active = (flags: Record<string, boolean>) => new Set(Object.keys(flags).filter(key => flags[key]));
+  // После смены каталога или обновления метаданных выбранные теги могут исчезнуть.
+  function availableTags(group: WorkTagKind): Set<string> {
+    const ids = active(filters[group]);
+    if (ids.size && !collection.works.some(work => matchesTags(work, group, ids))) ids.clear();
+    return ids;
+  }
+  const conditions: WorkFilters = {
+    kind: new Set(kindFilters(media).filter(kind => filters.kind[kind])),
+    era: ERAS.filter(key => filters.era[key]),
+    genre: availableTags('genre'), theme: availableTags('theme'),
+    popularity: popularity.size ? active(filters.popularity) : new Set(),
+  };
   const unknown = unknownKind(media);
-  const works = new Map(collection.works.map(work => [work.id, work]));
-  const activeTagFilters = (['genre', 'theme'] as const)
-    .filter(group => Object.values(filters[group]).some(Boolean))
-    .map(group => (work: Work | undefined) => workTags(work, group).some(tag => filters[group][tag.id]))
-    .filter(matches => collection.works.some(matches));
   return collection.entries.filter(entry => {
-    if (popularityActive) {
-      const group = popularity.get(entry.workId)?.group;
-      if (!group || !filters.popularity[group]) return false;
-    }
     const work = works.get(entry.workId);
-    if (!matchesEra(Number(work?.releaseDate?.slice(0, 4)), eras)) return false;
     return (!statusesActive || entry.status !== null && filters.status[entry.status])
       && (entry.originalScore === null ? unratedOnly || min === 1 && max === 10
         : !unratedOnly && entry.originalScore >= min && entry.originalScore <= max)
-      && (!kindsActive || filters.kind[work?.kind ?? unknown])
-      && activeTagFilters.every(matches => matches(work))
+      && matchesWork(conditions, work, work?.kind ?? unknown, Number(work?.releaseDate?.slice(0, 4)))
+      && matchesPopularity(conditions, popularity.get(entry.workId)?.group)
       && (filters.selection === 'neutral' || selected.has(entry.workId) === (filters.selection === 'include'));
   });
-}
-
-/** Хранит фильтр неизвестного типа отдельно для каждого каталога. */
-export function unknownKind(media: ListMedia): 'unknown' | 'unknown-manga' {
-  return media === 'manga' ? 'unknown-manga' : 'unknown';
 }

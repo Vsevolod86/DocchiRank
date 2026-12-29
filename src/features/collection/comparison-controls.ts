@@ -1,4 +1,5 @@
-import { animeTitle } from '../../entities/anime/anime-card';
+import type { WorksById } from '../../entities/work/work-index';
+import { titleById } from '../../entities/work/presentation';
 import type { Collection } from '../../entities/collection/model';
 import { checkpointAnswers } from '../../entities/sorting/checkpoint';
 import { escapeHtml } from '../../shared/lib/escape-html';
@@ -6,7 +7,7 @@ import { renderButton } from '../../shared/ui/button';
 import type { CollectionView } from './collection-commands';
 
 /** Объясняет отказ или просит явно пересмотреть связанные конфликтующие решения. */
-export function comparisonFeedback(collection: Collection, state: Pick<CollectionView, 'comparisonError' | 'comparisonConflict'>): string {
+export function comparisonFeedback(collection: Collection, state: Pick<CollectionView, 'comparisonError' | 'comparisonConflict'>, works: WorksById): string {
     const conflict = state.comparisonConflict;
     const session = collection.session;
     const events = conflict && session
@@ -15,7 +16,7 @@ export function comparisonFeedback(collection: Collection, state: Pick<Collectio
     return `${state.comparisonError && !conflict ? `<p class="import-error" role="alert">${escapeHtml(state.comparisonError)}</p>` : ''}
     ${conflict ? `<section class="comparison-conflict" role="alert" aria-labelledby="conflict-heading"><h2 id="conflict-heading" tabindex="-1">Решения противоречат друг другу</h2><p>${escapeHtml(conflict.message)}</p>
       <p>Для нового ответа нужно пересмотреть связанные решения (${conflict.eventIds.length}). Отменить пересмотр можно из текущей сессии.</p>
-      <ul>${conflict.eventIds.map(id => { const event = events.get(id); return `<li>${event ? `№ ${event.sequence}: ${escapeHtml(animeTitle(collection, event.leftId))} / ${escapeHtml(animeTitle(collection, event.rightId))}` : escapeHtml(id)}</li>`; }).join('')}</ul>
+      <ul>${conflict.eventIds.map(id => { const event = events.get(id); return `<li>${event ? `№ ${event.sequence}: ${escapeHtml(titleById(works, event.leftId))} / ${escapeHtml(titleById(works, event.rightId))}` : escapeHtml(id)}</li>`; }).join('')}</ul>
       <div class="comparison-actions">
         ${renderButton({ label: 'Пересмотреть связанные решения', variant: 'primary', attributes: { 'data-action': 'confirm-revision' } })}
         ${renderButton({ label: 'Оставить прежнее', variant: 'secondary', attributes: { 'data-action': 'cancel-revision' } })}

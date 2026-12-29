@@ -1,7 +1,8 @@
+import { indexWorks, type WorksById } from '../work/work-index';
 import { CLASSIFICATION_SETTINGS } from '../../config/classification';
 import catalogData from '../../config/community-scores.json?raw';
 import { smoothedTagScore } from './genres';
-import type { Collection, Score, Work, WorkId } from './model';
+import type { Collection, Score, WorkId } from './model';
 import { popularityById, type Popularity } from './popularity';
 import { validateScore } from './ratings';
 
@@ -38,9 +39,9 @@ interface RatedTitle {
 export function classifyTitles(
     { works, orderedIds, media = 'anime' }: Pick<Collection, 'works' | 'orderedIds'> & Partial<Pick<Collection, 'media'>>,
     grades: Readonly<Record<WorkId, Score>>,
-    popularity = popularityById(works),
+    popularity = popularityById(works), worksById = indexWorks(works),
 ): ReadonlyMap<WorkId, TitleClassification> {
-    const rated = pairedScores(works, orderedIds, grades);
+    const rated = pairedScores(worksById, works.length, orderedIds, grades);
     const users = rated.length >= 2 ? summarize(rated.map(({ id, tags, user }) =>
         ({ id, tags, score: user, weight: 1 }))) : null;
     const communities = users ? animeSample() : null;
@@ -65,10 +66,9 @@ export function classifyTitles(
 
 /** Выбирает пары для классификации и различает ID жанров и тем. */
 function pairedScores(
-    works: readonly Work[], orderedIds: readonly WorkId[], grades: Readonly<Record<WorkId, Score>>,
+    byId: WorksById, workCount: number, orderedIds: readonly WorkId[], grades: Readonly<Record<WorkId, Score>>,
 ): RatedTitle[] {
-    const byId = new Map(works.map(work => [work.id, work]));
-    if (byId.size !== works.length || new Set(orderedIds).size !== orderedIds.length) {
+    if (byId.size !== workCount || new Set(orderedIds).size !== orderedIds.length) {
         throw new Error('В коллекции или рейтинге повторяются ID тайтлов.');
     }
 

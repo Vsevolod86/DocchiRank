@@ -1,16 +1,13 @@
-import { statusLabels } from '../../entities/anime/anime-card';
-import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
-import { tagOptions } from '../../entities/collection/genres';
+import { statusLabels, WORK_DISPLAY_FIELDS, type WorkDisplayFields } from '../../entities/work/presentation';
 import { LIST_STATUSES } from '../../entities/collection/model';
 import type { Collection } from '../../entities/collection/model';
-import { ERA_LABELS, POPULARITY_LABELS } from '../../entities/collection/popularity';
+import { ALL_ERAS_LABEL, workFilterGroups } from '../../entities/work/filters';
 import { GROUP_DISPLAYS } from '../../features/collection/group-display';
 import type { GroupDisplay } from '../../features/collection/group-display';
-import { kindFilters } from '../../features/selection/filters';
-import type { BinaryFilterGroup, DisplayFilters, FilterMode, KindFilter } from '../../features/selection/filters';
+import type { BinaryFilterGroup, DisplayFilters } from '../../features/selection/filters';
 import { LIST_SORTS } from '../../features/selection/list-order';
 import type { ListSort } from '../../features/selection/list-order';
-import { escapeHtml } from '../../shared/lib/escape-html';
+import { renderCheckboxGroup } from '../../shared/ui/checkbox-group';
 import { renderButton } from '../../shared/ui/button';
 import { renderInput } from '../../shared/ui/input';
 import { renderSelect } from '../../shared/ui/select';
@@ -19,22 +16,10 @@ import type { PanelGroup } from '../panel-group-toggle';
 import { scoreFilter } from './score-filter';
 import { selectionFilterToggle } from './selection-filter';
 
-const KIND_LABELS: Record<KindFilter, string> = {
-    tv: 'Сериал', movie: 'Фильм', ova: 'OVA', ona: 'ONA', special: 'Спецвыпуск',
-    tv_special: 'ТВ-спецвыпуск', music: 'Клип', pv: 'Проморолик', cm: 'Реклама', unknown: 'Неизвестно',
-    manga: 'Манга', manhwa: 'Манхва', manhua: 'Маньхуа', one_shot: 'Ваншот',
-    doujin: 'Додзинси', light_novel: 'Ранобэ', novel: 'Роман', 'unknown-manga': 'Неизвестно',
-};
-
-/** Общий порядок и подписи типов в наборе и фильтрах коллажа. */
-export function kindFilterOptions(media: Collection['media']): [KindFilter, string][] {
-    return kindFilters(media).map(value => [value, KIND_LABELS[value]]);
-}
-
 /** Настройки боковой панели, включая тройной фильтр отметки выбора. */
 export interface SettingsOptions {
     collapsedGroups: Readonly<Record<PanelGroup, boolean>>;
-    displayFields: Readonly<AnimeDisplayFields>;
+    displayFields: Readonly<WorkDisplayFields>;
     showCommonTags?: boolean;
     groupDisplay?: GroupDisplay;
     filters: DisplayFilters;
@@ -54,14 +39,10 @@ export function settingsPanel(state: SettingsOptions, selection?: Pick<Collectio
 
 /** Показывает одинаковые настройки содержимого карточек на двух этапах. */
 function displaySettings(state: SettingsOptions): string {
-    const fields: [keyof SettingsOptions['displayFields'], string][] = [
-        ['russianTitle', 'Название (RU)'], ['originalTitle', 'Название (ориг.)'],
-        ['status', 'Статус'], ['userScore', 'Моя оценка'], ['communityScore', 'Оценка сообщества'], ['shikimoriLink', 'Ссылка на Shikimori'],
-    ];
     return panelSection({
         group: 'display', level: 3, label: 'Отображение', headingId: 'display-settings-heading',
         className: 'settings-subgroup display-settings', collapsed: state.collapsedGroups.display,
-        contentMarkup: `${fields.map(([key, caption]) => `<label>${renderInput({
+        contentMarkup: `${WORK_DISPLAY_FIELDS.map(([key, caption]) => `<label>${renderInput({
               type: 'checkbox', name: 'display-field', value: key, checked: state.displayFields[key], disabled: state.loading,
           })}${caption}</label>`).join('')}
           ${state.showCommonTags === undefined ? '' : `<label>${renderInput({
@@ -83,9 +64,9 @@ function groupDisplayOptions(selected: GroupDisplay, disabled: boolean): string 
 function filterControls(state: SettingsOptions, collection: Pick<Collection, 'media' | 'works'>): string {
     const media = collection.media;
     const statuses = statusLabels(media);
-    const popularity = collection.works.some(work => work.completedCount !== undefined) ? Object.entries(POPULARITY_LABELS) : [];
-    const genres = tagOptions(collection.works, 'genre');
-    const themes = tagOptions(collection.works, 'theme');
+    const groups = workFilterGroups(media, collection.works, {
+        era: true, popularity: collection.works.some(work => work.completedCount !== undefined),
+    });
     return panelSection({
         group: 'filters', level: 3, label: 'Фильтры', headingId: 'filter-panel-heading',
         className: 'settings-subgroup filter-section', contentClass: 'filter-section-content',
@@ -93,11 +74,7 @@ function filterControls(state: SettingsOptions, collection: Pick<Collection, 'me
         actionsMarkup: renderButton({ label: 'Сбросить', variant: 'text', disabled: state.loading, attributes: { 'data-action': 'reset-filters' } }),
         contentMarkup: `<div class="selection-filter">${selectionFilterToggle(state.filters.selection, state.loading)}</div>
           ${filterGroup('status', 'Статус', LIST_STATUSES.map(value => [value, statuses[value]]), state)}
-          ${filterGroup('kind', 'Тип произведения', kindFilterOptions(media), state)}
-          ${filterGroup('era', 'Период выпуска', Object.entries(ERA_LABELS), state)}
-          ${filterGroup('popularity', 'Популярность', popularity, state)}
-          ${filterGroup('genre', 'Жанры', genres.map(({ id, name }) => [id, name]), state)}
-          ${filterGroup('theme', 'Темы', themes.map(({ id, name }) => [id, name]), state)}
+          ${groups.map(({ key, label, options }) => filterGroup(key, label, options, state)).join('')}
           ${scoreFilter(state.filters.score, state.collapsedGroups.score, state.loading)}`,
     });
 }
@@ -121,32 +98,29 @@ function filterGroup(group: BinaryFilterGroup, label: string, options: [string, 
     const conditions: Record<string, boolean> = state.filters[group];
     const active = options.some(([value]) => conditions[value]);
     const allActive = options.every(([value]) => conditions[value]);
-    const actionLabel = allActive ? 'Убрать всё' : 'Выбрать всё';
-    return `<section class="filter-group" aria-labelledby="filter-${group}-label">
-    <div class="panel-section-heading"><h4 id="filter-${group}-label">${panelGroupToggle(group, label, state.collapsedGroups[group])}</h4>
-      ${options.length && group !== 'era' ? renderButton({
-        label: actionLabel, variant: 'text', disabled: state.loading,
-        attributes: {
-            'data-action': 'select-filter-group', 'data-filter-group': group, 'aria-label': `${actionLabel}: ${label}`,
+    const collapsed = state.collapsedGroups[group];
+    const values: [string, string][] = group === 'era' && options.length ? [['all', ALL_ERAS_LABEL], ...options] : options;
+    const { actionMarkup, optionsMarkup } = renderCheckboxGroup({
+        id: `panel-${group}-options`, hidden: collapsed, label, disabled: state.loading,
+        empty: group === 'popularity' ? 'Нет данных об охвате Shikimori.' : label + ' пока недоступны.',
+        ...(group === 'era' ? {} : { action: {
+            'data-action': 'select-filter-group', 'data-filter-group': group,
             title: allActive ? 'Выключить все флаги группы' : 'Включить все флаги группы',
-        },
-    }) : ''}</div>
-    <div id="panel-${group}-options" class="filter-options" ${state.collapsedGroups[group] ? 'hidden' : ''}>${options.length
-        ? (group === 'era' ? filterOption(group, 'all', 'Все периоды', 'Все периоды',
-            !active || allActive ? 'include' : 'exclude', state.loading) : '') + options.map(([value, caption]) => filterOption(group, value, caption, `${label}: ${caption}`,
-            !active ? 'neutral' : conditions[value] ? 'include' : 'exclude', state.loading)).join('')
-        : `<p class="muted small">${group === 'popularity' ? 'Нет данных об охвате Shikimori.' : label + ' пока недоступны.'}</p>`}</div>
-  </section>`;
-}
-
-/** Различает выключенную группу и активные бинарные условия. */
-function filterOption(group: BinaryFilterGroup, value: string, caption: string, label: string, mode: FilterMode, disabled: boolean): string {
-    const current = mode === 'include' ? 'включено' : mode === 'exclude' ? 'не выбрано' : 'группа без ограничения';
-    const next = mode === 'include' ? 'выключить' : 'включить';
-    const description = `${label} — ${current}. Нажми, чтобы ${next}.`;
-    return `<label class="filter-option binary ${disabled ? 'disabled' : ''}" title="${escapeHtml(description)}">
-    ${renderInput({
-        type: 'checkbox', checked: mode === 'include', disabled,
-        attributes: { 'data-action': 'cycle-filter', 'data-filter-group': group, 'data-filter-value': value, 'aria-label': description },
-    })}<span>${escapeHtml(caption)}</span></label>`;
+        } }),
+        options: values.map(([value, caption]) => {
+            const reset = group === 'era' && value === 'all';
+            const checked = reset ? !active || allActive : !!conditions[value];
+            const current = checked ? 'включено' : active ? 'не выбрано' : 'группа без ограничения';
+            const name = reset ? caption : `${label}: ${caption}`;
+            return {
+                caption, checked,
+                description: `${name} — ${current}. Нажми, чтобы ${checked ? 'выключить' : 'включить'}.`,
+                attributes: { 'data-action': 'cycle-filter', 'data-filter-group': group, 'data-filter-value': value },
+            };
+        }),
+    });
+    return `<section class="filter-group" aria-labelledby="filter-${group}-label">
+        <div class="panel-section-heading"><h4 id="filter-${group}-label">${panelGroupToggle(group, label, collapsed)}</h4>${actionMarkup}</div>
+        ${optionsMarkup}
+    </section>`;
 }

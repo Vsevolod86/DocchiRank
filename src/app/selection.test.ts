@@ -527,6 +527,23 @@ describe('выбор групп и карточек', () => {
     expect(store.get('demo')!.selectedIds).toContain('5114');
   });
 
+  it.each(['compact', 'list'])('при выделении названия в режиме %s сохраняет отметку', layout => {
+    button(`[data-layout="${layout}"]`).click();
+    const title = root.querySelector<HTMLElement>('[data-anime="5114"] [data-card-field="russianTitle"]')!;
+    const selection = document.getSelection()!;
+    const range = document.createRange();
+    range.selectNode(title);
+    selection.addRange(range);
+    try {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      title.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      expect(store.get('demo')!.selectedIds).toContain('5114');
+    } finally {
+      selection.removeAllRanges();
+    }
+  });
+
   it('выбирает строку по ячейке или названию и оставляет ссылку независимой', () => {
     button('[data-layout="list"]').click();
     const row = root.querySelector<HTMLElement>('.anime-row[data-anime="5114"]')!;

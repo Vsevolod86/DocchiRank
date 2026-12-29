@@ -4,7 +4,9 @@ import { renderButton } from '../../shared/ui/button';
 import { checkpointAnswers, recentAnswers } from '../../entities/sorting/checkpoint';
 import { activeActions, effectiveAnswers, isRelation } from '../../entities/sorting/journal';
 import type { SortingEvent } from '../../entities/sorting/session';
-import { cover, title } from '../../entities/anime/anime-card';
+import { cover } from '../../entities/work/cover';
+import type { WorksById } from '../../entities/work/work-index';
+import { titleById } from '../../entities/work/presentation';
 import { exportCollectionButton } from '../../features/backup/export-button';
 import { panelSection } from '../panel-group-toggle';
 
@@ -16,23 +18,22 @@ export interface HistoryPanelOptions {
 }
 
 /** Сохраняет одинаковые заголовок, сворачивание и содержимое истории на двух этапах. */
-export function historyPanel(collection: Collection, { collapsed, answers, revisionOpen }: HistoryPanelOptions): string {
+export function historyPanel(collection: Collection, { collapsed, answers, revisionOpen }: HistoryPanelOptions, works: WorksById): string {
     return panelSection({
         group: 'history', label: 'История сравнений', headingId: 'comparison-history-heading',
         className: 'panel-section comparison-panel-history', collapsed, actionsMarkup: exportCollectionButton(),
-        contentMarkup: collapsed ? '' : comparisonHistory(collection, answers, revisionOpen),
+        contentMarkup: collapsed ? '' : comparisonHistory(collection, answers, revisionOpen, works),
     });
 }
 
 /** Показывает действующие решения всех сессий коллекции от новых к старым. */
-function comparisonHistory(collection: Collection, answers: readonly SortingEvent[], revisionOpen: boolean): string {
+function comparisonHistory(collection: Collection, answers: readonly SortingEvent[], revisionOpen: boolean, works: WorksById): string {
     const archived = (collection.archivedSessions ?? []).map(({ sessionId, checkpoint, history }) => {
         const actions = activeActions(history, checkpoint?.sequence);
         const answers = effectiveAnswers(actions, checkpointAnswers(sessionId, checkpoint));
         return recentAnswers([...answers.values()], checkpoint);
     });
     const sessions = [answers, ...archived.reverse()];
-    const works = new Map(collection.works.map(anime => [anime.id, anime]));
     return sessions.map((answers, index) => {
         const current = index === 0;
         const events = answers.filter(event => isRelation(event.answer)).reverse();
@@ -45,11 +46,11 @@ function comparisonHistory(collection: Collection, answers: readonly SortingEven
 }
 
 /** Оформляет пару и добавляет редактирование только для ответа текущей сессии. */
-function historyEntry(event: SortingEvent, works: ReadonlyMap<string, Work>, current: boolean, revisionOpen: boolean): string {
+function historyEntry(event: SortingEvent, works: WorksById, current: boolean, revisionOpen: boolean): string {
     const left = works.get(event.leftId ?? '');
     const right = works.get(event.rightId ?? '');
-    const leftTitle = left ? title(left) : event.leftId ? `Тайтл #${event.leftId}` : '—';
-    const rightTitle = right ? title(right) : event.rightId ? `Тайтл #${event.rightId}` : '—';
+    const leftTitle = titleById(works, event.leftId);
+    const rightTitle = titleById(works, event.rightId);
     const pair = `<span class="history-sequence">${event.sequence}</span><span class="history-pair">${historyPoster(left, leftTitle, event.answer === 'right')}<span class="history-relation" aria-label="${event.answer === 'tie' ? 'Одинаково' : 'Принятое предпочтение'}">${event.answer === 'tie' ? '=' : '/'}</span>${historyPoster(right, rightTitle, event.answer === 'left')}</span>`;
     const revise = current ? renderButton({
         label: `Пересмотреть ответ № ${event.sequence}: ${leftTitle} / ${rightTitle}`,
@@ -62,5 +63,5 @@ function historyEntry(event: SortingEvent, works: ReadonlyMap<string, Work>, cur
 
 /** Подписывает миниатюру и отмечает проигравшую сторону независимо от обложки. */
 function historyPoster(anime: Work | undefined, caption: string, loser: boolean): string {
-    return `<span class="history-poster ${loser ? 'history-loser' : ''}" title="${escapeHtml(caption)}" ${loser ? `aria-label="Проигравший тайтл: ${escapeHtml(caption)}"` : ''}>${anime ? cover(anime) : '<span class="cover-placeholder">Нет обложки</span>'}</span>`;
+    return `<span class="history-poster ${loser ? 'history-loser' : ''}" title="${escapeHtml(caption)}" ${loser ? `aria-label="Проигравший тайтл: ${escapeHtml(caption)}"` : ''}>${cover(anime)}</span>`;
 }

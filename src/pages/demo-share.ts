@@ -1,4 +1,5 @@
-import { title } from '../entities/anime/anime-card';
+import { indexWorks } from '../entities/work/work-index';
+import { title } from '../entities/work/presentation';
 import type { Collection } from '../entities/collection/model';
 import { downloadBlob } from '../shared/lib/download';
 import { renderButton } from '../shared/ui/button';
@@ -18,7 +19,7 @@ export function demoSharePage(collection: Collection, retry: string): PageView {
     details: [{
       id: 'demo-preview', markup: JSON.stringify(collection.orderedIds),
       replace(slot) {
-        const works = new Map(collection.works.map(work => [work.id, work]));
+        const works = indexWorks(collection.works);
         const items = collection.orderedIds.map((id, index) => {
           const work = works.get(id)!;
           return { rank: index + 1, title: title(work), cover: work.coverUrl, year: Number(work.releaseDate?.slice(0, 4)) };

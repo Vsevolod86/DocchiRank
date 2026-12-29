@@ -6,7 +6,7 @@ import { activeActions, effectiveAnswers, isRelation } from '../../entities/sort
 import type { SortingEvent } from '../../entities/sorting/session';
 import { cover, title } from '../../entities/anime/anime-card';
 import { exportCollectionButton } from '../../features/backup/export-button';
-import { panelGroupToggle } from '../panel-group-toggle';
+import { panelSection } from '../panel-group-toggle';
 
 /** Параметры истории, подготовленные для её отдельного участка. */
 export interface HistoryPanelOptions {
@@ -17,14 +17,11 @@ export interface HistoryPanelOptions {
 
 /** Сохраняет одинаковые заголовок, сворачивание и содержимое истории на двух этапах. */
 export function historyPanel(collection: Collection, { collapsed, answers, revisionOpen }: HistoryPanelOptions): string {
-    return `<section class="panel-section comparison-panel-history ${collapsed ? 'is-collapsed' : ''}" aria-labelledby="comparison-history-heading">
-    <div class="panel-section-heading">
-      <h2 id="comparison-history-heading">${panelGroupToggle('history', 'История сравнений', collapsed)}</h2>
-      ${exportCollectionButton()}
-    </div>
-    <div id="panel-history-options" class="panel-section-content" ${collapsed ? 'hidden' : ''}>
-    ${collapsed ? '' : comparisonHistory(collection, answers, revisionOpen)}
-    </div></section>`;
+    return panelSection({
+        group: 'history', label: 'История сравнений', headingId: 'comparison-history-heading',
+        className: 'panel-section comparison-panel-history', collapsed, actionsMarkup: exportCollectionButton(),
+        contentMarkup: collapsed ? '' : comparisonHistory(collection, answers, revisionOpen),
+    });
 }
 
 /** Показывает действующие решения всех сессий коллекции от новых к старым. */

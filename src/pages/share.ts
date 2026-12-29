@@ -10,7 +10,10 @@ import type { ResultViewData } from '../features/collection/result-view-data';
 import { tierCoverPositions, tierEnds, tierReplacementOptions, type TierLetter } from '../features/collection/tier-list';
 import { unknownKind } from '../features/selection/filters';
 import { renderButton } from '../shared/ui/button';
-import { bindDialogClose } from '../shared/ui/dialog';
+import { showTemporaryDialog, renderDialogHeader } from '../shared/ui/dialog';
+import { renderIcon } from '../shared/ui/icon';
+import { renderFormField } from '../shared/ui/form-field';
+import { renderEmptyState, renderStatusMessage } from '../shared/ui/status-message';
 import { renderInput } from '../shared/ui/input';
 import { renderSelect } from '../shared/ui/select';
 import { bindCollageDownload, DownloadPreferences, downloadSettings } from '../widgets/collage-download';
@@ -291,7 +294,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
                 const message = layout === 'opinion' ? 'Нет тайтлов с противоположными оценками у тебя и Shikimori.'
                     : layout === 'taste' ? 'Нет популярных или нишевых фаворитов и тайтлов из группы «Люблю вопреки».'
                     : 'Нет подходящих тайтлов. Измени фильтры в настройках коллажа.';
-                slot.innerHTML = `<p class="empty-state" role="status">${message}</p>`;
+                slot.innerHTML = renderEmptyState(message, true);
                 return;
             }
             const palette = palettes[Number(options.get('palette'))]!;
@@ -407,7 +410,7 @@ export function sharePage(collection: Collection, drafts: ShareDrafts, result: P
                     resolution.closest('details')!.hidden = true;
                     tagPanel.hidden = true;
                     preview = undefined;
-                    slot.innerHTML = '<p class="empty-state" role="status">В выборке нет тайтлов с жанрами или темами.</p>';
+                    slot.innerHTML = renderEmptyState('В выборке нет тайтлов с жанрами или темами.', true);
                     return;
                 }
                 const items = selection.cells.map(cellItem);
@@ -443,7 +446,7 @@ function layoutSelect(): string {
             { value: 'taste', label: presetNames.taste }, { value: 'opinion', label: presetNames.opinion },
         ] })}
         <span class="input-field input-field--outlined" aria-hidden="true"></span>
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        ${renderIcon('chevronDown')}
     </span>`;
 }
 
@@ -453,16 +456,18 @@ function formatSettings(filters: string): string {
         <details class="settings-subgroup" open>
             ${panelSummary(3, 'Отображение')}
             <div class="collage-field">
-                <label for="collage-heading">Заголовок коллажа</label>
-                <div class="collage-heading-row">
-                    ${renderInput({ type: 'text', name: 'collage-heading', value: '', autocomplete: 'off', appearance: 'outlined',
-                        attributes: { id: 'collage-heading' } })}
-                    ${renderButton({
-                        label: 'Сбросить заголовок', variant: 'icon', className: 'collage-heading-reset',
-                        attributes: { title: 'Вернуть автоматический заголовок' },
-                        iconPaths: '<path d="M20 10a8.25 8.25 0 1 0 .1 4M20 4v6h-6"/>',
-                    })}
-                </div>
+                ${renderFormField({
+                    id: 'collage-heading', label: 'Заголовок коллажа',
+                    controlMarkup: attributes => `<div class="collage-heading-row">
+                        ${renderInput({ type: 'text', name: 'collage-heading', value: '', autocomplete: 'off', appearance: 'outlined',
+                            attributes })}
+                        ${renderButton({
+                            label: 'Сбросить заголовок', variant: 'icon', className: 'collage-heading-reset',
+                            attributes: { title: 'Вернуть автоматический заголовок' },
+                            iconPaths: '<path d="M20 10a8.25 8.25 0 1 0 .1 4M20 4v6h-6"/>',
+                        })}
+                    </div>`,
+                })}
             </div>
             ${tierOptions()}
             <div class="collage-preset-options" hidden>
@@ -485,7 +490,7 @@ function formatSettings(filters: string): string {
         ${filters}
         <details class="settings-subgroup collage-tags" open hidden>
             ${panelSummary(3, 'Выбор категорий')}
-            <p role="status"></p>
+            ${renderStatusMessage({})}
             <details class="filter-group">${panelSummary(4, 'Жанры')}<div class="collage-tag-list" data-kind="genre"></div></details>
             <details class="filter-group">${panelSummary(4, 'Темы')}<div class="collage-tag-list" data-kind="theme"></div></details>
         </details>
@@ -751,14 +756,10 @@ function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, c
     const quick = works.slice(0, QUICK_CHOICES);
     dialog.style.setProperty('--card-count', String(quick.length));
     dialog.setAttribute('aria-labelledby', 'collage-picker-title');
-    dialog.innerHTML = `<header class="settings-dialog-heading">
-        <h2 id="collage-picker-title"></h2>
-        ${renderButton({ label: 'Закрыть', variant: 'icon', iconPaths: '<path d="m6 6 12 12M18 6 6 18"/>' })}
-    </header>
-    <div class="collage-picker-body">
-        <div class="collage-picker-options"></div>
-    </div>`;
-    dialog.querySelector('h2')!.textContent = `Смена тайтла · ${cell.label}`;
+    dialog.innerHTML = renderDialogHeader({
+        headerClass: 'settings-dialog-heading', headingId: 'collage-picker-title',
+        title: `Смена тайтла · ${cell.label}`, closeLabel: 'Закрыть',
+    }) + '<div class="collage-picker-body"><div class="collage-picker-options"></div></div>';
     const list = dialog.querySelector<HTMLElement>('.collage-picker-options')!;
     quick.forEach(addCard);
     if (works.length > quick.length) {
@@ -793,10 +794,8 @@ function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, c
             search.focus();
         };
     }
-    bindDialogClose(dialog, dialog.querySelector('.icon-button')!, close);
+    const close = showTemporaryDialog(dialog, { host: slot, closeButton: dialog.querySelector('.icon-button')! });
     dialog.onclick = event => { if (event.target === dialog) close(); };
-    slot.append(dialog);
-    dialog.showModal();
     list.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
 
     /** Создаёт карточку только при открытии соответствующей части списка. */
@@ -833,11 +832,6 @@ function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, c
         };
         list.append(card);
     }
-    /** Возвращает фокус в сетку и удаляет список до следующего открытия. */
-    function close(): void {
-        dialog.close();
-        dialog.remove();
-    }
 }
 
 /** Сохраняет рабочую область при изменении состава коллажа в том же формате. */
@@ -854,7 +848,7 @@ function mountTop(slot: HTMLElement, covers: Map<string, HTMLImageElement>, reso
             <button type="button" class="text-button" title="Вписать в окно" aria-label="Вписать в окно">100%</button>
             ${zoomButton('in', 'Увеличить')}
         </div>
-        <p class="small" role="status"></p>
+        ${renderStatusMessage({ className: 'small' })}
         ${renderButton({ label: 'Скачать', variant: 'primary' })}
     </div>`;
     const preview = slot.querySelector<HTMLElement>('.collage-preview')!;

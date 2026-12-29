@@ -1,6 +1,6 @@
 import { FIRST_SELECTION_RECOMMENDED_SIZE } from '../../config/selection';
 import type { ListMedia } from '../../entities/collection/model';
-import { renderButton } from '../../shared/ui/button';
+import { showMessageDialog } from '../../shared/ui/dialog';
 
 const noticeKey = 'docchirank.first-selection-notice-seen';
 
@@ -15,22 +15,13 @@ export function showFirstSelectionNotice(heading: HTMLElement, media: ListMedia)
         // Без доступа к хранилищу приложение ограничивает показ текущим открытием вкладки.
     }
 
-    const dialog = document.createElement('dialog');
-    dialog.id = 'first-selection-notice';
-    dialog.className = 'first-selection-notice';
-    dialog.setAttribute('aria-labelledby', 'first-selection-heading');
-    dialog.setAttribute('aria-describedby', 'first-selection-message');
-    dialog.innerHTML = `
-      <h2 id="first-selection-heading">Начни с небольшого набора</h2>
-      <p id="first-selection-message">Для первого сравнения лучше выбрать до ${FIRST_SELECTION_RECOMMENDED_SIZE} ${media === 'anime' ? 'аниме' : 'тайтлов'}.</p>
-      <footer>${renderButton({ label: 'Понятно', variant: 'primary' })}</footer>`;
-    dialog.querySelector('button')!.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => {
-        dialog.remove();
-        heading.focus({ preventScroll: true });
-    }, { once: true });
-    document.body.append(dialog);
-    dialog.showModal();
+    showMessageDialog(heading, {
+        id: 'first-selection-notice', className: 'first-selection-notice',
+        headingId: 'first-selection-heading', messageId: 'first-selection-message',
+        title: 'Начни с небольшого набора',
+        message: `Для первого сравнения лучше выбрать до ${FIRST_SELECTION_RECOMMENDED_SIZE} ${media === 'anime' ? 'аниме' : 'тайтлов'}.`,
+        buttonLabel: 'Понятно', variant: 'primary',
+    });
 
     try { storage?.setItem(noticeKey, '1'); }
     catch { /* Подсказка уже показана, даже если хранилище недоступно. */ }

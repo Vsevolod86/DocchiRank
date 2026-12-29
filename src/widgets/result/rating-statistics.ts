@@ -3,8 +3,9 @@ import type { Collection } from '../../entities/collection/model';
 import type { RatingChange, ResultViewData } from '../../features/collection/result-view-data';
 import { scorePairs, topRatedTags } from '../../features/collection/result-view-data';
 import { escapeHtml } from '../../shared/lib/escape-html';
-import { panelGroupToggle, type PanelGroup } from '../panel-group-toggle';
+import { panelGroupToggle, panelSection, type PanelGroup } from '../panel-group-toggle';
 import { renderSelect } from '../../shared/ui/select';
+import { renderBarChart } from '../../shared/ui/bar-chart';
 
 export const statisticsTops = [
     { value: 'gains', label: 'Рост оценки' },
@@ -26,12 +27,10 @@ const buckets = [
 
 /** Оборачивает статистику в сворачиваемую секцию боковой панели. */
 export function ratingStatistics(content: string, collapsed: boolean): string {
-    return `<section class="panel-section rating-statistics ${collapsed ? 'is-collapsed' : ''}" aria-labelledby="rating-statistics-heading">
-    <div class="panel-section-heading"><h2 id="rating-statistics-heading">${panelGroupToggle('statistics', 'Статистика', collapsed)}</h2></div>
-    <div id="panel-statistics-options" class="panel-section-content" ${collapsed ? 'hidden' : ''}>
-      ${content}
-    </div>
-  </section>`;
+    return panelSection({
+        group: 'statistics', label: 'Статистика', headingId: 'rating-statistics-heading',
+        className: 'panel-section rating-statistics', collapsed, contentMarkup: content,
+    });
 }
 
 /** Показывает диаграмму и выбранный топ в панели и мобильном окне. */
@@ -90,15 +89,15 @@ function movement(before: number, after: number, delta: number, prefix = ''): st
 function ratingChangeChart(changes: ReadonlyMap<string, RatingChange>): string {
     const counts = new Map<RatingChange, number>();
     for (const change of changes.values()) counts.set(change, (counts.get(change) ?? 0) + 1);
-    const maximum = Math.max(1, ...counts.values());
     const bars = buckets.map(bucket => ({ ...bucket, count: counts.get(bucket.change) ?? 0 }));
     const description = bars.map(bar => `${bar.description}: ${bar.count}`).join(', ');
-    return `<figure class="rating-change-chart" role="img" aria-label="${escapeHtml(`Изменения оценок, число тайтлов. ${description}`)}">
-    ${bars.map(({ change, label, description, count }) => `<div class="rating-change-column" data-rating-change="${change}" title="${escapeHtml(`${description}: ${count}`)}">
-      <div class="rating-change-track">
-        ${count ? `<div class="rating-change-bar" style="height:${100 * count / maximum}%"><span class="rating-change-count">${count}</span></div>` : ''}
-      </div>
-      <span class="rating-change-label">${escapeHtml(label)}</span>
-    </div>`).join('')}
-  </figure>`;
+    return renderBarChart({
+        className: 'rating-change-chart', bars, description: `Изменения оценок, число тайтлов. ${description}`,
+        barMarkup: ({ change, label, description, count }, height) => `<div class="rating-change-column" data-rating-change="${change}" title="${escapeHtml(`${description}: ${count}`)}">
+            <div class="rating-change-track">
+              ${count ? `<div class="rating-change-bar" style="height:${height}%"><span class="rating-change-count">${count}</span></div>` : ''}
+            </div>
+            <span class="rating-change-label">${escapeHtml(label)}</span>
+          </div>`,
+    });
 }

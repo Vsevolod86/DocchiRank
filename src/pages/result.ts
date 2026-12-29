@@ -1,3 +1,4 @@
+import { renderEmptyState } from '../shared/ui/status-message';
 import type { AnimeDisplayFields } from '../entities/anime/anime-card';
 import type { Collection } from '../entities/collection/model';
 import type { CollectionView } from '../features/collection/collection-commands';
@@ -28,7 +29,7 @@ export function resultPage(collection: Collection, { data, shareIcon, statistics
   const conflict = transition?.conflict;
   const distribution = data.complete && !conflict ? ratingEditorContent(data.grades, editor) : undefined;
   const statistics = data.complete ? ratingStatisticsContent(collection, data, collapsedGroups, statisticsTop) : undefined;
-  const table = data.groups.length > 0 ? resultTables(collection, displayFields, data) : '<p class="empty-state">Размещённых произведений пока нет.</p>';
+  const table = data.groups.length > 0 ? resultTables(collection, displayFields, data) : renderEmptyState('Размещённых произведений пока нет.');
   const exportControl = collection.profile.source === 'demo'
     ? null : shikimoriExportButton(!feedback.comparisonConflict && canExportShikimori(collection, data));
   const shareButton = shareIcon

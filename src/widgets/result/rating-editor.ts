@@ -7,7 +7,7 @@ import { renderSelect } from '../../shared/ui/select';
 import type { ResultViewData } from '../../features/collection/result-view-data';
 import type { CollectionView } from '../../features/collection/collection-commands';
 import { ratingChart } from './rating-chart';
-import { panelGroupToggle } from '../panel-group-toggle';
+import { panelSection } from '../panel-group-toggle';
 
 /** Показывает тайтлы, чьи оценки нужно пересчитать при подтверждении переноса. */
 export function ratingReevaluationDialog(collection: Collection, message: string, affectedIds: readonly string[]): string {
@@ -70,10 +70,10 @@ export function ratingEditorContent(grades: ResultViewData['grades'], editor: Co
 
 /** Оформляет распределение тем же сворачиваемым заголовком, что настройки и история. */
 export function ratingEditor(content: string, collapsed: boolean): string {
-    return `<section class="panel-section rating-editor ${collapsed ? 'is-collapsed' : ''}" aria-labelledby="rating-editor-heading">
-      <div class="panel-section-heading"><h2 id="rating-editor-heading">${panelGroupToggle('distribution', 'Распределение оценок', collapsed)}</h2></div>
-      <div id="panel-distribution-options" class="panel-section-content" ${collapsed ? 'hidden' : ''}>${content}</div>
-    </section>`;
+    return panelSection({
+        group: 'distribution', label: 'Распределение оценок', headingId: 'rating-editor-heading',
+        className: 'panel-section rating-editor', collapsed, contentMarkup: content,
+    });
 }
 
 /** Согласует текущие значения элементов ввода с выбранным способом и центром. */

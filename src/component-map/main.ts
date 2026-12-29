@@ -15,6 +15,11 @@ import { DEMO_SNAPSHOT } from '../demo/data';
 import { createDisplayFilters, cycleDisplayFilter, visibleEntries } from '../features/selection/filters';
 import { escapeHtml } from '../shared/lib/escape-html';
 import { renderButton } from '../shared/ui/button';
+import { renderCollapsibleSection } from '../shared/ui/collapsible-section';
+import { bindDialogClose, renderDialog, showMessageDialog } from '../shared/ui/dialog';
+import { renderFormField } from '../shared/ui/form-field';
+import { renderIcon } from '../shared/ui/icon';
+import { renderEmptyState, renderStatusMessage } from '../shared/ui/status-message';
 import { bindFocusVisibility } from '../shared/ui/focus';
 import { preventLabelActivationOnCardTitle, renderCard } from '../shared/ui/card';
 import { renderInput } from '../shared/ui/input';
@@ -35,7 +40,11 @@ const layers = [
     title: 'Ядро', path: 'shared',
     sections: [
       { id: 'buttons', title: 'Кнопки', source: 'shared/ui/button.ts', markup: buttonSamples() },
+      { id: 'icons', title: 'Значки', source: 'shared/ui/icon.ts', markup: iconSamples() },
+      { id: 'dialogs', title: 'Диалоги', source: 'shared/ui/dialog.ts', markup: dialogSamples() },
+      { id: 'sections', title: 'Сворачиваемые секции', source: 'shared/ui/collapsible-section.ts', markup: sectionSamples() },
       { id: 'inputs', title: 'Поля ввода', source: 'shared/ui/input.ts', markup: inputSamples() },
+      { id: 'fields', title: 'Подписи и сообщения', source: 'shared/ui/form-field.ts · status-message.ts', markup: fieldSamples() },
       { id: 'select', title: 'Раскрывающийся список', source: 'shared/ui/select.ts', markup: selectSample() },
       { id: 'cards', title: 'Карточки', source: 'shared/ui/card.ts', markup: cardSample() },
       { id: 'tokens', title: 'Токены оформления', source: 'shared/ui/tokens.css', markup: tokenSamples() },
@@ -44,9 +53,9 @@ const layers = [
   {
     title: 'Виджеты', path: 'widgets',
     sections: [
-      { id: 'anime-cards', title: 'Карточка произведения', source: 'widgets/selection', markup: animeCardSamples() },
+      { id: 'sample-anime-cards', title: 'Карточка произведения', source: 'widgets/selection', markup: animeCardSamples() },
       { id: 'selection-filter', title: 'Тройной флажок', source: 'widgets/settings', markup: `<div class="catalog-surface" id="filter-sample">${filterSample()}</div>` },
-      { id: 'rating-chart', title: 'Диаграмма оценок', source: 'widgets/result/rating-chart.ts', markup: `<div class="catalog-surface">${ratingChart({ '1': 4, '2': 5, '3': 6, '4': 6, '5': 6, '6': 7, '7': 7, '8': 8 })}</div>` },
+      { id: 'rating-chart', title: 'Диаграмма оценок', source: 'widgets/result/rating-chart.ts', markup: chartSamples() },
       { id: 'composite-widgets', title: 'Составные виджеты', source: 'widgets', markup: `<div class="catalog-surface">
         <p>Проверь импорт, выборку и настройки, сравнение, историю и распределение оценок на демонстрационном наборе.</p>
         ${renderButton({ label: 'Открыть демонстрацию', variant: 'primary', attributes: { id: 'open-application-sample' } })}
@@ -75,7 +84,7 @@ document.querySelector('#buttons')!.addEventListener('click', event => {
   const button = event.target.closest<HTMLButtonElement>('button[data-sample]');
   if (button) sampleStatus.value = `Нажата кнопка «${button.dataset.sample}».`;
 });
-const animeCards = document.querySelector<HTMLElement>('#anime-cards')!;
+const animeCards = document.querySelector<HTMLElement>('#sample-anime-cards')!;
 observeAnimeCardTitles(animeCards);
 animeCards.addEventListener('click', preventLabelActivationOnCardTitle);
 animeCards.addEventListener('change', event => {
@@ -91,8 +100,91 @@ sampleFilter.addEventListener('click', event => {
   sampleFilter.innerHTML = filterSample();
   sampleFilter.querySelector('button')?.focus({ preventScroll: true });
 });
-observeRatingChart(document.querySelector<HTMLElement>('#rating-chart .rating-distribution')!);
+document.querySelectorAll<HTMLElement>('#rating-chart .rating-distribution').forEach(observeRatingChart);
+const dialog = document.querySelector<HTMLDialogElement>('#sample-dialog')!;
+bindDialogClose(dialog, dialog.querySelector('button')!);
+document.querySelector('#show-dialog')!.addEventListener('click', () => dialog.showModal());
+const notice = document.querySelector<HTMLButtonElement>('#show-notice')!;
+notice.addEventListener('click', () => showMessageDialog(notice, {
+  className: 'profile-not-found-dialog', title: 'Файл не выбран', message: 'Выбери файл и повтори попытку.',
+  headingId: 'sample-notice-heading', messageId: 'sample-notice-message', buttonLabel: 'Понятно', variant: 'primary',
+}));
+document.querySelectorAll<HTMLButtonElement>('#sections [aria-controls]').forEach(toggle => {
+  const content = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+  toggle.addEventListener('click', () => {
+    content.hidden = !content.hidden;
+    toggle.setAttribute('aria-expanded', String(!content.hidden));
+    toggle.title = `${content.hidden ? 'Развернуть' : 'Свернуть'}: ${toggle.textContent}`;
+    toggle.closest('section')!.classList.toggle('is-collapsed', content.hidden);
+  });
+});
 document.querySelector('#open-application-sample')!.addEventListener('click', openApplicationSample);
+
+function iconSamples(): string {
+  return `<div class="catalog-surface sample-actions">
+    <span>${renderIcon('close', { size: 20 })} Закрыть</span>
+    <span>${renderIcon('chevronDown', { size: 16 })} Раскрыть</span>
+    <span>${renderIcon('chevronRight', { size: 16 })} Перейти</span>
+  </div>`;
+}
+
+function dialogSamples(): string {
+  return `<div class="catalog-surface sample-actions">
+    ${renderButton({ label: 'Открыть окно', variant: 'primary', attributes: {
+      id: 'show-dialog', 'aria-haspopup': 'dialog', 'aria-controls': 'sample-dialog',
+    } })}
+    ${renderButton({ label: 'Показать ошибку', variant: 'secondary', attributes: { id: 'show-notice', 'aria-haspopup': 'dialog' } })}
+    ${renderDialog({
+      id: 'sample-dialog', className: 'settings-dialog', headingId: 'sample-dialog-heading', headerClass: 'settings-dialog-heading',
+      title: 'Пример окна', closeLabel: 'Закрыть окно',
+      bodyMarkup: '<p class="catalog-surface">Закрой окно кнопкой или клавишей Escape и открой снова.</p>',
+    })}
+  </div>`;
+}
+
+function sectionSamples(): string {
+  return `<div class="catalog-surface">
+    ${renderCollapsibleSection({
+      className: 'panel-section', headingId: 'sample-heading', controls: 'sample-content', level: 3,
+      label: 'Раскрытая секция', collapsed: false, contentMarkup: '<p>Заголовок управляет видимостью этого блока.</p>',
+      actionsMarkup: renderButton({ label: 'Сбросить', variant: 'text', disabled: true }),
+    })}
+    ${renderCollapsibleSection({
+      className: 'panel-section', headingId: 'sample-empty-heading', controls: 'sample-empty-content', level: 3,
+      label: 'Пустая секция', collapsed: true, contentMarkup: renderEmptyState('Здесь пока нет записей.'),
+    })}
+  </div>`;
+}
+
+function fieldSamples(): string {
+  return `<div class="catalog-surface field-grid">${[
+    { id: 'sample-normal', label: 'Имя', value: 'Анна', message: 'Изменения сохранены.' },
+    { id: 'sample-disabled', label: 'Заблокированное поле', value: 'Гость', message: 'Редактирование недоступно.' },
+    { id: 'sample-empty', label: 'Описание', value: '', message: 'Необязательное поле.' },
+    { id: 'sample-invalid', label: 'Название', value: '', message: 'Введи название.' },
+  ].map(({ id, label, value, message }) => {
+    const invalid = id === 'sample-invalid';
+    const describedBy = id + '-message';
+    return `<div class="sample-field">${renderFormField({
+      id, label, describedBy,
+      controlMarkup: attributes => renderInput({
+        type: 'text', value, appearance: 'outlined', disabled: id === 'sample-disabled',
+        attributes: { ...attributes, 'aria-invalid': invalid ? 'true' : undefined },
+      }),
+    })}${renderStatusMessage({
+      id: describedBy, className: invalid ? 'import-error small' : 'muted small', role: invalid ? 'alert' : 'status', text: message,
+    })}</div>`;
+  }).join('')}</div>`;
+}
+
+function chartSamples(): string {
+  const high = Object.fromEntries(Array.from({ length: 1234 }, (_, i) => [String(i), 8 as const]));
+  return `<div class="catalog-surface field-grid">
+    <div>Разные оценки${ratingChart({ '1': 4, '2': 5, '3': 6, '4': 6, '5': 6, '6': 7, '7': 7, '8': 8 })}</div>
+    <div>Без оценок${ratingChart({})}</div>
+    <div>Один высокий столбец${ratingChart(high)}</div>
+  </div>`;
+}
 
 /** Показывает доступные и заблокированные кнопки каждого варианта. */
 function buttonSamples(): string {

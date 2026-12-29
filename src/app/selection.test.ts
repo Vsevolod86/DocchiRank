@@ -86,6 +86,17 @@ describe('выбор групп и карточек', () => {
     expect(root.querySelectorAll('.anime-table thead th')).toHaveLength(5);
   });
 
+  it('связывает кнопку настроек с панелью только на экранах, где она есть', () => {
+    const handle = '[aria-controls="app-settings-panel"]';
+    expect(root.querySelector(handle)).not.toBeNull();
+    button('[data-screen="import"]').click();
+    expect(root.querySelector('#app-settings-panel')).toBeNull();
+    expect(root.querySelector(handle)).toBeNull();
+    button('[data-screen="selection"]').click();
+    expect(root.querySelector('#app-settings-panel')).not.toBeNull();
+    expect(root.querySelector(handle)).not.toBeNull();
+  });
+
   it('переносит те же настройки в модальное окно и использует их для отбора', () => {
     const panel = root.querySelector('.filter-panel')!;
     const dialog = root.querySelector<HTMLDialogElement>('.settings-dialog')!;

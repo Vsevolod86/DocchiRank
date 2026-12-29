@@ -6,10 +6,12 @@ import type { ResumeOptions } from '../../features/selection/selection-persisten
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { renderCard } from '../../shared/ui/card';
-import { bindDialogClose } from '../../shared/ui/dialog';
+import { showMessageDialog } from '../../shared/ui/dialog';
 import { renderInput } from '../../shared/ui/input';
 import { renderSelect } from '../../shared/ui/select';
 import { renderShikimoriProfileField } from '../shikimori/profile-field';
+import { renderFormField } from '../../shared/ui/form-field';
+import { renderStatusMessage } from '../../shared/ui/status-message';
 
 /** Поля формы импорта и сведения для восстановления последней коллекции. */
 export interface ImportViewOptions extends ResumeOptions {
@@ -41,20 +43,22 @@ export function importView(state: ImportViewOptions, importIcon: string): string
             className: 'import-card source-panel', attributes: { 'aria-labelledby': 'source-title' }, contentMarkup: `
         <span class="panel-icon">${importIcon}</span>
         <h2 id="source-title" class="card-title">Список Shikimori</h2>
-        <label for="import-method">Способ импорта</label>
-        ${renderSelect({
-                name: 'import-method', attributes: { id: 'import-method' }, value: method, appearance: 'outlined', disabled: loading, options: [
-                    { value: 'profile', label: 'С сайта' },
-                    { value: 'file', label: 'Из JSON' },
-                ]
-            })}
+        ${renderFormField({
+            id: 'import-method', label: 'Способ импорта',
+            controlMarkup: attributes => renderSelect({
+                name: 'import-method', attributes, value: method, appearance: 'outlined', disabled: loading,
+                options: [{ value: 'profile', label: 'С сайта' }, { value: 'file', label: 'Из JSON' }],
+            }),
+        })}
         ${method === 'profile' ? `
         <form id="profile-form" aria-label="Импорт профиля">
-        <label for="import-media">Какой список загрузить</label>
-        ${renderSelect({
-                name: 'import-media', attributes: { id: 'import-media' }, value: media, appearance: 'outlined', disabled: loading,
+        ${renderFormField({
+            id: 'import-media', label: 'Какой список загрузить',
+            controlMarkup: attributes => renderSelect({
+                name: 'import-media', attributes, value: media, appearance: 'outlined', disabled: loading,
                 options: Object.entries(LIST_MEDIA_LABELS).map(([value, label]) => ({ value, label })),
-            })}
+            }),
+        })}
         ${renderShikimoriProfileField({ id: 'profile-input', value: profileInput, describedBy: feedbackInProfile ? 'import-note import-feedback' : 'import-note', disabled: loading })}
         <div class="import-card-footer">
         <p id="import-note" class="muted small">Для открытого списка достаточно ника или ссылки.</p>
@@ -63,11 +67,13 @@ export function importView(state: ImportViewOptions, importIcon: string): string
         ${feedbackInProfile ? importFeedback(state.import) : ''}
         </form>` : `
         <form id="json-import-form" class="file-import" aria-label="Импорт JSON">
-          <label for="json-input">JSON-выгрузка Shikimori</label>
-          ${renderInput({
-                type: 'file', name: 'json-file', appearance: 'outlined', accept: '.json,application/json', required: true, disabled: loading,
-                attributes: { id: 'json-input', 'aria-describedby': 'json-note' },
-            })}
+          ${renderFormField({
+              id: 'json-input', label: 'JSON-выгрузка Shikimori', describedBy: 'json-note',
+              controlMarkup: attributes => renderInput({
+                  type: 'file', name: 'json-file', appearance: 'outlined', accept: '.json,application/json', required: true, disabled: loading,
+                  attributes,
+              }),
+          })}
           <div class="import-card-footer">
           <p id="json-note" class="small muted">Список закрыт? Скачай его в настройках Shikimori и загрузи сюда.</p>
           ${renderButton({ label: 'Импортировать JSON', variant: 'primary', type: 'submit', disabled: loading })}
@@ -81,11 +87,13 @@ export function importView(state: ImportViewOptions, importIcon: string): string
         <span class="panel-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8a8.5 8.5 0 1 1 0 8M3 4v4h4M12 7v5l3 2"/></svg></span>
         <h2 id="resume-title" class="card-title">Продолжить</h2>
         <p>Вернуться к сохранённому набору и незавершённому сравнению.</p>
-        <label class="backup-file-label" for="collection-backup">Или восстановить JSON-копию DocchiRank</label>
-        ${renderInput({
-                    type: 'file', name: 'collection-backup', appearance: 'compact', accept: '.json,application/json',
-                    disabled: loading, attributes: { id: 'collection-backup' },
-                })}
+        ${renderFormField({
+            id: 'collection-backup', label: 'Или восстановить JSON-копию DocchiRank', labelClass: 'backup-file-label',
+            controlMarkup: attributes => renderInput({
+                type: 'file', name: 'collection-backup', appearance: 'compact', accept: '.json,application/json',
+                disabled: loading, attributes,
+            }),
+        })}
         <div class="import-card-footer" id="resume-controls"></div>
       ` })}
     </div>
@@ -96,10 +104,13 @@ export function importView(state: ImportViewOptions, importIcon: string): string
 
 /** Выводит список сохранений и действия для выбранной коллекции. */
 export function resumeControls({ collections, selected: saved, import: { loading } }: ImportViewOptions): string {
-    return `${collections.length > 1 ? `<label class="small" for="resume-collection">Коллекция</label>${renderSelect({
-        name: 'resume-collection', attributes: { id: 'resume-collection' }, value: saved?.id, disabled: loading,
-        options: collections.map(item => ({ value: item.id, label: `${item.name} · ${LIST_MEDIA_LABELS[item.media]}` })),
-    })}` : ''}
+    return `${collections.length > 1 ? renderFormField({
+        id: 'resume-collection', label: 'Коллекция', labelClass: 'small',
+        controlMarkup: attributes => renderSelect({
+            name: 'resume-collection', attributes, value: saved?.id, disabled: loading,
+            options: collections.map(item => ({ value: item.id, label: `${item.name} · ${LIST_MEDIA_LABELS[item.media]}` })),
+        }),
+    }) : ''}
     <p class="small muted">${saved ? `${escapeHtml(saved.nickname)} · ${LIST_MEDIA_LABELS[saved.media]}<br>Выбрано тайтлов: ${saved.selectedCount}` : 'Нет сохранения.'}</p>
     <div class="resume-actions">
       ${renderButton({ label: 'Продолжить', variant: 'primary', disabled: loading || !saved, attributes: { 'data-action': 'resume-selection' } })}
@@ -113,22 +124,10 @@ export function resumeControls({ collections, selected: saved, import: { loading
 
 /** Показывает сообщение о ненайденном профиле и после закрытия возвращает фокус к нику. */
 export function showMissingProfileDialog(field: HTMLInputElement, message: string): void {
-    const document = field.ownerDocument;
-    const dialog = document.createElement('dialog');
-    dialog.className = 'profile-not-found-dialog';
-    dialog.setAttribute('aria-labelledby', 'profile-not-found-title');
-    dialog.setAttribute('aria-describedby', 'profile-not-found-message');
-    dialog.innerHTML = `
-      <h2 id="profile-not-found-title">Не удалось загрузить список</h2>
-      <p id="profile-not-found-message">${escapeHtml(message).replaceAll('\n', '<br>')}</p>
-      <footer>${renderButton({ label: 'Закрыть', variant: 'secondary' })}</footer>`;
-    bindDialogClose(dialog, dialog.querySelector('button')!);
-    dialog.addEventListener('close', () => {
-        dialog.remove();
-        field.focus({ preventScroll: true });
-    }, { once: true });
-    document.body.append(dialog);
-    dialog.showModal();
+    showMessageDialog(field, {
+        className: 'profile-not-found-dialog', headingId: 'profile-not-found-title', messageId: 'profile-not-found-message',
+        title: 'Не удалось загрузить список', message, buttonLabel: 'Закрыть', variant: 'secondary',
+    });
 }
 
 /** Показывает загрузку списка на этапе набора до появления готовой коллекции. */
@@ -148,7 +147,8 @@ export function pendingSelectionView(status: Readonly<ImportStatus>): string {
 /** Предлагает явный способ восстановления проверенной резервной копии. */
 export function backupFeedback(backup: Readonly<BackupPreview>, collections: ImportViewOptions['collections']): string {
     const pending = backup.pending;
-    return `${backup.error ? `<p class="import-error" role="alert">${escapeHtml(backup.error)}</p>` : ''}${backup.message ? `<p class="import-status" role="status">${escapeHtml(backup.message)}</p>` : ''}
+    return `${backup.error ? renderStatusMessage({ className: 'import-error', role: 'alert', text: backup.error }) : ''}
+    ${backup.message ? renderStatusMessage({ className: 'import-status', text: backup.message }) : ''}
     ${pending ? `<dialog id="backup-preview-dialog" class="backup-preview" aria-labelledby="backup-heading" aria-describedby="backup-summary">
       <h2 id="backup-heading">Резервная копия: ${escapeHtml(pending.name)}</h2>
       <p id="backup-summary">В списке: ${pending.entries.length}. Выбрано: ${pending.selectedIds.length}. Размещено: ${pending.orderedIds.length}.</p>

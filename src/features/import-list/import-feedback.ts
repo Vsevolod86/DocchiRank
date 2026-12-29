@@ -1,5 +1,6 @@
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
+import { renderStatusMessage } from '../../shared/ui/status-message';
 import type { ImportStatus } from './list-import';
 
 /** Показывает прогресс и сообщения на экране импорта. */
@@ -26,13 +27,12 @@ export function collectionSummary(owner: string, status: Readonly<ImportStatus>,
 /** Показывает ошибку полностью, отдельно от однострочного статуса шапки. */
 export function importError(status: Readonly<ImportStatus>): string {
     const message = status.error?.message;
-    return message ? `<p class="import-error small" role="alert">${escapeHtml(message)}</p>` : '';
+    return message ? renderStatusMessage({ className: 'import-error small', role: 'alert', text: message }) : '';
 }
 
 /** Оставляет один обновляемый статус для обоих вариантов импорта. */
 function importStatus(message: string): string {
-    const text = escapeHtml(message);
-    return `<p id="import-status" class="import-status small" role="status" title="${text}" ${message ? '' : 'hidden'}>${text}</p>`;
+    return renderStatusMessage({ id: 'import-status', className: 'import-status small', title: message, hidden: !message, text: message });
 }
 
 /** Показывает иконку отмены на этапе набора во время прерываемой загрузки. */
@@ -41,6 +41,6 @@ function cancelImportButton(status: Readonly<ImportStatus>): string {
     return renderButton({
         label: 'Отменить загрузку', variant: 'icon',
         attributes: { 'data-action': 'cancel-import', title: 'Отменить загрузку' },
-        iconPaths: '<path d="m6 6 12 12M6 18 18 6"/>',
+        icon: 'close',
     });
 }

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { observeRatingChart } from './rating-chart';
+import { observeRatingChart, ratingChart } from './rating-chart';
 
 let chart: HTMLElement;
 let bar: HTMLElement;
@@ -33,6 +33,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
   document.head.innerHTML = '';
   document.body.innerHTML = '';
+});
+
+it('показывает все десять оценок и подписывает только непустые столбцы', () => {
+  document.body.innerHTML = ratingChart({ a: 10, b: 1, c: 10 });
+  const items = document.querySelectorAll('.rating-distribution-item');
+  expect(items).toHaveLength(10);
+  expect(document.querySelectorAll('.is-empty')).toHaveLength(8);
+  expect(items[0]!.querySelector<HTMLElement>('.rating-bar')!.style.height).toBe('50%');
+  expect(items[9]!.querySelector<HTMLElement>('.rating-bar')!.style.height).toBe('100%');
+  expect([...document.querySelectorAll('.rating-bar-count')].map(node => node.textContent)).toEqual(['1', '2']);
+  expect(document.querySelector('figure')!.getAttribute('aria-label')).toContain('9: 0; 10: 2');
 });
 
 describe('подписи внутри столбцов', () => {

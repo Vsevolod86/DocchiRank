@@ -1442,6 +1442,8 @@ describe('границы оценок результата', () => {
         button(`${mobile} [data-panel-group="ratingChart"]`).click();
         expect(counts(mobile)).toEqual([5]);
         expect(root.querySelector(`${mobile} .rating-change-chart`)).not.toBeNull();
+        const ids = Array.from(root.querySelectorAll('[id]'), node => node.id);
+        expect(new Set(ids).size).toBe(ids.length);
     });
 
     it('обновляет цвета и статистику по старым оценкам после ручной правки', async () => {

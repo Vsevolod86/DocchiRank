@@ -1,3 +1,4 @@
+import { renderEmptyState } from '../../shared/ui/status-message';
 import { cardLink, renderAnimeCard, statusLabels, title } from '../../entities/anime/anime-card';
 import { MIN_COMPARISON_TITLES } from '../../config/selection';
 import type { AnimeDisplayFields } from '../../entities/anime/anime-card';
@@ -82,8 +83,8 @@ export function selectionView(collection: Collection, state: SelectionViewOption
         ${layoutControls(state)}
       </div>
     </div>
-    ${entries.length === 0 ? `<p class="empty-state">${state.scenario === 'tag' && !tagRanking(collection) ? 'Выбери жанр или тему в карточке выше.'
-        : collection.entries.length === 0 ? 'Список пока пуст.' : 'Нет произведений по заданным фильтрам.'}</p>` : ''}
+    ${entries.length === 0 ? renderEmptyState(state.scenario === 'tag' && !tagRanking(collection) ? 'Выбери жанр или тему в карточке выше.'
+        : collection.entries.length === 0 ? 'Список пока пуст.' : 'Нет произведений по заданным фильтрам.') : ''}
     ${state.cardLayout === 'list' ? selectionTable(collection, entries, state) : `<div id="anime-cards" class="anime-grid ${state.cardLayout}">${entries.map(entry => {
         const anime = works.get(entry.workId)!;
         return selectionCard(anime, entry, {

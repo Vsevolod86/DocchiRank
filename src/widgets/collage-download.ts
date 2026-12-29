@@ -1,6 +1,7 @@
 import { downloadBlob } from '../shared/lib/download';
 import { renderSelect } from '../shared/ui/select';
 import { panelSummary } from './panel-group-toggle';
+import { renderStatusMessage } from '../shared/ui/status-message';
 
 const formats = [
     { extension: 'png', type: 'image/png', quality: undefined },
@@ -62,7 +63,7 @@ export function downloadSettings(): string {
                 <small></small>
             </label>`).join('')}
         </fieldset>
-        <p class="small muted" role="status"></p>
+        ${renderStatusMessage({ className: 'small muted' })}
     </details>`;
 }
 

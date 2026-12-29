@@ -1,12 +1,20 @@
 import type { Score } from '../../entities/collection/model';
+import { renderBarChart } from '../../shared/ui/bar-chart';
 
 /** Рисует компактную диаграмму фактического числа тайтлов, включая пустые оценки. */
 export function ratingChart(grades: Record<string, Score>): string {
-    const counts = Array.from({ length: 10 }, (_, i) => ({ score: i + 1, count: Object.values(grades).filter(score => score === i + 1).length }));
-    const maximum = Math.max(1, ...counts.map(item => item.count));
-    return `<figure class="rating-distribution" role="img" aria-label="Распределение оценок: ${counts.map(item => `${item.score}: ${item.count}`).join('; ')}">
-      ${counts.map(({ score, count }) => `<div class="rating-distribution-item ${count === 0 ? 'is-empty' : ''}" data-distribution-score="${score}" title="${score} / 10: ${count} тайтлов"><div class="rating-bar-track"><span class="rating-bar" style="height:${100 * count / maximum}%">${count > 0 ? `<span class="rating-bar-count" aria-hidden="true">${count}</span>` : ''}</span></div><span class="rating-bar-label">${score}</span></div>`).join('')}
-    </figure>`;
+    const counts = Array.from({ length: 10 }, (_, i) => ({ score: i + 1, count: 0 }));
+    for (const score of Object.values(grades)) counts[score - 1]!.count++;
+    return renderBarChart({
+        className: 'rating-distribution', bars: counts,
+        description: `Распределение оценок: ${counts.map(item => `${item.score}: ${item.count}`).join('; ')}`,
+        barMarkup: ({ score, count }, height) => `
+          <div class="rating-distribution-item ${count === 0 ? 'is-empty' : ''}"
+            data-distribution-score="${score}" title="${score} / 10: ${count} тайтлов">
+            <div class="rating-bar-track"><span class="rating-bar" style="height:${height}%">${count > 0 ? `<span class="rating-bar-count" aria-hidden="true">${count}</span>` : ''}</span></div>
+            <span class="rating-bar-label">${score}</span>
+          </div>`,
+    });
 }
 
 /** Подгоняет подписи при изменении размеров диаграммы; вызывающий отключает наблюдатель перед заменой DOM. */

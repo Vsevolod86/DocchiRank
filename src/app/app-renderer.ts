@@ -1,6 +1,8 @@
 import { exportCollectionButton } from '../features/backup/export-button';
 import type { PageDetail, SidePanelView } from '../pages/page-view';
 import { renderButton } from '../shared/ui/button';
+import { renderDialog } from '../shared/ui/dialog';
+import { renderIcon } from '../shared/ui/icon';
 import { bindAnimeCardCoverHover, observeAnimeCardTitles } from '../widgets/anime-card-layout';
 import { rememberResultTable, setResultSectionExpanded } from '../widgets/result/result-table';
 import { startComparisonCarousels } from '../widgets/comparison/comparison-carousels';
@@ -9,6 +11,16 @@ import type { AppView } from './app-view';
 import { ComparisonFocus } from './comparison-focus';
 import { SettingsDialog } from './settings-dialog';
 import { bindThemeToggle } from './theme';
+
+/** Панель настроек перемещается при открытии, у двух остальных окон собственные контейнеры. */
+function mobileDialog(key: string, title: string, closeLabel: string, bodyClass?: string): string {
+    return renderDialog({
+        id: `mobile-${key}-dialog`, className: 'settings-dialog',
+        headingId: `mobile-${key}-heading`, headerClass: 'settings-dialog-heading',
+        title, closeLabel, closeAttributes: { 'data-close-settings': 'true' },
+        bodyMarkup: bodyClass ? `<div class="${bodyClass}"></div>` : '',
+    });
+}
 
 /** Владеет постоянной оболочкой и обновляет только участки с изменившейся разметкой. */
 export class AppRenderer {
@@ -86,36 +98,10 @@ export class AppRenderer {
         <footer class="page-footer"></footer>
       </div>
       ${sidebarHandle('navigation', 'app-navigation-panel', 'меню')}
-      ${sidebarHandle('settings', 'app-settings-panel', 'боковую панель', true)}
-      <dialog class="settings-dialog" id="mobile-settings-dialog" aria-labelledby="mobile-settings-heading">
-        <header class="settings-dialog-heading">
-          <h2 id="mobile-settings-heading">Настройки</h2>
-          ${renderButton({
-            label: 'Закрыть настройки', variant: 'icon', attributes: { 'data-close-settings': 'true' },
-            iconPaths: '<path d="m6 6 12 12M18 6 6 18"/>',
-          })}
-        </header>
-      </dialog>
-      <dialog class="settings-dialog" id="mobile-statistics-dialog" aria-labelledby="mobile-statistics-heading">
-        <header class="settings-dialog-heading">
-          <h2 id="mobile-statistics-heading">Статистика</h2>
-          ${renderButton({
-            label: 'Закрыть статистику', variant: 'icon', attributes: { 'data-close-settings': 'true' },
-            iconPaths: '<path d="m6 6 12 12M18 6 6 18"/>',
-          })}
-        </header>
-        <div class="statistics-dialog-body"></div>
-      </dialog>
-      <dialog class="settings-dialog" id="mobile-distribution-dialog" aria-labelledby="mobile-distribution-heading">
-        <header class="settings-dialog-heading">
-          <h2 id="mobile-distribution-heading">Распределение оценок</h2>
-          ${renderButton({
-            label: 'Закрыть распределение оценок', variant: 'icon', attributes: { 'data-close-settings': 'true' },
-            iconPaths: '<path d="m6 6 12 12M18 6 6 18"/>',
-          })}
-        </header>
-        <div class="rating-editor distribution-dialog-body"></div>
-      </dialog>
+      ${sidebarHandle('settings', 'app-settings-panel', 'боковую панель')}
+      ${mobileDialog('settings', 'Настройки', 'Закрыть настройки')}
+      ${mobileDialog('statistics', 'Статистика', 'Закрыть статистику', 'statistics-dialog-body')}
+      ${mobileDialog('distribution', 'Распределение оценок', 'Закрыть распределение оценок', 'rating-editor distribution-dialog-body')}
     </div>`;
         this.shell = root.querySelector('.app-shell')!;
         this.markDistributionOpened = trackFirstInteraction(this.shell, 'distribution-unseen', 'docchirank.rating-distribution-opened');
@@ -323,15 +309,15 @@ export class AppRenderer {
     /** Обновляет секции панели отдельно, сохраняя их порядок и прямых соседей в DOM. */
     private updatePanel(view: SidePanelView | null): void {
         this.shell.classList.toggle('has-filters', view !== null);
-        this.panelHandleZone.hidden = view === null;
         this.settingsDialog.setTitle(view?.label ?? null);
         if (!view) {
+            this.panelHandleZone.remove();
             this.panel.remove();
             this.panel.replaceChildren();
             this.sections.clear();
             return;
         }
-        if (!this.panel.parentElement) this.shell.append(this.panel);
+        if (!this.panel.parentElement) this.shell.append(this.panelHandleZone, this.panel);
         this.panel.className = view.className;
         this.panel.setAttribute('aria-label', view.label);
         for (const [key, section] of this.sections) {
@@ -402,12 +388,11 @@ function trackFirstInteraction(shell: HTMLElement, unseenClass: string, storageK
 }
 
 /** Создаёт ручку сворачивания с отдельным указанием управляемой панели. */
-function sidebarHandle(side: 'navigation' | 'settings', controls: string, name: string, hidden = false): string {
-    return `<div class="sidebar-handle-zone sidebar-handle-zone--${side}" ${hidden ? 'hidden' : ''}>
+function sidebarHandle(side: 'navigation' | 'settings', controls: string, name: string): string {
+    return `<div class="sidebar-handle-zone sidebar-handle-zone--${side}">
     <button type="button" class="sidebar-handle sidebar-handle--${side}" aria-controls="${controls}"
       aria-expanded="true" aria-label="Скрыть ${name}" title="Скрыть ${name}">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
-        stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      ${renderIcon('chevronRight')}
     </button>
   </div>`;
 }

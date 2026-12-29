@@ -14,7 +14,7 @@ import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { renderInput } from '../../shared/ui/input';
 import { renderSelect } from '../../shared/ui/select';
-import { panelGroupToggle } from '../panel-group-toggle';
+import { panelGroupToggle, panelSection } from '../panel-group-toggle';
 import type { PanelGroup } from '../panel-group-toggle';
 import { scoreFilter } from './score-filter';
 import { selectionFilterToggle } from './selection-filter';
@@ -44,12 +44,12 @@ export interface SettingsOptions {
 
 /** Объединяет подразделы настроек под одним сворачиваемым заголовком. */
 export function settingsPanel(state: SettingsOptions, selection?: Pick<Collection, 'media' | 'works'>): string {
-    return `<section class="panel-section panel-settings ${state.collapsedGroups.settings ? 'is-collapsed' : ''}" aria-labelledby="settings-heading">
-    <div class="panel-section-heading"><h2 id="settings-heading">${panelGroupToggle('settings', 'Настройки', state.collapsedGroups.settings, selection ? undefined : 'display')}</h2></div>
-    <div id="panel-settings-options" class="panel-section-content settings-subgroups" ${state.collapsedGroups.settings ? 'hidden' : ''}>
-    ${displaySettings(state)}
-    ${selection ? `${listSortControls(state)}${filterControls(state, selection)}` : ''}
-    </div></section>`;
+    return panelSection({
+        group: 'settings', label: 'Настройки', headingId: 'settings-heading',
+        className: 'panel-section panel-settings', contentClass: 'settings-subgroups',
+        collapsed: state.collapsedGroups.settings, ...(selection ? {} : { singleChild: 'display' }),
+        contentMarkup: displaySettings(state) + (selection ? listSortControls(state) + filterControls(state, selection) : ''),
+    });
 }
 
 /** Показывает одинаковые настройки содержимого карточек на двух этапах. */
@@ -58,17 +58,17 @@ function displaySettings(state: SettingsOptions): string {
         ['russianTitle', 'Название (RU)'], ['originalTitle', 'Название (ориг.)'],
         ['status', 'Статус'], ['userScore', 'Моя оценка'], ['communityScore', 'Оценка сообщества'], ['shikimoriLink', 'Ссылка на Shikimori'],
     ];
-    return `<section class="settings-subgroup display-settings ${state.collapsedGroups.display ? 'is-collapsed' : ''}" aria-labelledby="display-settings-heading">
-    <div class="panel-section-heading"><h3 id="display-settings-heading">${panelGroupToggle('display', 'Отображение', state.collapsedGroups.display)}</h3></div>
-    <div id="panel-display-options" class="panel-section-content" ${state.collapsedGroups.display ? 'hidden' : ''}>
-    ${fields.map(([key, caption]) => `<label>${renderInput({
-        type: 'checkbox', name: 'display-field', value: key, checked: state.displayFields[key], disabled: state.loading,
-    })}${caption}</label>`).join('')}
-    ${state.showCommonTags === undefined ? '' : `<label>${renderInput({
-        type: 'checkbox', name: 'show-common-tags', checked: state.showCommonTags, disabled: state.loading,
-    })}Общие жанры и темы</label>`}
-    ${state.groupDisplay ? groupDisplayOptions(state.groupDisplay, state.loading) : ''}
-    </div></section>`;
+    return panelSection({
+        group: 'display', level: 3, label: 'Отображение', headingId: 'display-settings-heading',
+        className: 'settings-subgroup display-settings', collapsed: state.collapsedGroups.display,
+        contentMarkup: `${fields.map(([key, caption]) => `<label>${renderInput({
+              type: 'checkbox', name: 'display-field', value: key, checked: state.displayFields[key], disabled: state.loading,
+          })}${caption}</label>`).join('')}
+          ${state.showCommonTags === undefined ? '' : `<label>${renderInput({
+              type: 'checkbox', name: 'show-common-tags', checked: state.showCommonTags, disabled: state.loading,
+          })}Общие жанры и темы</label>`}
+          ${state.groupDisplay ? groupDisplayOptions(state.groupDisplay, state.loading) : ''}`,
+    });
 }
 
 /** Показывает способы отображения группы в общем раскрывающемся списке. */
@@ -86,19 +86,20 @@ function filterControls(state: SettingsOptions, collection: Pick<Collection, 'me
     const popularity = collection.works.some(work => work.completedCount !== undefined) ? Object.entries(POPULARITY_LABELS) : [];
     const genres = tagOptions(collection.works, 'genre');
     const themes = tagOptions(collection.works, 'theme');
-    return `<section class="settings-subgroup filter-section ${state.collapsedGroups.filters ? 'is-collapsed' : ''}" aria-labelledby="filter-panel-heading">
-    <div class="panel-section-heading"><h3 id="filter-panel-heading">${panelGroupToggle('filters', 'Фильтры', state.collapsedGroups.filters)}</h3>
-      ${renderButton({ label: 'Сбросить', variant: 'text', disabled: state.loading, attributes: { 'data-action': 'reset-filters' } })}</div>
-    <div id="panel-filters-options" class="panel-section-content filter-section-content" ${state.collapsedGroups.filters ? 'hidden' : ''}>
-    <div class="selection-filter">${selectionFilterToggle(state.filters.selection, state.loading)}</div>
-    ${filterGroup('status', 'Статус', LIST_STATUSES.map(value => [value, statuses[value]]), state)}
-    ${filterGroup('kind', 'Тип произведения', kindFilterOptions(media), state)}
-    ${filterGroup('era', 'Период выпуска', Object.entries(ERA_LABELS), state)}
-    ${filterGroup('popularity', 'Популярность', popularity, state)}
-    ${filterGroup('genre', 'Жанры', genres.map(({ id, name }) => [id, name]), state)}
-    ${filterGroup('theme', 'Темы', themes.map(({ id, name }) => [id, name]), state)}
-    ${scoreFilter(state.filters.score, state.collapsedGroups.score, state.loading)}
-    </div></section>`;
+    return panelSection({
+        group: 'filters', level: 3, label: 'Фильтры', headingId: 'filter-panel-heading',
+        className: 'settings-subgroup filter-section', contentClass: 'filter-section-content',
+        collapsed: state.collapsedGroups.filters,
+        actionsMarkup: renderButton({ label: 'Сбросить', variant: 'text', disabled: state.loading, attributes: { 'data-action': 'reset-filters' } }),
+        contentMarkup: `<div class="selection-filter">${selectionFilterToggle(state.filters.selection, state.loading)}</div>
+          ${filterGroup('status', 'Статус', LIST_STATUSES.map(value => [value, statuses[value]]), state)}
+          ${filterGroup('kind', 'Тип произведения', kindFilterOptions(media), state)}
+          ${filterGroup('era', 'Период выпуска', Object.entries(ERA_LABELS), state)}
+          ${filterGroup('popularity', 'Популярность', popularity, state)}
+          ${filterGroup('genre', 'Жанры', genres.map(({ id, name }) => [id, name]), state)}
+          ${filterGroup('theme', 'Темы', themes.map(({ id, name }) => [id, name]), state)}
+          ${scoreFilter(state.filters.score, state.collapsedGroups.score, state.loading)}`,
+    });
 }
 
 /** Показывает один ключ сортировки и независимый переключатель обратного направления. */

@@ -1,6 +1,6 @@
 import { escapeHtml } from '../lib/escape-html';
-import { renderAttributes } from './attributes';
-import type { ElementAttributes } from './attributes';
+import { renderAttributes, type ElementAttributes } from './attributes';
+import { renderIcon, type IconName } from './icon';
 
 interface ButtonProps {
   label: string;
@@ -12,7 +12,7 @@ interface ButtonProps {
 }
 
 type ButtonAppearance = { variant: 'primary' | 'secondary' | 'text' }
-  | { variant: 'icon'; iconPaths: string; className?: string };
+  | ({ variant: 'icon'; className?: string } & ({ icon: IconName } | { iconPaths: string }));
 
 const buttonClasses = { primary: 'button primary', secondary: 'button secondary', text: 'text-button', icon: 'icon-button' };
 
@@ -24,8 +24,8 @@ export function renderButton(props: ButtonProps & ButtonAppearance): string {
     ...attributes, type, form, class: buttonClasses[variant] + className, disabled, hidden,
     'aria-label': variant === 'icon' ? label : attributes?.['aria-label'],
   });
-  const content = variant === 'icon'
-    ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${props.iconPaths}</svg>`
-    : escapeHtml(label);
+  const content = variant !== 'icon' ? escapeHtml(label)
+    : 'icon' in props ? renderIcon(props.icon)
+    : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${props.iconPaths}</svg>`;
   return `<button${attrs}>${content}</button>`;
 }

@@ -1,5 +1,6 @@
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
+import { showTemporaryDialog } from '../../shared/ui/dialog';
 
 /** Связывает диалог с выбранным сохранением и возвращает фокус к доступному действию. */
 interface DeleteCollectionDialogOptions {
@@ -38,7 +39,6 @@ export function showDeleteCollectionDialog({ trigger, name, remove, fallbackFocu
         confirm.textContent = deleting ? 'Удаляю…' : 'Удалить';
     }
 
-    cancel.addEventListener('click', () => dialog.close());
     confirm.addEventListener('click', async () => {
         setDeleting(true);
         feedback.hidden = true;
@@ -55,11 +55,8 @@ export function showDeleteCollectionDialog({ trigger, name, remove, fallbackFocu
     dialog.addEventListener('cancel', event => {
         if (confirm.disabled) event.preventDefault();
     });
-    dialog.addEventListener('close', () => {
-        dialog.remove();
-        const target = trigger.isConnected ? trigger : fallbackFocus();
-        target?.focus({ preventScroll: true });
-    }, { once: true });
-    document.body.append(dialog);
-    dialog.showModal();
+    showTemporaryDialog(dialog, {
+        closeButton: cancel,
+        returnFocus: () => trigger.isConnected ? trigger : fallbackFocus(),
+    });
 }

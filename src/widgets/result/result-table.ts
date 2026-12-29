@@ -1,3 +1,4 @@
+import { renderIcon } from '../../shared/ui/icon';
 import { statusLabels, title } from '../../entities/anime/anime-card';
 import { compareReleaseDates } from '../../entities/collection/anime-metadata';
 import { RATING_THRESHOLDS } from '../../entities/collection/ratings';
@@ -89,7 +90,7 @@ function ratingHeading(score: Score | null, position: number, columns: number, k
     const grip = editable && score !== null && score < 10
         ? `<button type="button" class="result-rating-grip" data-rating-divider="${score}" data-rating-position="${position}" aria-label="Переместить границу оценки ${score}" aria-keyshortcuts="ArrowUp ArrowDown" title="Переместить границу оценки ${score}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.6"/><circle cx="15" cy="5" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="19" r="1.6"/><circle cx="15" cy="19" r="1.6"/></svg></button>` : editable && score === 10 ? '<span class="result-rating-anchor" aria-hidden="true"></span>' : '';
     const heading = populated
-        ? `<button type="button" class="result-rating-label result-rating-toggle" data-result-fold="${key}" aria-expanded="true">${label}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`
+        ? `<button type="button" class="result-rating-label result-rating-toggle" data-result-fold="${key}" aria-expanded="true">${label}${renderIcon('chevronDown')}</button>`
         : `<div class="result-rating-label">${label}</div>`;
     return `<tbody class="result-rating-divider"><tr class="result-rating-heading${populated ? '' : ' is-empty'}" data-result-score="${score ?? 'unrated'}"><th colspan="${columns}"><div class="result-rating-bar">${grip}${heading}</div></th></tr></tbody>`;
 }

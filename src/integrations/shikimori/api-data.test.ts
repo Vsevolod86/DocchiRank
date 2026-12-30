@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ImportError, parseProfileInput, parseRatesPage } from './shikimori-data';
+import { ImportError, parseProfileInput, parseRatesPage } from './api-data';
 
 describe('ввод профиля', () => {
   it.each([

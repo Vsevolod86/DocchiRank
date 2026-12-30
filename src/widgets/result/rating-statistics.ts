@@ -4,7 +4,7 @@ import type { WorkIndex } from '../../entities/work/work-index';
 import type { RatingChange, ResultViewData } from '../../features/rating/result-view-data';
 import { scorePairs, topRatedTags } from '../../features/rating/result-view-data';
 import { escapeHtml } from '../../shared/lib/escape-html';
-import { panelGroupToggle, panelSection, type PanelGroup } from '../panel-group-toggle';
+import { panelGroupToggle, panelSection, type PanelGroup } from '../panel/group-toggle';
 import { renderSelect } from '../../shared/ui/select';
 import { renderBarChart } from '../../shared/ui/bar-chart';
 

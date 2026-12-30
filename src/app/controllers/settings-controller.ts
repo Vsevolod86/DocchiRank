@@ -1,10 +1,10 @@
 import { isWorkDisplayField } from '../../entities/work/presentation';
 import type { ListImport } from '../../features/import-list/list-import';
 import { highlightResultLinks } from '../../widgets/result/result-table';
-import type { AppRenderer } from '../app-renderer';
+import type { AppRenderer } from '../rendering/app-renderer';
 import type { AppNavigation } from '../navigation';
 import type { ScreenPreferences } from '../state';
-import type { PanelGroup } from '../../widgets/panel-group-toggle';
+import type { PanelGroup } from '../../widgets/panel/group-toggle';
 
 interface SettingsContext {
   root: HTMLElement;

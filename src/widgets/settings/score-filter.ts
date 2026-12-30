@@ -1,6 +1,6 @@
 import type { ScoreRange } from '../../features/selection/filters';
 import { renderInput } from '../../shared/ui/input';
-import { panelGroupToggle } from '../panel-group-toggle';
+import { panelGroupToggle } from '../panel/group-toggle';
 
 /** Показывает диапазон оценки или один бегунок для выбранного балла. */
 export function scoreFilter(range: ScoreRange, collapsed: boolean, disabled: boolean): string {

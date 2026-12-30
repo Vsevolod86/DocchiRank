@@ -1,24 +1,24 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
-import { RATING_DEFAULTS } from '../config/ratings';
-import { RESULT_RATING_DRAG } from '../config/interface';
+import { RATING_DEFAULTS } from '../../config/ratings';
+import { RESULT_RATING_DRAG } from '../../config/interface';
 import { LIST_FIXTURE } from './list-fixture';
-import { createCollection } from '../entities/collection/collection';
-import type { Collection } from '../entities/collection/model';
-import { fixedRatingCutoffs, presetRatingCutoffs, ratingAssignments, scaleFromCutoffs } from '../entities/rating/ratings';
-import type { ListMetadataSource } from '../integrations/list-source';
-import { demoSource } from '../integrations/demo';
-import { ImportError } from '../integrations/shikimori-data';
-import { PairwiseSorterEngine } from '../entities/sorting/engine';
-import { BrowserCollectionStore } from '../storage/collection-store';
-import { BrowserSelectionStore } from '../storage/selection-store';
-import { parseCollectionBackup, serializeCollectionBackup } from '../storage/collection-backup';
-import { mountApp } from './mount-app';
-import { ShareScreen } from './share-screen';
-import * as tables from '../widgets/result/result-table';
-import * as statistics from '../widgets/result/rating-statistics';
-import * as journal from '../widgets/comparison-history/history-view';
+import { createCollection } from '../../entities/collection/collection';
+import type { Collection } from '../../entities/collection/model';
+import { fixedRatingCutoffs, presetRatingCutoffs, ratingAssignments, scaleFromCutoffs } from '../../entities/rating/ratings';
+import type { ListMetadataSource } from '../../integrations/list-source';
+import { demoSource } from '../../integrations/demo';
+import { ImportError } from '../../integrations/shikimori/api-data';
+import { PairwiseSorterEngine } from '../../entities/sorting/engine';
+import { BrowserCollectionStore } from '../../storage/collection-store';
+import { BrowserSelectionStore } from '../../storage/selection-store';
+import { parseCollectionBackup, serializeCollectionBackup } from '../../storage/collection-backup';
+import { mountApp } from '../mount-app';
+import { ShareScreen } from '../share-screen';
+import * as tables from '../../widgets/result/result-table';
+import * as statistics from '../../widgets/result/rating-statistics';
+import * as journal from '../../widgets/comparison-history/history-view';
 
 let root: HTMLElement;
 let dispose: ReturnType<typeof mountApp> | undefined;
@@ -187,7 +187,7 @@ describe('границы оценок результата', () => {
     it('разделяет загрузку коллажей и не возвращает на экран после ухода', async () => {
         let finish!: () => void;
         const pending = new Promise<void>(resolve => { finish = resolve; });
-        const load = vi.fn(async () => { await pending; return import('../pages/share'); });
+        const load = vi.fn(async () => { await pending; return import('../../pages/share'); });
         await startApp(undefined, new ShareScreen(load));
         expect(load).not.toHaveBeenCalled();
         button('nav [data-screen="share"]').click();
@@ -205,7 +205,7 @@ describe('границы оценок результата', () => {
 
     it('повторяет загрузку после ошибки и сохраняет черновик при повторном входе', async () => {
         observePosterText();
-        const load = vi.fn(() => import('../pages/share')).mockRejectedValueOnce(new Error('offline'));
+        const load = vi.fn(() => import('../../pages/share')).mockRejectedValueOnce(new Error('offline'));
         await startApp(undefined, new ShareScreen(load));
         button('nav [data-screen="share"]').click();
         await vi.waitFor(() => expect(root.querySelector('.screen-content [role="alert"]')?.textContent).toContain('Не удалось'));
@@ -226,7 +226,7 @@ describe('границы оценок результата', () => {
     });
 
     it('при сбое загрузки оставляет демо-рейтинг доступным для скачивания', async () => {
-        const load = vi.fn(() => import('../pages/share')).mockRejectedValueOnce(new Error('offline'));
+        const load = vi.fn(() => import('../../pages/share')).mockRejectedValueOnce(new Error('offline'));
         await startApp(undefined, new ShareScreen(load));
         button('nav [data-screen="import"]').click();
         button('[data-action="load-demo"]').click();

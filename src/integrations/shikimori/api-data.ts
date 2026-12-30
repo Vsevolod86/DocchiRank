@@ -1,8 +1,8 @@
-import { SHIKIMORI_REQUESTS } from '../config/shikimori';
-import { LIST_STATUSES, type ListEntry, type ListStatus } from '../entities/work/list-entry';
-import type { Profile, SourceSnapshot } from '../entities/collection/list';
-import { isWorkKind, type ListMedia, type Work, type WorkTag } from '../entities/work/model';
-import type { ImportOptions } from './list-source';
+import { SHIKIMORI_REQUESTS } from '../../config/shikimori';
+import { LIST_STATUSES, type ListEntry, type ListStatus } from '../../entities/work/list-entry';
+import type { Profile, SourceSnapshot } from '../../entities/collection/list';
+import { isWorkKind, type ListMedia, type Work, type WorkTag } from '../../entities/work/model';
+import type { ImportOptions } from '../list-source';
 
 export const SHIKIMORI_ORIGIN = 'https://shikimori.io';
 export const SHIKIMORI_TARGET_TYPE = { anime: 'Anime', manga: 'Manga' } as const;

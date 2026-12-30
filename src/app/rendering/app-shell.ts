@@ -1,8 +1,8 @@
-import { exportCollectionButton } from '../features/backup/export-button';
-import { renderButton } from '../shared/ui/button';
-import { renderDialog } from '../shared/ui/dialog';
-import { renderIcon } from '../shared/ui/icon';
-import type { Preferences } from '../storage/preferences';
+import { exportCollectionButton } from '../../features/backup/export-button';
+import { renderButton } from '../../shared/ui/button';
+import { renderDialog } from '../../shared/ui/dialog';
+import { renderIcon } from '../../shared/ui/icon';
+import type { Preferences } from '../../storage/preferences';
 
 /** Панель настроек перемещается при открытии, у двух остальных окон собственные контейнеры. */
 function mobileDialog(key: string, title: string, closeLabel: string, bodyClass?: string): string {

@@ -1,16 +1,16 @@
-import type { ResultSections } from '../pages/result-sections';
-import type { Collection } from '../entities/collection/model';
-import { resultViewData } from '../features/rating/result-view-data';
-import { comparisonPage } from '../pages/comparison';
-import type { ComparisonPanelOptions } from '../pages/comparison-panel';
-import { importPage } from '../pages/import';
-import type { PageView } from '../pages/page-view';
-import { resultPage } from '../pages/result';
-import { selectionPage } from '../pages/selection';
-import type { RatingEditorControls } from '../widgets/result/result-widgets';
-import { navigationAvailability, navigationMarkup, stepIcon } from './navigation';
-import type { Screen } from './navigation';
-import type { ViewState } from './state';
+import type { ResultSections } from '../../pages/result-sections';
+import type { Collection } from '../../entities/collection/model';
+import { resultViewData } from '../../features/rating/result-view-data';
+import { comparisonPage } from '../../pages/comparison';
+import type { ComparisonPanelOptions } from '../../pages/comparison-panel';
+import { importPage } from '../../pages/import';
+import type { PageView } from '../../pages/page-view';
+import { resultPage } from '../../pages/result';
+import { selectionPage } from '../../pages/selection';
+import type { RatingEditorControls } from '../../widgets/result/result-widgets';
+import { navigationAvailability, type Screen } from '../navigation';
+import { navigationMarkup, stepIcon } from './navigation-view';
+import type { ViewState } from '../state';
 
 /** Подготовленные данные страницы и постоянной оболочки приложения. */
 export interface AppView extends PageView {

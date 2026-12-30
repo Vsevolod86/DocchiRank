@@ -1,6 +1,6 @@
-import { escapeHtml } from '../shared/lib/escape-html';
-import { renderIcon } from '../shared/ui/icon';
-import { renderCollapsibleSection, renderSectionToggle, type CollapsibleSectionOptions } from '../shared/ui/collapsible-section';
+import { escapeHtml } from '../../shared/lib/escape-html';
+import { renderIcon } from '../../shared/ui/icon';
+import { renderCollapsibleSection, renderSectionToggle, type CollapsibleSectionOptions } from '../../shared/ui/collapsible-section';
 
 /** Группы, которые можно независимо сворачивать в боковой панели. */
 export type PanelGroup = 'status' | 'kind' | 'era' | 'popularity' | 'genre' | 'theme' | 'score' | 'sort' | 'settings' | 'display' | 'filters' | 'history' | 'distribution' | 'statistics'

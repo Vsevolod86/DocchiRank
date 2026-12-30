@@ -1,4 +1,4 @@
-import { parseProfileInput } from '../../integrations/shikimori-data';
+import { parseProfileInput } from '../../integrations/shikimori/api-data';
 import { renderFormField } from '../../shared/ui/form-field';
 import { renderInput } from '../../shared/ui/input';
 

@@ -7,7 +7,7 @@ import { renderSelect } from '../../shared/ui/select';
 import type { ResultViewData } from '../../features/rating/result-view-data';
 import type { RatingEditor } from '../../features/rating/rating-commands';
 import { ratingChart } from './rating-chart';
-import { panelSection } from '../panel-group-toggle';
+import { panelSection } from '../panel/group-toggle';
 
 /** Показывает тайтлы, чьи оценки нужно пересчитать при подтверждении переноса. */
 export function ratingReevaluationDialog(works: WorksById, message: string, affectedIds: readonly string[]): string {

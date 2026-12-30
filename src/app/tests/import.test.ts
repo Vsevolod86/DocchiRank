@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIST_FIXTURE } from './list-fixture';
-import type { SourceSnapshot } from '../entities/collection/list';
-import { createCollection } from '../entities/collection/collection';
-import { parseCollectionBackup, serializeCollectionBackup } from '../storage/collection-backup';
-import type { ListMetadataSource } from '../integrations/list-source';
-import { demoSource } from '../integrations/demo';
-import { ImportError } from '../integrations/shikimori-data';
-import { BrowserSelectionStore } from '../storage/selection-store';
-import { MemoryCollectionStore } from '../storage/collection-store';
-import { mountApp } from './mount-app';
+import type { SourceSnapshot } from '../../entities/collection/list';
+import { createCollection } from '../../entities/collection/collection';
+import { parseCollectionBackup, serializeCollectionBackup } from '../../storage/collection-backup';
+import type { ListMetadataSource } from '../../integrations/list-source';
+import { demoSource } from '../../integrations/demo';
+import { ImportError } from '../../integrations/shikimori/api-data';
+import { BrowserSelectionStore } from '../../storage/selection-store';
+import { MemoryCollectionStore } from '../../storage/collection-store';
+import { mountApp } from '../mount-app';
 
 let root: HTMLElement;
 let dispose: ReturnType<typeof mountApp> | undefined;

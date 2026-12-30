@@ -4,7 +4,7 @@ import { ALL_ERAS_LABEL, workFilterGroups, type WorkFilterGroup, type WorkFilter
 import type { FilterableTitle, filterCollageTitles } from '../../features/share/collage-selection';
 import { groupActionLabel, renderCheckboxGroup } from '../../shared/ui/checkbox-group';
 import { renderButton } from '../../shared/ui/button';
-import { panelSummary } from '../panel-group-toggle';
+import { panelSummary } from '../panel/group-toggle';
 
 /** Предлагает жанры и темы только из текущего рейтинга. */
 export function collageFilters(ranked: readonly FilterableTitle[], media: ListMedia, canRefresh: boolean): string {

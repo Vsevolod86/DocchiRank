@@ -2,16 +2,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { LIST_FIXTURE } from './list-fixture';
-import { demoSource } from '../integrations/demo';
-import { DEMO_SNAPSHOT } from '../demo/data';
-import type { ListMetadataSource } from '../integrations/list-source';
-import { createCollection } from '../entities/collection/collection';
-import { ratingAssignments } from '../entities/rating/ratings';
-import { PairwiseSorterEngine } from '../entities/sorting/engine';
-import { BrowserCollectionStore } from '../storage/collection-store';
-import { BrowserSelectionStore } from '../storage/selection-store';
-import { parseCollectionBackup, serializeCollectionBackup } from '../storage/collection-backup';
-import { mountApp } from './mount-app';
+import { demoSource } from '../../integrations/demo';
+import { DEMO_SNAPSHOT } from '../../demo/data';
+import type { ListMetadataSource } from '../../integrations/list-source';
+import { createCollection } from '../../entities/collection/collection';
+import { ratingAssignments } from '../../entities/rating/ratings';
+import { PairwiseSorterEngine } from '../../entities/sorting/engine';
+import { BrowserCollectionStore } from '../../storage/collection-store';
+import { BrowserSelectionStore } from '../../storage/selection-store';
+import { parseCollectionBackup, serializeCollectionBackup } from '../../storage/collection-backup';
+import { mountApp } from '../mount-app';
 
 let root: HTMLElement;
 let dispose: ReturnType<typeof mountApp> | undefined;

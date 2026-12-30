@@ -1,4 +1,4 @@
-import type { PageDetail } from '../pages/page-view';
+import type { PageDetail } from '../../pages/page-view';
 
 /** Сначала освобождает изменённые участки, затем подключает их к уже обновлённым контейнерам. */
 export class PageDetails {

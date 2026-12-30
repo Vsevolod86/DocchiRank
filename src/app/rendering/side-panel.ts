@@ -1,4 +1,4 @@
-import type { SidePanelView } from '../pages/page-view';
+import type { SidePanelView } from '../../pages/page-view';
 
 export class SidePanel {
     readonly panel: HTMLElement;

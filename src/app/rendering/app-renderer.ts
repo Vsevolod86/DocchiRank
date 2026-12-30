@@ -1,16 +1,16 @@
-import type { Preferences } from '../storage/preferences';
-import { bindAnimeCardCoverHover, observeAnimeCardTitles } from '../widgets/anime-card-layout';
-import { rememberResultTable, showResultRow } from '../widgets/result/result-table';
-import { ComparisonCarousels } from '../widgets/comparison/comparison-carousels';
-import { ResultWidgets } from '../widgets/result/result-widgets';
+import type { Preferences } from '../../storage/preferences';
+import { bindWorkCardCoverHover, observeWorkCardTitles } from '../../widgets/work-card/layout';
+import { rememberResultTable, showResultRow } from '../../widgets/result/result-table';
+import { ComparisonCarousels } from '../../widgets/comparison/comparison-carousels';
+import { ResultWidgets } from '../../widgets/result/result-widgets';
 import type { AppView } from './app-view';
 import { ComparisonFocus } from './comparison-focus';
-import { rememberScenarioScroll } from '../widgets/selection/scenario-scroll';
+import { rememberScenarioScroll } from '../../widgets/selection/scenario-scroll';
 import { appShell, bindHints, bindSidebarHandle } from './app-shell';
 import { MobileDialogs } from './mobile-dialogs';
 import { PageDetails } from './page-details';
 import { SidePanel } from './side-panel';
-import { bindThemeToggle } from './theme';
+import { bindThemeToggle } from '../theme';
 
 /** Владеет постоянной оболочкой и обновляет только участки с изменившейся разметкой. */
 export class AppRenderer {
@@ -31,7 +31,7 @@ export class AppRenderer {
     private resultPosition: { top: number; restore: (target: HTMLElement) => void } | undefined;
     private contentChangedInPlace = false;
     private navigationChangedInPlace = false;
-    private animeCardTitles: ResizeObserver | null = null;
+    private workCardTitles: ResizeObserver | null = null;
     private readonly carousels = new ComparisonCarousels();
     private readonly resultWidgets = new ResultWidgets();
 
@@ -45,7 +45,7 @@ export class AppRenderer {
         this.content = root.querySelector('.screen-content')!;
         this.markDistributionOpened = bindHints(this.shell, this.content, preferences);
         this.comparisonFocus = new ComparisonFocus(this.shell, this.content);
-        this.stopHover = bindAnimeCardCoverHover(this.content);
+        this.stopHover = bindWorkCardCoverHover(this.content);
         this.footer = root.querySelector('.page-footer')!;
         this.saveError = root.querySelector('#selection-save-error')!;
         this.exportButton = root.querySelector('#export-unsaved-collection')!;
@@ -69,7 +69,7 @@ export class AppRenderer {
         this.dialogs.closeMobileDialogs();
         this.stopHover();
         this.carousels.stop();
-        this.animeCardTitles?.disconnect();
+        this.workCardTitles?.disconnect();
         this.resultWidgets.dispose();
         this.shell.remove();
     }
@@ -125,11 +125,11 @@ export class AppRenderer {
         const changed = this.details.prepare(view.details, previous?.details ?? [], replaceContent);
         if (replaceContent) {
             const restoreScroll = rememberScenarioScroll(this.content, sameCollection);
-            this.animeCardTitles?.disconnect();
+            this.workCardTitles?.disconnect();
             this.carousels.stop();
             this.content.innerHTML = view.content;
             restoreScroll();
-            this.animeCardTitles = observeAnimeCardTitles(this.content);
+            this.workCardTitles = observeWorkCardTitles(this.content);
             if (view.screen === 'comparison') this.carousels.start(this.content, view.comparisonWorks);
         }
         this.side.update(view.panel);

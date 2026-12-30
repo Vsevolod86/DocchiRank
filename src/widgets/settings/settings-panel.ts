@@ -11,8 +11,8 @@ import { renderCheckboxGroup } from '../../shared/ui/checkbox-group';
 import { renderButton } from '../../shared/ui/button';
 import { renderInput } from '../../shared/ui/input';
 import { renderSelect } from '../../shared/ui/select';
-import { panelGroupToggle, panelSection } from '../panel-group-toggle';
-import type { PanelGroup } from '../panel-group-toggle';
+import { panelGroupToggle, panelSection } from '../panel/group-toggle';
+import type { PanelGroup } from '../panel/group-toggle';
 import { scoreFilter } from './score-filter';
 import { selectionFilterToggle } from './selection-filter';
 

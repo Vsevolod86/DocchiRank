@@ -1,10 +1,10 @@
-import { SHIKIMORI_REQUESTS } from '../config/shikimori';
-import type { ListMedia } from '../entities/work/model';
-import type { Profile, SourceSnapshot } from '../entities/collection/list';
-import { mergeListMetadata } from '../entities/collection/list-metadata';
-import { validateSourceSnapshot } from '../entities/collection/collection';
-import type { ListMetadataSource, ImportOptions, ImportProgress, ListLoadOptions, MetadataResult } from './list-source';
-import { cancelledImport, collectShikimoriList, ImportError, invalidResponse, parseProfile, parseProfileInput, parseWorkPage, SHIKIMORI_ORIGIN, SHIKIMORI_TARGET_TYPE, shikimoriExportPath } from './shikimori-data';
+import { SHIKIMORI_REQUESTS } from '../../config/shikimori';
+import type { ListMedia } from '../../entities/work/model';
+import type { Profile, SourceSnapshot } from '../../entities/collection/list';
+import { mergeListMetadata } from '../../entities/collection/list-metadata';
+import { validateSourceSnapshot } from '../../entities/collection/collection';
+import type { ListMetadataSource, ImportOptions, ImportProgress, ListLoadOptions, MetadataResult } from '../list-source';
+import { cancelledImport, collectShikimoriList, ImportError, invalidResponse, parseProfile, parseProfileInput, parseWorkPage, SHIKIMORI_ORIGIN, SHIKIMORI_TARGET_TYPE, shikimoriExportPath } from './api-data';
 
 const workFields = 'id name russian url score kind poster { mainUrl } franchise airedOn { year month day } genres { id name russian kind } statusesStats { status count }';
 

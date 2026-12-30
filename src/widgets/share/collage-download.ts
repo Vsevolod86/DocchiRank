@@ -1,7 +1,7 @@
 import { Preferences } from '../../storage/preferences';
 import { downloadBlob } from '../../shared/lib/download';
 import { renderSelect } from '../../shared/ui/select';
-import { panelSummary } from '../panel-group-toggle';
+import { panelSummary } from '../panel/group-toggle';
 import { renderStatusMessage } from '../../shared/ui/status-message';
 
 const formats = [

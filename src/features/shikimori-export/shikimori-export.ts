@@ -2,8 +2,8 @@ import { tagRanking } from '../../entities/collection/genres';
 import type { Collection } from '../../entities/collection/model';
 import type { Score } from '../../entities/work/list-entry';
 import type { ListMetadataSource } from '../../integrations/list-source';
-import { parseProfileInput } from '../../integrations/shikimori-data';
-import { updateShikimoriExport } from '../../integrations/shikimori-json';
+import { parseProfileInput } from '../../integrations/shikimori/api-data';
+import { updateShikimoriExport } from '../../integrations/shikimori/list-json';
 
 type ExportRanking = Pick<Collection, 'media' | 'works' | 'orderedIds' | 'genreRanking' | 'themeRanking'>;
 export type ExportSource = Pick<ListMetadataSource, 'lookupProfile' | 'loadExport'>;

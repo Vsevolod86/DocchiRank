@@ -9,7 +9,7 @@ import { cover } from '../../entities/work/cover';
 import type { WorksById } from '../../entities/work/work-index';
 import { titleById } from '../../entities/work/presentation';
 import { exportCollectionButton } from '../../features/backup/export-button';
-import { panelSection } from '../panel-group-toggle';
+import { panelSection } from '../panel/group-toggle';
 
 /** Параметры истории, подготовленные для её отдельного участка. */
 export interface HistoryPanelOptions {

@@ -10,7 +10,7 @@ import type { SelectionPersistence } from '../../features/selection/selection-pe
 import { selectionEstimateLabel } from '../../widgets/selection/selection-view';
 import { previewScoreRange, scoreAtPosition, scoreInputBound } from '../../widgets/settings/score-filter';
 import type { CollectionStore } from '../../storage/collection-store';
-import type { AppRenderer } from '../app-renderer';
+import type { AppRenderer } from '../rendering/app-renderer';
 import { type AppNavigation, navigationAvailability, screenFromAttribute } from '../navigation';
 import { LIST_SORTS } from '../../features/selection/list-order';
 import { COMPARISON_SCENARIOS, type ComparisonScenario } from '../../features/selection/comparison-scenarios';

@@ -1,6 +1,6 @@
 import { mountApp } from '../app/mount-app';
 import { demoSource } from '../integrations/demo';
-import { ShikimoriSource } from '../integrations/shikimori';
+import { ShikimoriSource } from '../integrations/shikimori/source';
 import { renderButton } from '../shared/ui/button';
 import { bindDialogClose } from '../shared/ui/dialog';
 import { MemoryCollectionStore } from '../storage/collection-store';

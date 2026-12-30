@@ -1,4 +1,4 @@
-import '../styles.css';
+import '../app/styles.css';
 import './style.css';
 import { restoreTheme } from '../app/theme';
 import { DEMO_SNAPSHOT } from '../demo/data';
@@ -15,7 +15,7 @@ import { bindFocusVisibility } from '../shared/ui/focus';
 import { renderCard } from '../shared/ui/card';
 import { renderInput } from '../shared/ui/input';
 import { renderSelect } from '../shared/ui/select';
-import { observeAnimeCardTitles } from '../widgets/anime-card-layout';
+import { observeWorkCardTitles } from '../widgets/work-card/layout';
 import { observeRatingChart, ratingChart } from '../widgets/result/rating-chart';
 import { preventSelectionOnTextHighlight, selectionCard } from '../widgets/selection/selection-view';
 import { selectionFilterToggle } from '../widgets/settings/selection-filter';
@@ -39,7 +39,7 @@ const layers = [
       { id: 'fields', title: 'Подписи и сообщения', source: 'shared/ui/form-field.ts · status-message.ts', markup: fieldSamples() },
       { id: 'select', title: 'Раскрывающийся список', source: 'shared/ui/select.ts', markup: selectSample() },
       { id: 'cards', title: 'Карточки', source: 'shared/ui/card.ts', markup: cardSample() },
-      { id: 'tokens', title: 'Токены оформления', source: 'shared/ui/tokens.css', markup: tokenSamples() },
+      { id: 'tokens', title: 'Токены оформления', source: 'shared/styles/tokens.css', markup: tokenSamples() },
     ],
   },
   {
@@ -77,7 +77,7 @@ document.querySelector('#buttons')!.addEventListener('click', event => {
   if (button) sampleStatus.value = `Нажата кнопка «${button.dataset.sample}».`;
 });
 const animeCards = document.querySelector<HTMLElement>('#sample-anime-cards')!;
-observeAnimeCardTitles(animeCards);
+observeWorkCardTitles(animeCards);
 animeCards.addEventListener('click', preventSelectionOnTextHighlight, true);
 animeCards.addEventListener('change', event => {
   const input = event.target;

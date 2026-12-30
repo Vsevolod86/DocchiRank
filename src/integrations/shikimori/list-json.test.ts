@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createCollection } from '../entities/collection/collection';
-import { LIST_STATUSES } from '../entities/work/list-entry';
-import { mergeImportedList } from '../entities/collection/reimport';
-import { ImportError } from './shikimori-data';
-import { parseShikimoriExport, updateShikimoriExport } from './shikimori-json';
+import { createCollection } from '../../entities/collection/collection';
+import { LIST_STATUSES } from '../../entities/work/list-entry';
+import { mergeImportedList } from '../../entities/collection/reimport';
+import { ImportError } from './api-data';
+import { parseShikimoriExport, updateShikimoriExport } from './list-json';
 
 describe('JSON-выгрузка Shikimori', () => {
   it('обновляет места независимо от оценок и снимает устаревшие отметки', () => {

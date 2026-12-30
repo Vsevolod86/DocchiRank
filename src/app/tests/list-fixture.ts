@@ -1,4 +1,4 @@
-import type { SourceSnapshot } from '../entities/collection/list';
+import type { SourceSnapshot } from '../../entities/collection/list';
 
 export const LIST_FIXTURE: SourceSnapshot = {
     media: 'anime',

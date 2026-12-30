@@ -10,7 +10,7 @@ import { showDeleteCollectionDialog } from '../../widgets/import/delete-collecti
 import { showMissingProfileDialog } from '../../widgets/import/import-view';
 import { normalizeShikimoriProfilePaste } from '../../widgets/shikimori/profile-field';
 import type { CollectionStore } from '../../storage/collection-store';
-import type { AppRenderer } from '../app-renderer';
+import type { AppRenderer } from '../rendering/app-renderer';
 import type { ShareScreen } from '../share-screen';
 import type { AppNavigation } from '../navigation';
 import type { ScreenPreferences } from '../state';

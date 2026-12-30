@@ -9,8 +9,8 @@ import { preventSelectionOnTextHighlight } from '../widgets/selection/selection-
 import { showFirstSelectionNotice } from '../widgets/selection/first-selection-notice';
 import type { CollectionStore } from '../storage/collection-store';
 import type { SelectionStore } from '../storage/selection-store';
-import { AppRenderer } from './app-renderer';
-import { prepareAppView } from './app-view';
+import { AppRenderer } from './rendering/app-renderer';
+import { prepareAppView } from './rendering/app-view';
 import { ShareScreen } from './share-screen';
 import { AppNavigation, navigationAvailability, screenFromAttribute } from './navigation';
 import type { Screen } from './navigation';

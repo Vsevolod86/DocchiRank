@@ -6,7 +6,7 @@ import { canExportShikimori, resultViewData } from '../../features/rating/result
 import type { ImportSources } from '../../features/import-list/list-import';
 import { bindResultRatingControls } from '../../widgets/result/rating-divider-drag';
 import { openShikimoriExportDialog } from '../../widgets/result/shikimori-export-dialog';
-import type { AppRenderer } from '../app-renderer';
+import type { AppRenderer } from '../rendering/app-renderer';
 import type { AppNavigation } from '../navigation';
 import type { ScreenPreferences } from '../state';
 

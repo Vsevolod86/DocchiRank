@@ -10,7 +10,7 @@ import { createDisplayFilters, type DisplayFilters } from '../features/selection
 import type { ListSort } from '../features/selection/list-order';
 import type { ComparisonScenario } from '../features/selection/comparison-scenarios';
 import type { GroupDisplay } from '../features/comparison/group-display';
-import type { PanelGroup } from '../widgets/panel-group-toggle';
+import type { PanelGroup } from '../widgets/panel/group-toggle';
 import type { ShareScreen } from './share-screen';
 
 /** Настройки отображения, которыми владеет оболочка приложения. */

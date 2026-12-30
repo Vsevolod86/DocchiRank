@@ -1,6 +1,6 @@
-import './styles.css';
+import './app/styles.css';
 import { demoSource } from './integrations/demo';
-import { ShikimoriSource } from './integrations/shikimori';
+import { ShikimoriSource } from './integrations/shikimori/source';
 import { BrowserCollectionStore } from './storage/collection-store';
 import { BrowserSelectionStore } from './storage/selection-store';
 import { mountApp } from './app/mount-app';

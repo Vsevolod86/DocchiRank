@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { mergeListMetadata } from './list-metadata';
-import { parseShikimoriExport } from '../../integrations/shikimori-json';
+import { parseShikimoriExport } from '../../integrations/shikimori/list-json';
 
 it('дополняет поля по ID без изменения названий, статусов и личных оценок из файла', () => {
   const source = parseShikimoriExport(JSON.stringify([

@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { expect, it } from 'vitest';
-import { SCREEN_DEFAULTS } from '../config/interface';
-import type { ListEntry } from '../entities/work/list-entry';
-import type { Work } from '../entities/work/model';
-import { isWorkDisplayField, scoreLabel, statusText, titleById } from '../entities/work/presentation';
-import { createWorkIndex } from '../entities/work/work-index';
-import { resultTableCells } from './result/result-table-cells';
-import { selectionCard } from './selection/selection-view';
+import { SCREEN_DEFAULTS } from '../../config/interface';
+import type { ListEntry } from '../../entities/work/list-entry';
+import type { Work } from '../../entities/work/model';
+import { isWorkDisplayField, scoreLabel, statusText, titleById } from '../../entities/work/presentation';
+import { createWorkIndex } from '../../entities/work/work-index';
+import { resultTableCells } from '../result/result-table-cells';
+import { selectionCard } from '../selection/selection-view';
 
 const work: Work = { id: '1', name: 'Title', russian: 'Перевод', coverUrl: null, communityScore: null, url: '' };
 const entry: ListEntry = { id: '2', workId: '1', status: 'completed', originalScore: null, importedAt: '' };

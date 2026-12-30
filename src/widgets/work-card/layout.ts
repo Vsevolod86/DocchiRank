@@ -1,7 +1,7 @@
 const hoverCardSelector = '.large .comparison-carousel, .large .anime-choice:not([data-carousel-work])';
 
 /** Отделяет наведение на обложку от наведения на подпись, включая прокрутку под курсором. */
-export function bindAnimeCardCoverHover(container: HTMLElement): () => void {
+export function bindWorkCardCoverHover(container: HTMLElement): () => void {
   const document = container.ownerDocument;
   const view = document.defaultView;
   let hover: { card: HTMLElement; x: number; y: number } | undefined;
@@ -51,7 +51,7 @@ function updateCoverHover(card: HTMLElement, y: number): void {
 }
 
 /** Подстраивает названия под место, оставшееся над оценками и другими данными карточки. */
-export function observeAnimeCardTitles(container: ParentNode): ResizeObserver | null {
+export function observeWorkCardTitles(container: ParentNode): ResizeObserver | null {
   const titles = container.querySelectorAll<HTMLElement>('.choice-titles:has(h2)');
   if (!titles.length || typeof ResizeObserver === 'undefined') return null;
 

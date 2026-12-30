@@ -3,7 +3,7 @@ import { INTERFACE_TIMING } from '../../config/interface';
 import { ShikimoriExport, type ExportSource, type PreparedExport } from '../../features/shikimori-export/shikimori-export';
 import type { Collection } from '../../entities/collection/model';
 import type { Score } from '../../entities/work/list-entry';
-import { SHIKIMORI_ORIGIN, shikimoriExportPath } from '../../integrations/shikimori-data';
+import { SHIKIMORI_ORIGIN, shikimoriExportPath } from '../../integrations/shikimori/api-data';
 import { downloadJson } from '../../shared/lib/download';
 import { renderButton } from '../../shared/ui/button';
 import { renderDialogHeader, showTemporaryDialog } from '../../shared/ui/dialog';

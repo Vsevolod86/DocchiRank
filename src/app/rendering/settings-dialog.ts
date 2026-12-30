@@ -1,4 +1,4 @@
-import { bindDialogClose } from '../shared/ui/dialog';
+import { bindDialogClose } from '../../shared/ui/dialog';
 
 /** Управляет мобильным диалогом и при необходимости переносит в него боковую панель. */
 export class SettingsDialog {

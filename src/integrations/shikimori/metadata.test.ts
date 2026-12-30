@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SHIKIMORI_REQUESTS } from '../config/shikimori';
-import type { SourceSnapshot } from '../entities/collection/list';
-import { ShikimoriSource } from './shikimori';
+import { SHIKIMORI_REQUESTS } from '../../config/shikimori';
+import type { SourceSnapshot } from '../../entities/collection/list';
+import { ShikimoriSource } from './source';
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });

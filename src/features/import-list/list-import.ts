@@ -7,9 +7,9 @@ import type { ListMedia } from '../../entities/work/model';
 import type { SourceSnapshot } from '../../entities/collection/list';
 import { mergeImportedList } from '../../entities/collection/reimport';
 import type { ListMetadataSource, ListSource, ImportOptions, ImportProgress } from '../../integrations/list-source';
-import { ImportError, parseProfileInput } from '../../integrations/shikimori-data';
-import type { ImportErrorCode } from '../../integrations/shikimori-data';
-import { parseShikimoriExport } from '../../integrations/shikimori-json';
+import { ImportError, parseProfileInput } from '../../integrations/shikimori/api-data';
+import type { ImportErrorCode } from '../../integrations/shikimori/api-data';
+import { parseShikimoriExport } from '../../integrations/shikimori/list-json';
 import type { CollectionStore } from '../../storage/collection-store';
 
 /** Данные операции импорта или подгрузки метаданных. */

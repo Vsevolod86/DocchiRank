@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIST_FIXTURE } from './list-fixture';
-import { ShikimoriSource } from '../integrations/shikimori';
-import { MemoryCollectionStore } from '../storage/collection-store';
-import { mountApp } from './mount-app';
+import { ShikimoriSource } from '../../integrations/shikimori/source';
+import { MemoryCollectionStore } from '../../storage/collection-store';
+import { mountApp } from '../mount-app';
 
 let root: HTMLElement;
 let dispose: ReturnType<typeof mountApp> | undefined;

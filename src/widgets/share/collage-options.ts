@@ -6,7 +6,7 @@ import { renderFormField } from '../../shared/ui/form-field';
 import { renderStatusMessage } from '../../shared/ui/status-message';
 import { renderInput } from '../../shared/ui/input';
 import { renderSelect } from '../../shared/ui/select';
-import { panelSummary } from '../panel-group-toggle';
+import { panelSummary } from '../panel/group-toggle';
 import { downloadSettings } from './collage-download';
 import { readCollageFilters } from './collage-filters';
 import { tierOptions } from './tier-options';

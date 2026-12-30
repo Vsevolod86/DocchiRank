@@ -106,15 +106,6 @@
     margin: 1rem 0 0;
 }
 
-.file-import {
-    min-width: 0;
-}
-
-.file-import h3 {
-    margin: 0;
-    font-size: 1rem;
-}
-
 .resume-panel .backup-file-label {
     margin: .25rem 0 .5rem;
     font-size: .75rem;

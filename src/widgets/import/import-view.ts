@@ -2,7 +2,7 @@ import { i18n, format } from '../../shared/i18n/i18n';
 import { LIST_MEDIA_LABELS } from '../../entities/work/model';
 import type { BackupPreview } from '../../features/backup/collection-backups';
 import { collectionSummary, importError, importFeedback } from '../../features/import-list/import-feedback';
-import type { ImportMethod, ImportStatus } from '../../features/import-list/list-import';
+import type { ImportStatus } from '../../features/import-list/list-import';
 import type { ResumeOptions } from '../../features/selection/selection-persistence';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
@@ -16,15 +16,13 @@ import { renderStatusMessage } from '../../shared/ui/status-message';
 
 /** Поля формы импорта и сведения для восстановления последней коллекции. */
 export interface ImportViewOptions extends ResumeOptions {
-    importMode: ImportMethod;
     import: Readonly<ImportStatus>;
 }
 
-/** Показывает демонстрацию, формы импорта и продолжение работы с коллекцией. */
+/** Показывает демонстрацию, форму импорта и продолжение работы с коллекцией. */
 export function importView(state: ImportViewOptions, importIcon: string): string {
     const { loading, media, profileInput } = state.import;
-    const method = state.importMode;
-    const feedbackInProfile = method === 'profile' && state.import.method === 'profile';
+    const feedbackInProfile = state.import.method === 'profile';
     const loadLabel = loading ? i18n.import.checkingNickname : feedbackInProfile && state.import.error ? i18n.share.retry : i18n.import.loadList;
     return `<section class="intro">
     <h1 tabindex="-1">${i18n.import.headline}</h1>
@@ -44,14 +42,6 @@ export function importView(state: ImportViewOptions, importIcon: string): string
             className: 'import-card source-panel', attributes: { 'aria-labelledby': 'source-title' }, contentMarkup: `
         <span class="panel-icon">${importIcon}</span>
         <h2 id="source-title" class="card-title">${i18n.import.shikimoriList}</h2>
-        ${renderFormField({
-            id: 'import-method', label: i18n.import.importMethod,
-            controlMarkup: attributes => renderSelect({
-                name: 'import-method', attributes, value: method, appearance: 'outlined', disabled: loading,
-                options: [{ value: 'profile', label: i18n.import.fromWebsite }, { value: 'file', label: i18n.import.fromJSON }],
-            }),
-        })}
-        ${method === 'profile' ? `
         <form id="profile-form" aria-label="${i18n.import.importProfile}">
         ${renderFormField({
             id: 'import-media', label: i18n.import.listToLoad,
@@ -66,20 +56,7 @@ export function importView(state: ImportViewOptions, importIcon: string): string
         ${renderButton({ label: loadLabel, variant: 'primary', type: 'submit', disabled: loading })}
         </div>
         ${feedbackInProfile ? importFeedback(state.import) : ''}
-        </form>` : `
-        <form id="json-import-form" class="file-import" aria-label="${i18n.import.importJSON}">
-          ${renderFormField({
-              id: 'json-input', label: i18n.import.shikimoriJSONExport, describedBy: 'json-note',
-              controlMarkup: attributes => renderInput({
-                  type: 'file', name: 'json-file', appearance: 'outlined', accept: '.json,application/json', required: true, disabled: loading,
-                  attributes,
-              }),
-          })}
-          <div class="import-card-footer">
-          <p id="json-note" class="small muted">${i18n.import.privateList}</p>
-          ${renderButton({ label: i18n.import.importJSONLabel, variant: 'primary', type: 'submit', disabled: loading })}
-          </div>
-        </form>`}
+        </form>
       ` })}
       ${renderCard({
                 className: 'import-card resume-panel',

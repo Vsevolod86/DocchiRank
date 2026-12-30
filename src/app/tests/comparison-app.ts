@@ -57,9 +57,6 @@ export class ComparisonApp extends TestApp {
 
   /** Запускает импорт по нику без действий на странице набора. */
   submitProfile(): void {
-    const method = this.root.querySelector<HTMLSelectElement>('#import-method')!;
-    method.value = 'profile';
-    method.dispatchEvent(new Event('change', { bubbles: true }));
     this.root.querySelector<HTMLInputElement>('#profile-input')!.value = 'public-user';
     this.root.querySelector<HTMLFormElement>('#profile-form')!.requestSubmit();
   }
@@ -71,29 +68,6 @@ export class ComparisonApp extends TestApp {
       expect(this.root.querySelectorAll('.anime-choice')).toHaveLength(4);
       expect(this.root.querySelector('[data-action="cancel-import"]')).toBeNull();
     });
-    this.button('[data-action="select-all"]').click();
-  }
-
-  /** Повторно импортирует ту же выгрузку Shikimori и выбирает все тайтлы. */
-  async importFileAndSelect(): Promise<void> {
-    const method = this.root.querySelector<HTMLSelectElement>('#import-method')!;
-    method.value = 'file';
-    method.dispatchEvent(new Event('change', { bubbles: true }));
-    const content = JSON.stringify(
-      LIST_FIXTURE.works.slice(0, 4).map((work) => ({
-        target_id: Number(work.id),
-        target_type: 'Anime',
-        target_title: work.name,
-        status: 'completed',
-        score: 0,
-      })),
-    );
-    const files = new DataTransfer();
-    files.items.add(new File([content], 'public-user_animes.json'));
-    this.root.querySelector<HTMLInputElement>('#json-input')!.files = files.files;
-    this.root.querySelector<HTMLFormElement>('#json-import-form')!.requestSubmit();
-    await vi.waitFor(() => expect(this.button('[data-action="reset-filters"]').disabled).toBe(false));
-    this.button('[data-action="reset-filters"]').click();
     this.button('[data-action="select-all"]').click();
   }
 

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
 import { LIST_FIXTURE } from './list-fixture';
 import type { SourceSnapshot } from '../../entities/collection/list';
 import { createCollection } from '../../entities/collection/collection';
@@ -7,14 +8,15 @@ import { parseCollectionBackup, serializeCollectionBackup } from '../../storage/
 import type { ListMetadataSource } from '../../integrations/list-source';
 import { demoSource } from '../../integrations/demo';
 import { ImportError } from '../../integrations/shikimori/api-data';
+import { parseShikimoriExport } from '../../integrations/shikimori/list-json';
 import { BrowserSelectionStore } from '../../storage/selection-store';
-import { MemoryCollectionStore } from '../../storage/collection-store';
+import { BrowserCollectionStore, MemoryCollectionStore, type CollectionStore } from '../../storage/collection-store';
 import { mountApp } from '../mount-app';
 
 let root: HTMLElement;
 let dispose: ReturnType<typeof mountApp> | undefined;
 let selections: BrowserSelectionStore;
-let store: MemoryCollectionStore;
+let store: CollectionStore;
 let source: ListMetadataSource;
 
 beforeEach(() => {
@@ -94,9 +96,6 @@ describe('карточки импорта и восстановление выб
         await vi.waitFor(() => expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('selection'));
         button('[data-screen="import"]').click();
         expect(field().value).toBe('public-user');
-        selectImportMethod('file');
-        selectImportMethod('profile');
-        expect(field().value).toBe('public-user');
         field().value = '';
         field().dispatchEvent(new Event('input', { bubbles: true }));
         chooseCollection('second');
@@ -104,21 +103,7 @@ describe('карточки импорта и восстановление выб
         expect(source.load).not.toHaveBeenCalled();
     });
 
-    it('сохраняет выбранный JSON при смене коллекции в соседней карточке', async () => {
-        await startWithTwoCollections();
-        selectImportMethod('file');
-        const input = root.querySelector<HTMLInputElement>('#json-input')!;
-        const files = new DataTransfer();
-        files.items.add(new File(['[]'], 'public-user_animes.json'));
-        input.files = files.files;
-        input.dispatchEvent(new Event('change', { bubbles: true }));
-        chooseCollection('second');
-        expect(root.querySelector<HTMLInputElement>('#json-input')!.files?.[0]).toBe(files.files[0]);
-        expect(root.querySelector<HTMLSelectElement>('#resume-collection')!.value).toBe('second');
-    });
-
     it('остаётся на импорте до проверки ника, затем показывает прогресс загрузки набора', async () => {
-        selectImportMethod('profile');
         let complete!: (snapshot: SourceSnapshot) => void;
         let progress: Parameters<ListMetadataSource['load']>[1];
         vi.mocked(source.load).mockImplementation((_input, options) => {
@@ -223,29 +208,26 @@ describe('карточки импорта и восстановление выб
         expect(document.querySelector(dialogSelector)).toBeNull();
     });
 
-    it('восстанавливает места из комментариев JSON и сохраняет их после подгрузки и перезапуска', async () => {
-        selectImportMethod('file');
-        const content = JSON.stringify(['Личная заметка\nDocchiRank: 7;', 'DocchiRank: 1;', 'DocchiRank: -;'].map((text, i) => ({
-            target_id: i + 1, target_type: 'Anime', target_title: 'Тайтл ' + i,
-            status: 'completed', score: i === 1 ? 10 : 8, text,
-        })));
-        const files = new DataTransfer();
-        files.items.add(new File([content], 'public-user_animes.json'));
-        root.querySelector<HTMLInputElement>('#json-input')!.files = files.files;
-        root.querySelector<HTMLFormElement>('#json-import-form')!.requestSubmit();
+    it('восстанавливает места из профиля и сохраняет их после перезапуска', async () => {
+        const snapshot = profileSnapshot();
+        snapshot.entries[0]!.originalRank = 7;
+        snapshot.entries[1]!.originalRank = 1;
+        snapshot.entries[1]!.originalScore = 10;
+        vi.mocked(source.load).mockResolvedValueOnce(snapshot);
+        root.querySelector<HTMLInputElement>('#profile-input')!.value = 'public-user';
+        root.querySelector<HTMLFormElement>('#profile-form')!.requestSubmit();
         await vi.waitFor(() => {
-            expect(source.enrich).toHaveBeenCalledOnce();
             expect(button('[data-action="start-comparison"]').disabled).toBe(false);
         });
         expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('selection');
         expect(root.querySelector('[name="comparison-scenario"][value="resume"]:checked')).not.toBeNull();
         expect(root.querySelector('#import-status')!.textContent).toContain('Рейтинг восстановлен');
-        expect(store.get('shikimori-json:public-user_animes.json')!.orderedIds).toEqual(['2', '1']);
+        expect(store.get('shikimori:42')!.orderedIds).toEqual(['9253', '5114']);
         button('[data-action="start-comparison"]').click();
-        expect(Array.from(root.querySelectorAll('.result-score-badge'), badge => badge.textContent)).toEqual(['10', '8']);
+        expect(Array.from(root.querySelectorAll('.result-score-badge'), badge => badge.textContent)).toEqual(['10', '9']);
         startApp(store);
         button('[data-action="resume-selection"]').click();
-        expect(Array.from(root.querySelectorAll<HTMLElement>('[data-ordered-id]'), row => row.dataset.orderedId)).toEqual(['2', '1']);
+        expect(Array.from(root.querySelectorAll<HTMLElement>('[data-ordered-id]'), row => row.dataset.orderedId)).toEqual(['9253', '5114']);
     });
 
     it('при обновлении добавляет места из комментариев к уже отмеченному набору', async () => {
@@ -278,31 +260,26 @@ describe('карточки импорта и восстановление выб
         expect(button('[data-screen="result"]').disabled).toBe(true);
     });
 
-    it.each([
-        { targetType: 'Anime', fileName: 'public-user_animes.json', collectionId: 'shikimori-json:public-user_animes.json', catalog: 'animes' },
-        { targetType: 'Manga', fileName: 'public-user_mangas.json', collectionId: 'manga:shikimori-json:public-user_mangas.json', catalog: 'mangas' },
-    ])('сохраняет список $targetType из JSON при сбое подгрузки метаданных', async ({ targetType, fileName, collectionId, catalog }) => {
-        vi.mocked(source.enrich).mockRejectedValue(new Error('Недоступно'));
-        selectImportMethod('file');
-        const input = root.querySelector<HTMLInputElement>('#json-input')!;
-        const content = JSON.stringify([{ target_id: 5114, target_type: targetType, target_title: 'Fullmetal Alchemist', status: 'completed', score: 9 }]);
-        const files = new DataTransfer();
-        files.items.add(new File([content], fileName));
-        input.files = files.files;
-        root.querySelector<HTMLFormElement>('#json-import-form')!.requestSubmit();
-        await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain('Не удалось подгрузить'));
-        expect(store.get(collectionId)!.entries[0]).toMatchObject({ workId: '5114', originalScore: 9 });
-        expect(store.get(collectionId)!.works[0]!.url).toBe(`https://shikimori.io/${catalog}/5114`);
-        expect(root.querySelector('#panel-popularity-options input')).toBeNull();
-        expect(selections.get()).toEqual({ collectionId });
-        expect(root.querySelectorAll('.anime-choice')).toHaveLength(targetType === 'Anime' ? 0 : 1);
-        button('[data-action="reset-filters"]').click();
-        expect(root.querySelectorAll('.anime-choice')).toHaveLength(1);
+    it.each(['anime', 'manga'] as const)('открывает ранее сохранённую коллекцию %s из JSON без сети', async media => {
+        const filename = `public-user_${media}s.json`;
+        const snapshot = parseShikimoriExport(JSON.stringify([{
+            target_id: 5114, target_type: media === 'manga' ? 'Manga' : 'Anime',
+            target_title: 'Fullmetal Alchemist', status: 'completed', score: 9,
+        }]), filename);
+        const id = `${media === 'manga' ? 'manga:' : ''}shikimori-json:${filename}`;
+        const database = new IDBFactory();
+        const original = await BrowserCollectionStore.open(database);
+        expect(await original.set(createCollection(snapshot, ['5114'], id))).toBe('saved');
+
+        startApp(await BrowserCollectionStore.open(database));
+        button('[data-action="resume-selection"]').click();
+        expect(root.querySelector('[aria-current="step"]')?.getAttribute('data-screen')).toBe('selection');
+        expect(store.get(id)).toMatchObject({ media, profile: { source: 'shikimori-json' }, selectedIds: ['5114'] });
         expect(source.load).not.toHaveBeenCalled();
+        expect(source.enrich).not.toHaveBeenCalled();
     });
 
     it('после отказа оставляет ошибку на этапе набора и повторяет загрузку без возврата к форме', async () => {
-        selectImportMethod('profile');
         vi.mocked(source.load).mockImplementation(async (_input, options) => {
             options?.onProfileVerified?.(profileSnapshot().profile);
             throw new ImportError('forbidden', { key: 'listForbidden' });
@@ -327,7 +304,6 @@ describe('карточки импорта и восстановление выб
         await vi.waitFor(() => expect(selections.get()?.collectionId).toBe('shikimori:42'));
         const saved = selections.get();
         button('[data-screen="import"]').click();
-        selectImportMethod('profile');
         vi.mocked(source.load).mockImplementation((_input, options) => new Promise((_resolve, reject) => {
             options?.onProfileVerified?.({ ...snapshot.profile, nickname: 'other-user' });
             options!.signal!.addEventListener('abort', () => reject(new ImportError('cancelled', { key: 'cancelled' })), { once: true });
@@ -408,22 +384,16 @@ describe('карточки импорта и восстановление выб
         expect(document.querySelector('#first-selection-notice')).toBeNull();
     });
 
-    it('всегда показывает продолжение и переключает способ импорта в одной карточке, сохраняя введённый ник', () => {
+    it('предлагает только импорт с сайта и отдельно восстановление копии DocchiRank', () => {
         expect(Array.from(root.querySelectorAll('.import-card h2'), heading => heading.textContent)).toEqual(['Демонстрация', 'Список Shikimori', 'Продолжить']);
         expect(button('[data-action="resume-selection"]').disabled).toBe(true);
-        const method = root.querySelector<HTMLSelectElement>('#import-method')!;
-        expect(method.value).toBe('profile');
-        expect(Array.from(method.options, option => option.value)).toEqual(['profile', 'file']);
-        root.querySelector<HTMLInputElement>('#profile-input')!.value = 'public-user';
-        selectImportMethod('file');
-        expect(root.querySelector('#json-import-form')).not.toBeNull();
-        expect(root.querySelector('#profile-form')).toBeNull();
-        selectImportMethod('profile');
-        expect(root.querySelector<HTMLInputElement>('#profile-input')!.value).toBe('public-user');
+        expect(root.querySelector('#import-method, #json-import-form, .source-panel input[type="file"]')).toBeNull();
+        expect(root.querySelector('#profile-form #profile-input')).not.toBeNull();
+        expect(root.querySelector('#profile-form #import-media')).not.toBeNull();
+        expect(root.querySelector('#collection-backup')).not.toBeNull();
     });
 
     it('восстанавливает выбор без сети и сохраняет раздельный прогресс списков и демонстрации', async () => {
-        selectImportMethod('profile');
         root.querySelector<HTMLInputElement>('#profile-input')!.value = 'public-user';
         root.querySelector<HTMLFormElement>('#profile-form')!.requestSubmit();
         await vi.waitFor(() => { expect(root.querySelectorAll('.anime-choice')).toHaveLength(5); });
@@ -499,7 +469,7 @@ describe('карточки импорта и восстановление выб
 });
 
 /** Создаёт новый экземпляр приложения с переданным хранилищем коллекций. */
-function startApp(collections = new MemoryCollectionStore()): void {
+function startApp(collections: CollectionStore = new MemoryCollectionStore()): void {
     void dispose?.();
     document.body.innerHTML = '<div id="app"></div>';
     root = document.querySelector<HTMLElement>('#app')!;
@@ -516,13 +486,6 @@ async function startWithTwoCollections(): Promise<void> {
 function chooseCollection(id: string): void {
     const select = root.querySelector<HTMLSelectElement>('#resume-collection')!;
     select.value = id;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
-/** Выбирает способ импорта через нативный список. */
-function selectImportMethod(method: string): void {
-    const select = root.querySelector<HTMLSelectElement>('#import-method')!;
-    select.value = method;
     select.dispatchEvent(new Event('change', { bubbles: true }));
 }
 

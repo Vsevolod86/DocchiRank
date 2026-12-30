@@ -58,7 +58,7 @@ function preparePage(screen: Screen, collection: Collection | null, state: ViewS
   if (screen === 'import' || !collection) {
     return importPage({
       ...state.resumeOptions(),
-      importMode: state.importMode, import: state.import,
+      import: state.import,
     }, state.backup, stepIcon('import'));
   }
 

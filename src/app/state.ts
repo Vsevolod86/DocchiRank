@@ -5,7 +5,7 @@ import type { TagRanking } from '../entities/collection/genres';
 import type { BackupPreview } from '../features/backup/collection-backups';
 import type { CollectionView } from '../features/comparison/collection-commands';
 import type { ResumeOptions } from '../features/selection/selection-persistence';
-import type { ImportMethod, ImportStatus } from '../features/import-list/list-import';
+import type { ImportStatus } from '../features/import-list/list-import';
 import { createDisplayFilters, type DisplayFilters } from '../features/selection/filters';
 import type { ListSort } from '../features/selection/list-order';
 import type { ComparisonScenario } from '../features/selection/comparison-scenarios';
@@ -27,7 +27,6 @@ interface ScreenFields {
   selectionSettingsCollapsed: boolean;
   scenario: ComparisonScenario;
   tagPickerOpen: boolean;
-  importMode: ImportMethod;
 }
 
 export interface ScreenPreferences {
@@ -35,18 +34,16 @@ export interface ScreenPreferences {
   comparison: Pick<ScreenFields, 'showCommonTags' | 'groupDisplay'>;
   result: Pick<ScreenFields, 'mobileResultUserScore' | 'statisticsTop'>;
   shared: Pick<ScreenFields, 'displayFields' | 'collapsedGroups'>;
-  importMode: ImportMethod;
 }
 
 export function screenPreferences(): ScreenPreferences {
   const { cardLayout, listSort, selectionSettingsCollapsed, scenario, tagPickerOpen, showCommonTags, groupDisplay,
-    mobileResultUserScore, statisticsTop, displayFields, collapsedGroups, importMode } = structuredClone(SCREEN_DEFAULTS);
+    mobileResultUserScore, statisticsTop, displayFields, collapsedGroups } = structuredClone(SCREEN_DEFAULTS);
   return {
     selection: { cardLayout, listSort, selectionSettingsCollapsed, scenario, tagPickerOpen, filters: createDisplayFilters() },
     comparison: { showCommonTags, groupDisplay },
     result: { mobileResultUserScore, statisticsTop },
     shared: { displayFields, collapsedGroups },
-    importMode,
   };
 }
 

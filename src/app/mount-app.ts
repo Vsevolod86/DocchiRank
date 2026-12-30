@@ -196,7 +196,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     const { displayFields } = state.shared;
     return {
       ...state.shared, ...state.selection, ...state.comparison, ...state.result, ...commands.view, ...selection.view(collection),
-      share, importMode: state.importMode,
+      share,
       saveError: collection ? persistence.saveError(collection.id) : null,
       resumeOptions: () => persistence.summary(),
       displayFields: isMobileResult() ? { ...displayFields, userScore: state.result.mobileResultUserScore } : displayFields,

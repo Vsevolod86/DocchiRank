@@ -23,7 +23,7 @@ interface ImportContext {
   persistence: SelectionPersistence;
   commands: Pick<CollectionCommands, 'collection' | 'open' | 'replaceCollection' | 'forgetCollection' | 'reportError'>;
   navigation: Pick<AppNavigation, 'screen'>;
-  state: Pick<ScreenPreferences, 'selection' | 'importMode'>;
+  state: Pick<ScreenPreferences, 'selection'>;
   renderer: Pick<AppRenderer, 'contentUpdated'>;
   share: Pick<ShareScreen, 'forget'>;
   showTagStatus(message: string, loading: boolean): void;
@@ -198,15 +198,9 @@ export function importController({ root, store, sources, persistence, commands, 
       renderer.contentUpdated();
     }
   }
-  /** Запускает импорт из соответствующей формы, включая Enter в поле профиля. */
+  /** Запускает импорт по нику или ссылке, включая Enter в поле профиля. */
   function handleSubmit(event: SubmitEvent): void {
     if (!(event.target instanceof HTMLFormElement)) return;
-    if (event.target.id === 'json-import-form') {
-      event.preventDefault();
-      const file = event.target.querySelector<HTMLInputElement>('#json-input')?.files?.[0];
-      if (file) void imports.importFile(file.name, () => file.text());
-      return;
-    }
     if (event.target.id !== 'profile-form') return;
     event.preventDefault();
     const input = event.target.querySelector<HTMLInputElement>('#profile-input');
@@ -218,17 +212,6 @@ export function importController({ root, store, sources, persistence, commands, 
       const select = input;
       if (select.name === 'import-media') {
         if (select.value === 'anime' || select.value === 'manga') imports.rememberMedia(select.value);
-        return;
-      }
-      if (select.name === 'import-method') {
-        const method = select.value;
-        if (method !== 'profile' && method !== 'file') return;
-        const profileInput = root.querySelector<HTMLInputElement>('#profile-input');
-        if (profileInput) imports.rememberInput(profileInput.value);
-        state.importMode = method;
-        imports.resetFeedback();
-        render();
-        root.querySelector<HTMLSelectElement>('#import-method')?.focus({ preventScroll: true });
         return;
       }
       if (select.name === 'resume-collection' && persistence.preferCollection(select.value)) {

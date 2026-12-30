@@ -1,6 +1,5 @@
 import { i18n, format, plural } from '../../shared/i18n/i18n';
-import { DEFAULT_IMPORT_MEDIA, SCREEN_DEFAULTS } from '../../config/interface';
-import { mergeListMetadata } from '../../entities/collection/list-metadata';
+import { DEFAULT_IMPORT_MEDIA } from '../../config/interface';
 import { createCollection } from '../../entities/collection/collection';
 import { restoreImportedRanking } from '../../entities/collection/comparison';
 import type { Collection } from '../../entities/collection/model';
@@ -10,12 +9,11 @@ import { mergeImportedList } from '../../entities/collection/reimport';
 import type { ListMetadataSource, ListSource, ImportOptions, ImportProgress } from '../../integrations/list-source';
 import { ImportError, parseProfileInput } from '../../integrations/shikimori/api-data';
 import type { ImportErrorCode } from '../../integrations/shikimori/api-data';
-import { parseShikimoriExport } from '../../integrations/shikimori/list-json';
 import type { CollectionStore } from '../../storage/collection-store';
 
 /** Данные операции импорта или подгрузки метаданных. */
 export interface ImportStatus {
-  method: ImportMethod | 'metadata';
+  method: 'profile' | 'metadata';
   media: ListMedia;
   profileInput: string;
   loading: boolean;
@@ -23,9 +21,6 @@ export interface ImportStatus {
   message: string;
   error: Readonly<{ message: string; code?: ImportErrorCode }> | null;
 }
-
-/** Доступные в карточке способы импорта списка Shikimori. */
-export type ImportMethod = 'profile' | 'file';
 
 /** Источники списка для реального профиля и автономной демонстрации. */
 export interface ImportSources {
@@ -50,7 +45,7 @@ export class ListImport {
   private progress: ImportProgress | null = null;
   private messages: (() => string)[] = [];
   private state: Omit<ImportStatus, 'message'> = {
-    method: SCREEN_DEFAULTS.importMode, media: DEFAULT_IMPORT_MEDIA, profileInput: '',
+    method: 'profile', media: DEFAULT_IMPORT_MEDIA, profileInput: '',
     loading: false, cancellable: false, error: null,
   };
 
@@ -109,38 +104,18 @@ export class ListImport {
       this.callbacks.onChange('finish');
       return;
     }
-    return this.importList('profile', options => this.sources.shikimori.load(nickname, {
-      ...options, media,
-      onProfileVerified: profile => {
-        if (options.signal !== this.controller?.signal || options.signal?.aborted) return;
-        this.state.profileInput = profile.nickname;
-        this.progress = { stage: 'access', loaded: 0 };
-        this.callbacks.onChange('profile-verified');
-      },
-    }), nickname, refresh);
-  }
-
-  /** Повторяет загрузку с тем же намерением обновить или создать коллекцию. */
-  retryProfile(): Promise<void> {
-    const current = this.callbacks.currentCollection();
-    return this.importProfile(this.state.profileInput, this.state.media,
-      current && current.id === this.refreshId ? current : undefined);
-  }
-
-  /** Читает выгрузку Shikimori и передаёт её в общий процесс импорта. */
-  importFile(filename: string, readText: () => Promise<string>): Promise<void> {
-    return this.importList('file', async () => parseShikimoriExport(await readText(), filename), this.state.profileInput);
-  }
-
-  /** Сохраняет полный список и дополняет публичными полями только JSON-выгрузку. */
-  private async importList(method: ImportMethod, read: (options: ImportOptions) => Promise<SourceSnapshot>,
-    input: string, refresh?: Collection): Promise<void> {
-    if (this.state.loading) return;
-    this.state.profileInput = input;
-    const message = method === 'file' ? () => i18n.import.readingJSONFile : null;
-    const options = this.start(method, message, method !== 'file');
+    this.state.profileInput = nickname;
+    const options = this.start('profile');
     try {
-      const snapshot = await read(options);
+      const snapshot = await this.sources.shikimori.load(nickname, {
+        ...options, media,
+        onProfileVerified: profile => {
+          if (options.signal !== this.controller?.signal || options.signal?.aborted) return;
+          this.state.profileInput = profile.nickname;
+          this.progress = { stage: 'access', loaded: 0 };
+          this.callbacks.onChange('profile-verified');
+        },
+      });
       if (this.disposed || options.signal?.aborted) return;
       await this.applyImportedList(snapshot, refresh);
     } catch (error) {
@@ -151,11 +126,16 @@ export class ListImport {
         console.error(error);
         this.state.error = { get message() { return i18n.import.loadFailed; } };
       }
-      return;
     } finally {
       this.finish();
     }
-    if (method === 'file') await this.enrichCollection();
+  }
+
+  /** Повторяет загрузку с тем же намерением обновить или создать коллекцию. */
+  retryProfile(): Promise<void> {
+    const current = this.callbacks.currentCollection();
+    return this.importProfile(this.state.profileInput, this.state.media,
+      current && current.id === this.refreshId ? current : undefined);
   }
 
   /** Открывает импорт в отдельной коллекции или применяет явное обновление списка. */
@@ -164,7 +144,7 @@ export class ListImport {
     const ranking = restoreImportedRanking(imported);
     const next = ranking ?? imported;
     this.callbacks.apply(next, ranking ? 'ranking' : 'import');
-    if (this.state.method === 'profile') this.state.profileInput = snapshot.profile.nickname;
+    this.state.profileInput = snapshot.profile.nickname;
     const count = snapshot.entries.length;
     const key = refresh ? 'listUpdated' : 'listLoaded';
     this.messages = [ranking ? () => i18n.import.rankingRestored : () => format(i18n.import[key], { count })];
@@ -179,9 +159,7 @@ export class ListImport {
     const summaries = this.store.listSummaries();
     if (!summaries.some(item => item.id === defaultId)) return createCollection(snapshot, [], defaultId);
 
-    const saved = sourceKind === 'shikimori-json' ? this.store.get(defaultId) : null;
-    const source = saved ? mergeListMetadata(snapshot, saved.works) : snapshot;
-    const next = createCollection(source, [], `collection:${crypto.randomUUID()}`);
+    const next = createCollection(snapshot, [], `collection:${crypto.randomUUID()}`);
     const names = new Set(summaries.filter(item => item.media === media).map(item => item.name));
     let number = 2;
     while (names.has(`${next.name} (${number})`)) number++;
@@ -190,18 +168,17 @@ export class ListImport {
   }
 
   /** Дополняет импортированный или восстановленный список, сохраняя успешно загруженные пакеты. */
-  async enrichCollection(scope: 'all' | 'missing-tags' | 'ranking-tags' = 'all'): Promise<void> {
+  async enrichCollection(scope: 'missing-tags' | 'ranking-tags'): Promise<void> {
     const current = this.callbacks.currentCollection();
     if (this.disposed || !current || current.profile.source === 'demo' || this.state.loading) return;
 
     const ranked = scope === 'ranking-tags' ? new Set(current.orderedIds) : null;
-    const works = scope === 'all' ? current.works : current.works.filter(work =>
+    const works = current.works.filter(work =>
       (!ranked || ranked.has(work.id)) && (work.genres === undefined || work.themes === undefined));
     if (works.length === 0) return;
     const ids = new Set(works.map(work => work.id));
-    const input = scope === 'all' ? current : { ...current, works, entries: current.entries.filter(entry => ids.has(entry.workId)) };
-    const restoredMessage = this.state.method === 'file' && current.session ? this.messages : [];
-    const options = this.start('metadata', () => i18n.import.loadingTitleDetails, true);
+    const input = { ...current, works, entries: current.entries.filter(entry => ids.has(entry.workId)) };
+    const options = this.start('metadata', () => i18n.import.loadingTitleDetails);
     try {
       const result = await this.sources.shikimori.enrich(input, options);
       if (this.disposed) return;
@@ -227,15 +204,14 @@ export class ListImport {
       this.state.error = { get message() { return scope === 'ranking-tags' ? i18n.import.tagsFailed
         : i18n.import.metadataFailed; } };
     } finally {
-      this.messages.unshift(...restoredMessage);
       this.finish();
     }
   }
 
   /** Начинает операцию и принимает прогресс только от её источника. */
-  private start(method: ImportStatus['method'], message: (() => string) | null, cancellable: boolean): ImportOptions {
-    this.resetFeedback(message ?? undefined);
-    this.state = { ...this.state, method, loading: true, cancellable };
+  private start(method: ImportStatus['method'], message?: () => string): ImportOptions {
+    this.resetFeedback(message);
+    this.state = { ...this.state, method, loading: true, cancellable: true };
     const controller = new AbortController();
     this.controller = controller;
     this.callbacks.onChange('start');

@@ -72,47 +72,43 @@ describe('сравнение реальной коллекции', () => {
     expect(rows.map((row) => row.querySelector('.result-rank')?.textContent)).toEqual(['1', '2', '3', '4']);
   });
 
-  it.each(['profile', 'file'] as const)(
-    'открывает новый импорт %s отдельно от сохранённого сравнения',
-    async (method) => {
-      const importList = () => (method === 'profile' ? app.importAndSelect() : app.importFileAndSelect());
-      await importList();
-      app.button('[data-action="start-comparison"]').click();
-      app.button('[data-action="answer"][data-answer="left"]').click();
-      await app.persisted;
-      const saved = app.store.list()[0]!;
-      expect(saved.session?.history).toHaveLength(1);
+  it('открывает новый импорт профиля отдельно от сохранённого сравнения', async () => {
+    await app.importAndSelect();
+    app.button('[data-action="start-comparison"]').click();
+    app.button('[data-action="answer"][data-answer="left"]').click();
+    await app.persisted;
+    const saved = app.store.list()[0]!;
+    expect(saved.session?.history).toHaveLength(1);
 
-      const list = vi.spyOn(app.store, 'list');
-      app.button('[data-screen="import"]').click();
-      await importList();
-      await app.persisted;
-      expect(list).not.toHaveBeenCalled();
-      const fresh = app.store.list().find((collection) => collection.id !== saved.id)!;
-      expect(fresh.session).toBeNull();
-      expect(fresh.name).toBe(`${saved.name} (2)`);
-      expect(app.root.querySelector('[name="comparison-scenario"][value="resume"]')).toBeNull();
-      expect(app.button('[data-screen="result"]').disabled).toBe(true);
-      expect(app.store.get(saved.id)?.session).toEqual(saved.session);
+    const list = vi.spyOn(app.store, 'list');
+    app.button('[data-screen="import"]').click();
+    await app.importAndSelect();
+    await app.persisted;
+    expect(list).not.toHaveBeenCalled();
+    const fresh = app.store.list().find((collection) => collection.id !== saved.id)!;
+    expect(fresh.session).toBeNull();
+    expect(fresh.name).toBe(`${saved.name} (2)`);
+    expect(app.root.querySelector('[name="comparison-scenario"][value="resume"]')).toBeNull();
+    expect(app.button('[data-screen="result"]').disabled).toBe(true);
+    expect(app.store.get(saved.id)?.session).toEqual(saved.session);
 
-      app.button('[data-screen="import"]').click();
-      const select = app.root.querySelector<HTMLSelectElement>('#resume-collection')!;
-      expect(select.value).toBe(saved.id);
-      app.button('[data-action="resume-selection"]').click();
-      expect(app.root.querySelector('[data-comparison-left]')?.getAttribute('data-comparison-left')).toBe(
-        saved.session?.progress.current?.leftId,
-      );
+    app.button('[data-screen="import"]').click();
+    const select = app.root.querySelector<HTMLSelectElement>('#resume-collection')!;
+    expect(select.value).toBe(saved.id);
+    app.button('[data-action="resume-selection"]').click();
+    expect(app.root.querySelector('[data-comparison-left]')?.getAttribute('data-comparison-left')).toBe(
+      saved.session?.progress.current?.leftId,
+    );
 
-      app.button('[data-screen="import"]').click();
-      const choice = app.root.querySelector<HTMLSelectElement>('#resume-collection')!;
-      choice.value = fresh.id;
-      choice.dispatchEvent(new Event('change', { bubbles: true }));
-      app.button('[data-action="resume-selection"]').click();
-      app.button('[data-screen="comparison"]').click();
-      expect(app.store.get(fresh.id)?.session?.history).toEqual([]);
-      expect(app.store.get(saved.id)?.session).toEqual(saved.session);
-    },
-  );
+    app.button('[data-screen="import"]').click();
+    const choice = app.root.querySelector<HTMLSelectElement>('#resume-collection')!;
+    choice.value = fresh.id;
+    choice.dispatchEvent(new Event('change', { bubbles: true }));
+    app.button('[data-action="resume-selection"]').click();
+    app.button('[data-screen="comparison"]').click();
+    expect(app.store.get(fresh.id)?.session?.history).toEqual([]);
+    expect(app.store.get(saved.id)?.session).toEqual(saved.session);
+  });
 
   it('синхронизирует настройки полей между набором и сравнением без изменения сессии', async () => {
     await app.importAndStart();

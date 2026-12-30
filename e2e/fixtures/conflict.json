@@ -1,0 +1,538 @@
+{
+  "schemaVersion": 3,
+  "collection": {
+    "media": "anime",
+    "profile": {
+      "id": "fixture",
+      "nickname": "RankSample",
+      "url": null,
+      "source": "shikimori"
+    },
+    "works": [
+      {
+        "id": "5114",
+        "name": "Fullmetal Alchemist: Brotherhood",
+        "russian": "Стальной алхимик: Братство",
+        "url": "https://shikimori.io/animes/z5114-fullmetal-alchemist-brotherhood",
+        "communityScore": 9.11,
+        "kind": "tv",
+        "coverUrl": "http://127.0.0.1:4173/src/demo/covers/5114.svg",
+        "releaseDate": "2009-04-05",
+        "genres": [
+          {
+            "id": "1",
+            "name": "Экшен"
+          },
+          {
+            "id": "2",
+            "name": "Приключения"
+          },
+          {
+            "id": "8",
+            "name": "Драма"
+          },
+          {
+            "id": "10",
+            "name": "Фэнтези"
+          }
+        ],
+        "themes": [
+          {
+            "id": "38",
+            "name": "Военное"
+          }
+        ]
+      },
+      {
+        "id": "32281",
+        "name": "Kimi no Na wa.",
+        "russian": "Твоё имя",
+        "url": "https://shikimori.io/animes/32281-kimi-no-na-wa",
+        "communityScore": 8.82,
+        "kind": "movie",
+        "coverUrl": "http://127.0.0.1:4173/src/demo/covers/32281.svg",
+        "releaseDate": "2016-08-26",
+        "genres": [
+          {
+            "id": "8",
+            "name": "Драма"
+          }
+        ],
+        "themes": [
+          {
+            "id": "114",
+            "name": "Удостоено наград"
+          }
+        ]
+      },
+      {
+        "id": "199",
+        "name": "Sen to Chihiro no Kamikakushi",
+        "russian": "Унесённые призраками",
+        "url": "https://shikimori.io/animes/z199-sen-to-chihiro-no-kamikakushi",
+        "communityScore": 8.77,
+        "kind": "movie",
+        "coverUrl": "http://127.0.0.1:4173/src/demo/covers/199.svg",
+        "releaseDate": "2001-07-20",
+        "genres": [
+          {
+            "id": "2",
+            "name": "Приключения"
+          },
+          {
+            "id": "10",
+            "name": "Фэнтези"
+          }
+        ],
+        "themes": [
+          {
+            "id": "114",
+            "name": "Удостоено наград"
+          },
+          {
+            "id": "6",
+            "name": "Мифология"
+          }
+        ]
+      },
+      {
+        "id": "16498",
+        "name": "Shingeki no Kyojin",
+        "russian": "Атака титанов",
+        "url": "https://shikimori.io/animes/16498-shingeki-no-kyojin",
+        "communityScore": 8.58,
+        "kind": "tv",
+        "coverUrl": "http://127.0.0.1:4173/src/demo/covers/16498.svg",
+        "franchise": "shingeki_no_kyojin",
+        "releaseDate": "2013-04-07",
+        "genres": [
+          {
+            "id": "1",
+            "name": "Экшен"
+          },
+          {
+            "id": "8",
+            "name": "Драма"
+          },
+          {
+            "id": "117",
+            "name": "Триллер"
+          }
+        ],
+        "themes": [
+          {
+            "id": "114",
+            "name": "Удостоено наград"
+          },
+          {
+            "id": "105",
+            "name": "Жестокость"
+          },
+          {
+            "id": "38",
+            "name": "Военное"
+          },
+          {
+            "id": "141",
+            "name": "Выживание"
+          }
+        ]
+      },
+      {
+        "id": "25777",
+        "name": "Shingeki no Kyojin Season 2",
+        "russian": "Атака титанов 2",
+        "url": "https://shikimori.io/animes/25777-shingeki-no-kyojin-season-2",
+        "communityScore": 8.48,
+        "kind": "tv",
+        "coverUrl": "http://127.0.0.1:4173/src/demo/covers/25777.svg",
+        "franchise": "shingeki_no_kyojin",
+        "releaseDate": "2017-04-01",
+        "genres": [
+          {
+            "id": "1",
+            "name": "Экшен"
+          },
+          {
+            "id": "8",
+            "name": "Драма"
+          },
+          {
+            "id": "117",
+            "name": "Триллер"
+          }
+        ],
+        "themes": [
+          {
+            "id": "105",
+            "name": "Жестокость"
+          },
+          {
+            "id": "38",
+            "name": "Военное"
+          },
+          {
+            "id": "141",
+            "name": "Выживание"
+          }
+        ]
+      },
+      {
+        "id": "20583",
+        "name": "Haikyuu!!",
+        "russian": "Волейбол!!",
+        "url": "https://shikimori.io/animes/z20583-haikyuu",
+        "communityScore": 8.43,
+        "kind": "tv",
+        "coverUrl": "http://127.0.0.1:4173/src/demo/covers/20583.svg",
+        "releaseDate": "2014-04-06",
+        "genres": [
+          {
+            "id": "30",
+            "name": "Спорт"
+          }
+        ],
+        "themes": [
+          {
+            "id": "23",
+            "name": "Школа"
+          },
+          {
+            "id": "102",
+            "name": "Командный спорт"
+          }
+        ]
+      },
+      {
+        "id": "2167",
+        "name": "Clannad",
+        "russian": "Кланнад",
+        "url": "https://shikimori.io/animes/z2167-clannad",
+        "communityScore": 7.99,
+        "kind": "tv",
+        "coverUrl": "http://127.0.0.1:4173/src/demo/covers/2167.svg",
+        "releaseDate": "2007-10-05",
+        "genres": [
+          {
+            "id": "8",
+            "name": "Драма"
+          },
+          {
+            "id": "22",
+            "name": "Романтика"
+          }
+        ],
+        "themes": [
+          {
+            "id": "23",
+            "name": "Школа"
+          }
+        ]
+      },
+      {
+        "id": "2001",
+        "name": "Tengen Toppa Gurren Lagann",
+        "russian": "Гуррен-Лаганн, пронзающий небеса",
+        "url": "https://shikimori.io/animes/z2001-tengen-toppa-gurren-lagann",
+        "communityScore": 8.65,
+        "kind": "tv",
+        "coverUrl": "http://127.0.0.1:4173/src/demo/covers/2001.svg",
+        "releaseDate": "2007-04-01",
+        "genres": [
+          {
+            "id": "2",
+            "name": "Приключения"
+          },
+          {
+            "id": "24",
+            "name": "Фантастика"
+          }
+        ],
+        "themes": [
+          {
+            "id": "114",
+            "name": "Удостоено наград"
+          },
+          {
+            "id": "18",
+            "name": "Меха"
+          }
+        ]
+      },
+      {
+        "id": "20",
+        "name": "Naruto",
+        "russian": "Наруто",
+        "url": "https://shikimori.io/animes/z20-naruto",
+        "communityScore": 8.03,
+        "kind": "tv",
+        "coverUrl": "http://127.0.0.1:4173/src/demo/covers/20.svg",
+        "releaseDate": "2002-10-03",
+        "genres": [
+          {
+            "id": "1",
+            "name": "Экшен"
+          },
+          {
+            "id": "2",
+            "name": "Приключения"
+          },
+          {
+            "id": "10",
+            "name": "Фэнтези"
+          }
+        ],
+        "themes": [
+          {
+            "id": "17",
+            "name": "Боевые искусства"
+          }
+        ]
+      }
+    ],
+    "entries": [
+      {
+        "id": "sample-5114",
+        "workId": "5114",
+        "status": "completed",
+        "originalScore": 8,
+        "importedAt": "2026-11-22T00:00:00+07:00"
+      },
+      {
+        "id": "sample-32281",
+        "workId": "32281",
+        "status": "completed",
+        "originalScore": 10,
+        "importedAt": "2026-11-22T00:00:00+07:00"
+      },
+      {
+        "id": "sample-199",
+        "workId": "199",
+        "status": "completed",
+        "originalScore": 7,
+        "importedAt": "2026-11-22T00:00:00+07:00"
+      },
+      {
+        "id": "sample-16498",
+        "workId": "16498",
+        "status": "completed",
+        "originalScore": 6,
+        "importedAt": "2026-11-22T00:00:00+07:00"
+      },
+      {
+        "id": "sample-25777",
+        "workId": "25777",
+        "status": "completed",
+        "originalScore": 9,
+        "importedAt": "2026-11-22T00:00:00+07:00"
+      },
+      {
+        "id": "sample-20583",
+        "workId": "20583",
+        "status": "completed",
+        "originalScore": 5,
+        "importedAt": "2026-11-22T00:00:00+07:00"
+      },
+      {
+        "id": "sample-2167",
+        "workId": "2167",
+        "status": "completed",
+        "originalScore": 7,
+        "importedAt": "2026-11-22T00:00:00+07:00"
+      },
+      {
+        "id": "sample-2001",
+        "workId": "2001",
+        "status": "completed",
+        "originalScore": 6,
+        "importedAt": "2026-11-22T00:00:00+07:00"
+      },
+      {
+        "id": "sample-20",
+        "workId": "20",
+        "status": "completed",
+        "originalScore": null,
+        "importedAt": "2026-11-22T00:00:00+07:00"
+      }
+    ],
+    "id": "baseline-conflict",
+    "name": "RankSample",
+    "selectedIds": [
+      "5114",
+      "32281",
+      "199",
+      "16498",
+      "25777",
+      "20583",
+      "2167",
+      "2001",
+      "20"
+    ],
+    "comparisonSelection": {
+      "ids": [
+        "5114",
+        "32281",
+        "199",
+        "16498",
+        "25777",
+        "20583",
+        "2167",
+        "2001",
+        "20"
+      ],
+      "scenario": "new"
+    },
+    "ratingSetIds": [
+      "5114",
+      "32281",
+      "199",
+      "16498",
+      "25777",
+      "20583",
+      "2167",
+      "2001",
+      "20"
+    ],
+    "ratings": {
+      "topScore": 10,
+      "boundaries": [
+        {
+          "aboveId": "5114",
+          "belowId": "32281",
+          "scoreBelow": 9
+        },
+        {
+          "aboveId": "32281",
+          "belowId": "199",
+          "scoreBelow": 8
+        },
+        {
+          "aboveId": "199",
+          "belowId": "16498",
+          "scoreBelow": 7
+        },
+        {
+          "aboveId": "16498",
+          "belowId": "25777",
+          "scoreBelow": 6
+        },
+        {
+          "aboveId": "25777",
+          "belowId": "20583",
+          "scoreBelow": 5
+        },
+        {
+          "aboveId": "20583",
+          "belowId": "2167",
+          "scoreBelow": 4
+        },
+        {
+          "aboveId": "2167",
+          "belowId": "2001",
+          "scoreBelow": 3
+        },
+        {
+          "aboveId": "2001",
+          "belowId": "20",
+          "scoreBelow": 2
+        },
+        {
+          "aboveId": "20",
+          "belowId": null,
+          "scoreBelow": 1
+        }
+      ]
+    },
+    "ratingTransition": {
+      "scores": {
+        "20": 2,
+        "199": 8,
+        "2001": 3,
+        "2167": 4,
+        "5114": 10,
+        "16498": 7,
+        "20583": 5,
+        "25777": 6,
+        "32281": 9
+      },
+      "changedIds": []
+    },
+    "session": {
+      "schemaVersion": 2,
+      "algorithmVersion": 7,
+      "sessionId": "baseline-021345678",
+      "input": {
+        "known": [
+          [
+            "5114"
+          ],
+          [
+            "199"
+          ],
+          [
+            "32281"
+          ],
+          [
+            "16498"
+          ],
+          [
+            "25777"
+          ],
+          [
+            "20583"
+          ],
+          [
+            "2167"
+          ],
+          [
+            "2001"
+          ],
+          [
+            "20"
+          ]
+        ],
+        "pending": [],
+        "queue": [],
+        "hints": {
+          "20": [
+            8.03,
+            null
+          ],
+          "199": [
+            7.354,
+            null
+          ],
+          "2001": [
+            6.53,
+            null
+          ],
+          "2167": [
+            7.198,
+            null
+          ],
+          "5114": [
+            8.222,
+            null
+          ],
+          "16498": [
+            6.516,
+            null
+          ],
+          "20583": [
+            5.686,
+            null
+          ],
+          "25777": [
+            8.896,
+            null
+          ],
+          "32281": [
+            9.764,
+            null
+          ]
+        }
+      },
+      "history": []
+    }
+  }
+}

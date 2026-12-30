@@ -1,15 +1,15 @@
 .result-actions {
-    margin-top: 1.5rem;
+    margin-top: var(--space-xl);
 }
 #result-shikimori-export {
     display: flex;
     justify-content: flex-end;
-    gap: .5rem;
+    gap: var(--space-sm);
 }
 #result-shikimori-export .icon-button {
-    flex: 0 0 46px;
+    flex: 0 0 var(--button-height);
     height: auto;
-    border-radius: 9px;
+    border-radius: var(--radius-control);
     color: var(--text-secondary);
 }
 #result-shikimori-export .icon-button:hover {
@@ -70,7 +70,7 @@
     display: flex;
     flex: 1;
     align-items: center;
-    gap: .75rem;
+    gap: var(--space-md);
     min-width: 0;
     padding: .5rem .85rem;
     background: transparent;
@@ -201,7 +201,7 @@
     width: 2rem;
     height: 2rem;
     margin-inline: auto;
-    padding: .25rem;
+    padding: var(--space-xs);
 }
 .result-review-button svg { width: 1rem; height: 1rem; }
 

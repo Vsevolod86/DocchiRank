@@ -1,0 +1,6 @@
+# Ранее существовавшие сценарии форматируем отдельно при их изменении.
+src/app/tests/import.test.ts
+src/app/tests/list-fixture.ts
+src/app/tests/selection.test.ts
+dist/
+tmp/

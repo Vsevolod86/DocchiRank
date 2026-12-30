@@ -1,23 +1,24 @@
+import { i18n } from '../../shared/i18n/i18n';
 import type { ScoreRange } from '../../features/selection/filters';
 import { renderInput } from '../../shared/ui/input';
-import { panelGroupToggle } from '../panel-group-toggle';
+import { panelGroupToggle } from '../panel/group-toggle';
 
 /** Показывает диапазон оценки или один бегунок для выбранного балла. */
 export function scoreFilter(range: ScoreRange, collapsed: boolean, disabled: boolean): string {
     const inactive = disabled || range.unratedOnly;
-    const handles = range.min === range.max ? [{ name: 'merged', value: range.min, label: 'Выбранная оценка' }] : [
-        { name: 'min', value: range.min, label: 'Минимальная оценка' },
-        { name: 'max', value: range.max, label: 'Максимальная оценка' },
+    const handles = range.min === range.max ? [{ name: 'merged', value: range.min, label: i18n.settings.selectedScore }] : [
+        { name: 'min', value: range.min, label: i18n.settings.minimumScore },
+        { name: 'max', value: range.max, label: i18n.settings.maximumScore },
     ];
     return `<section class="filter-group score-filter" aria-labelledby="filter-score-label">
     <div class="panel-section-heading">
-      <h4 id="filter-score-label">${panelGroupToggle('score', 'Моя оценка', collapsed)}</h4>
+      <h4 id="filter-score-label">${panelGroupToggle('score', i18n.animeCard.myScore, collapsed)}</h4>
       <output id="score-range-label" for="${handles.map(({ name }) => 'score-' + name).join(' ')}" data-filtered="${isFiltered(range)}">${rangeLabel(range)}</output>
     </div>
     <div id="panel-score-options" class="filter-options" ${collapsed ? 'hidden' : ''}>
       <label class="filter-option binary">
         ${renderInput({ type: 'checkbox', name: 'score-unrated', checked: range.unratedOnly, disabled })}
-        <span>Только без оценки</span>
+        <span>${i18n.settings.unratedOnly}</span>
       </label>
       <div class="score-controls" aria-disabled="${inactive}">
         <div class="score-slider" ${inactive ? '' : 'data-action="score-track"'}
@@ -72,8 +73,8 @@ function isFiltered({ min, max, unratedOnly }: ScoreRange): boolean {
 
 /** Подписывает диапазон с учётом режима тайтлов без оценок. */
 function rangeLabel({ min, max, unratedOnly }: ScoreRange): string {
-    if (unratedOnly) return 'Без оценки';
-    if (min === 1 && max === 10) return 'Все оценки';
+    if (unratedOnly) return i18n.animeCard.unrated;
+    if (min === 1 && max === 10) return i18n.settings.allScores;
     return min === max ? String(min) : `${min}–${max}`;
 }
 

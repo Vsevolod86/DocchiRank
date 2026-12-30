@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><div id="app"></div><script type="module">
+import { openPreview } from './preview-sample.mjs'
+const q=s=>document.querySelector(s)
+try {
+await openPreview()
+const rect=s=>q(s).getBoundingClientRect()
+const samples=[innerWidth,innerHeight,document.documentElement.scrollWidth,document.documentElement.scrollHeight]
+const measure=()=>['.collage-stage','canvas','.collage-actions .primary'].map(s=>{const r=rect(s);return [r.x,r.y,r.width,r.height].map(Math.round)})
+if(location.search){
+samples.push(measure())
+q('[data-zoom=in]').click()
+document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'+',ctrlKey:true,cancelable:true,bubbles:true}))
+q('[name=collage-title][value=original]').click()
+samples.push(measure(),q('.collage-preview img')?.alt)
+q('.collage-zoom .text-button').click()
+for(const input of [...document.querySelectorAll('[name="collage-era"]')].slice(0,3)){
+input.click()
+samples.push(document.querySelectorAll('.collage-preview img').length)
+}
+samples.push(measure())
+parent.postMessage(JSON.stringify(samples),location.origin)
+}else{
+HTMLAnchorElement.prototype.click=async function(){
+const file=await (await fetch(this.href)).blob();
+const reader=new FileReader()
+reader.onload=()=>document.body.textContent='REPORT'+JSON.stringify([[0,q('.collage-actions [role=status]').textContent,reader.result]])+'ENDREPORT'
+reader.readAsDataURL(file)
+}
+q('[data-zoom=in]').click()
+q('.collage-actions .primary').click()
+}
+}catch(e){document.body.textContent=e.stack;parent.postMessage(JSON.stringify([e.stack]),location.origin)}
+</script>

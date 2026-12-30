@@ -1,62 +1,83 @@
-import { title } from '../../entities/anime/anime-card';
-import type { Collection } from '../../entities/collection/model';
+import { i18n, format, formatNumber } from '../../shared/i18n/i18n';
+import { titleById } from '../../entities/work/presentation';
+import type { WorksById } from '../../entities/work/work-index';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
+import { bindDialogClose } from '../../shared/ui/dialog';
 import { renderSelect } from '../../shared/ui/select';
-import type { ResultViewData } from '../../features/collection/result-view-data';
-import type { CollectionView } from '../../features/collection/collection-commands';
+import type { ResultViewData } from '../../features/rating/result-view-data';
+import type { RatingEditor } from '../../features/rating/rating-commands';
 import { ratingChart } from './rating-chart';
-import { panelGroupToggle } from '../panel-group-toggle';
+import { panelSection } from '../panel/group-toggle';
 
 /** Показывает тайтлы, чьи оценки нужно пересчитать при подтверждении переноса. */
-export function ratingReevaluationDialog(collection: Collection, message: string, affectedIds: readonly string[]): string {
-    const titles = new Map(collection.works.map(anime => [anime.id, title(anime)]));
-    return `<dialog class="rating-reevaluation-dialog" aria-labelledby="rating-reevaluation-heading" aria-describedby="rating-reevaluation-description">
-      <h2 id="rating-reevaluation-heading">Пересчёт оценок</h2>
-      <p id="rating-reevaluation-description">${escapeHtml(message)} DocchiRank пересчитает оценки этих тайтлов.</p>
-      <ul>${affectedIds.map(id => `<li>${escapeHtml(titles.get(id) ?? `Тайтл #${id}`)}</li>`).join('')}</ul>
-      <footer>${renderButton({ label: 'Пересчитать оценки', variant: 'primary', attributes: { 'data-action': 'reevaluate-ratings' } })}</footer>
-    </dialog>`;
+export function ratingReevaluationDialog(works: WorksById, message: string, affectedIds: readonly string[]): string {
+    return `<dialog id="rating-reevaluation" class="rating-reevaluation-dialog" aria-labelledby="rating-reevaluation-heading" aria-describedby="rating-reevaluation-description">
+      <h2 id="rating-reevaluation-heading">${i18n.result.recalculateScores}</h2>
+      <p id="rating-reevaluation-description">${format(i18n.result.recalculateHint, { message: escapeHtml(message) })}</p>
+      <ul>${affectedIds.map(id => `<li>${escapeHtml(titleById(works, id))}</li>`).join('')}</ul>
+      <footer>
+        ${renderButton({ label: i18n.result.later, variant: 'secondary', attributes: { 'data-close-reevaluation': '' } })}
+        ${renderButton({ label: i18n.result.recalculateScoresLabel, variant: 'primary', attributes: { 'data-action': 'reevaluate-ratings' } })}
+      </footer>
+    </dialog>
+    <div class="rating-reevaluation-notice">
+      <p id="rating-reevaluation-note">${format(i18n.result.recalculateRequired, { message: escapeHtml(message) })}</p>
+      ${renderButton({
+        label: i18n.result.openRecalculation, variant: 'secondary',
+        attributes: {
+            'data-action': 'open-rating-reevaluation', 'aria-haspopup': 'dialog',
+            'aria-controls': 'rating-reevaluation', 'aria-describedby': 'rating-reevaluation-note',
+        },
+    })}
+    </div>`;
 }
 
 /** Открывает предупреждение один раз при появлении конфликта на экране. */
 export function replaceRatingReevaluationDialog(slot: HTMLElement, markup: string): void {
     slot.querySelector<HTMLDialogElement>('dialog[open]')?.close();
     slot.innerHTML = markup;
-    slot.querySelector('dialog')?.showModal();
+    const dialog = slot.querySelector('dialog');
+    if (!dialog) return;
+    const reopen = slot.querySelector<HTMLButtonElement>('[data-action="open-rating-reevaluation"]')!;
+    bindDialogClose(dialog, dialog.querySelector<HTMLButtonElement>('[data-close-reevaluation]')!);
+    dialog.addEventListener('close', () => {
+        if (!dialog.open && reopen.isConnected) reopen.focus();
+    });
+    dialog.showModal();
 }
 
 /** Показывает способы распределения оценок и диаграмму в диалоге или боковой панели. */
-export function ratingEditorContent(grades: ResultViewData['grades'], editor: CollectionView['ratingEditor']): string {
+export function ratingEditorContent(grades: ResultViewData['grades'], editor: RatingEditor): string {
     return `<div class="rating-methods">
         ${renderSelect({
-        name: 'rating-method', attributes: { 'aria-label': 'Способ распределения оценок' }, value: editor.method, options: [
-            { value: 'manual', label: 'Вручную' }, { value: 'uniform', label: 'Равномерно' }, { value: 'bell', label: 'Колоколообразно' },
+        name: 'rating-method', attributes: { 'aria-label': i18n.result.scoreDistributionMethod }, value: editor.method, options: [
+            { value: 'manual', label: i18n.result.manual }, { value: 'uniform', label: i18n.result.uniform }, { value: 'bell', label: i18n.result.bellCurve },
         ]
     })}
-        ${editor.method === 'bell' ? `<label class="rating-center">Центр${renderSelect({
-        name: 'rating-center', attributes: { 'aria-label': 'Центр распределения' }, value: String(editor.center),
+        ${editor.method === 'bell' ? `<label class="rating-center" data-rating-center>${i18n.result.center}${renderSelect({
+        name: 'rating-center', attributes: { 'aria-label': i18n.result.distributionCenter }, value: String(editor.center),
         options: Array.from({ length: 19 }, (_, i) => {
-            const value = String(1 + i / 2);
-            return { value, label: value.replace('.', ',') };
+            const value = 1 + i / 2;
+            return { value: String(value), label: formatNumber(value) };
         }),
     })}</label>` : ''}</div>
       ${ratingChart(grades)}
-      ${Object.keys(grades).length ? '' : '<p class="small muted">Оценки ещё не назначены.</p>'}
-      ${editor.error ? `<p class="import-error" role="alert">${escapeHtml(editor.error)}</p>` : ''}
+      ${Object.keys(grades).length ? '' : `<p class="small muted">${i18n.result.noScoresAssignedYet}</p>`}
+      ${editor.error ? `<p class="import-error" role="alert">${escapeHtml(editor.error())}</p>` : ''}
     `;
 }
 
 /** Оформляет распределение тем же сворачиваемым заголовком, что настройки и история. */
 export function ratingEditor(content: string, collapsed: boolean): string {
-    return `<section class="panel-section rating-editor ${collapsed ? 'is-collapsed' : ''}" aria-labelledby="rating-editor-heading">
-      <div class="panel-section-heading"><h2 id="rating-editor-heading">${panelGroupToggle('distribution', 'Распределение оценок', collapsed)}</h2></div>
-      <div id="panel-distribution-options" class="panel-section-content" ${collapsed ? 'hidden' : ''}>${content}</div>
-    </section>`;
+    return panelSection({
+        group: 'distribution', label: i18n.navigation.scoreDistribution, headingId: 'rating-editor-heading',
+        className: 'panel-section rating-editor', collapsed, contentMarkup: content,
+    });
 }
 
 /** Согласует текущие значения элементов ввода с выбранным способом и центром. */
-export function syncRatingEditor(panel: HTMLElement, editor: Pick<CollectionView['ratingEditor'], 'method' | 'center'>): void {
+export function syncRatingEditor(panel: HTMLElement, editor: Pick<RatingEditor, 'method' | 'center'>): void {
     const method = panel.querySelector<HTMLSelectElement>('[name="rating-method"]');
     if (method && method.value !== editor.method) method.value = editor.method;
     const center = panel.querySelector<HTMLSelectElement>('[name="rating-center"]');

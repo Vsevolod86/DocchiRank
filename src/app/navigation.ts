@@ -1,17 +1,10 @@
 import { canStartComparison } from '../entities/collection/comparison';
 import type { Collection } from '../entities/collection/model';
-import type { CollectionCommands } from '../features/collection/collection-commands';
-import type { ComparisonScenario } from '../features/collection/comparison-scenarios';
+import type { CollectionCommands } from '../features/comparison/collection-commands';
+import type { ComparisonScenario } from '../features/selection/comparison-scenarios';
 
-export type Screen = 'import' | 'selection' | 'comparison' | 'result' | 'share';
-
-const screens = [
-    { id: 'import', title: 'Импорт', caption: 'Загрузи список', icon: '<path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5"/>' },
-    { id: 'selection', title: 'Набор', caption: 'Выбери произведения', icon: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="m14 17 3 3 5-6"/>' },
-    { id: 'comparison', title: 'Сравнение', caption: 'Выбери из двух', icon: '<rect x="2" y="5" width="8" height="14" rx="2"/><rect x="14" y="5" width="8" height="14" rx="2"/>' },
-    { id: 'result', title: 'Результат', caption: 'Порядок и оценки', icon: '<path d="M8 5h13M8 12h10M8 19h7M3 5h.01M3 12h.01M3 19h.01"/>' },
-    { id: 'share', title: 'Поделиться', caption: 'Скачай PNG или JPG', icon: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10.5 6-4m-6 7 6 4"/>' },
-] as const;
+export const screenIds = ['import', 'selection', 'comparison', 'result', 'share'] as const;
+export type Screen = typeof screenIds[number];
 
 /** Выбирает экран приложения и запоминает, куда вернуться при отмене пересмотра. */
 export class AppNavigation {
@@ -38,11 +31,12 @@ export class AppNavigation {
     }
 
     /** Открывает пересмотр из сравнения или результата и запоминает предыдущий шаг. */
-    openRevision(eventId: string): void {
-        if (this.current !== 'comparison' && this.current !== 'result') return;
-        if (!this.commands.openRevision(eventId)) return;
+    openRevision(eventId: string): boolean {
+        if (this.current !== 'comparison' && this.current !== 'result') return false;
+        if (!this.commands.openRevision(eventId)) return false;
         this.revisionOrigin = this.current;
         this.show('comparison');
+        return true;
     }
 
     /** Закрывает пересмотр и возвращает шаг, который был открыт до него. */
@@ -54,7 +48,7 @@ export class AppNavigation {
 
 /** Сопоставляет атрибут элемента с допустимым шагом приложения. */
 export function screenFromAttribute(value: string | undefined): Screen | undefined {
-    return screens.find(step => step.id === value)?.id;
+    return screenIds.find(id => id === value);
 }
 
 /** Вычисляет доступность переходов с текущего экрана и готовность выбранного сценария. */
@@ -73,19 +67,4 @@ export function navigationAvailability(screen: Screen, collection: Collection | 
             share: ready && hasSession && view.sorting?.status === 'complete' && !view.comparisonConflict && !collection?.ratingTransition,
         },
     };
-}
-
-/** Формирует навигацию шагов с текущим положением и доступными действиями. */
-export function navigationMarkup(screen: Screen, available: Readonly<Record<Screen, boolean>>): string {
-    return screens.map(step => `<button class="nav-step ${screen === step.id ? 'active' : ''}" data-screen="${step.id}"
-          ${screen === step.id ? 'aria-current="step"' : ''} ${available[step.id] ? '' : 'disabled'}>
-          <span class="step-icon" aria-hidden="true">${stepIcon(step.id)}</span>
-          <span><strong>${step.title}</strong><small>${step.caption}</small></span>
-        </button>`).join('');
-}
-
-/** Возвращает значок шага для навигации и карточки импорта. */
-export function stepIcon(screen: Screen): string {
-    const icon = screens.find(step => step.id === screen)!.icon;
-    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
 }

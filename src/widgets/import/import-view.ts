@@ -1,108 +1,78 @@
-import { LIST_MEDIA_LABELS } from '../../entities/collection/model';
+import { i18n, format } from '../../shared/i18n/i18n';
+import { LIST_MEDIA_LABELS } from '../../entities/work/model';
 import type { BackupPreview } from '../../features/backup/collection-backups';
 import { collectionSummary, importError, importFeedback } from '../../features/import-list/import-feedback';
-import type { ImportMethod, ImportStatus } from '../../features/import-list/list-import';
-import type { SelectionPersistence } from '../../features/selection/selection-persistence';
+import type { ImportStatus } from '../../features/import-list/list-import';
+import type { ResumeOptions } from '../../features/selection/selection-persistence';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { renderCard } from '../../shared/ui/card';
-import { bindDialogClose } from '../../shared/ui/dialog';
+import { showMessageDialog } from '../../shared/ui/dialog';
 import { renderInput } from '../../shared/ui/input';
 import { renderSelect } from '../../shared/ui/select';
 import { renderShikimoriProfileField } from '../shikimori/profile-field';
+import { renderFormField } from '../../shared/ui/form-field';
+import { renderStatusMessage } from '../../shared/ui/status-message';
 
 /** Поля формы импорта и сведения для восстановления последней коллекции. */
-export type ImportViewOptions = Pick<ReturnType<SelectionPersistence['summary']>, 'collections' | 'resumeCollectionId'> & {
-    importMode: ImportMethod;
+export interface ImportViewOptions extends ResumeOptions {
     import: Readonly<ImportStatus>;
-};
+}
 
-/** Показывает демонстрацию, формы импорта и продолжение работы с коллекцией. */
+/** Показывает демонстрацию, форму импорта и продолжение работы с коллекцией. */
 export function importView(state: ImportViewOptions, importIcon: string): string {
-    const savedCollection = state.collections.find(item => item.id === state.resumeCollectionId);
-    const canResume = !!savedCollection;
     const { loading, media, profileInput } = state.import;
-    const method = state.importMode;
-    const feedbackInProfile = method === 'profile' && state.import.method === 'profile';
-    const loadLabel = loading ? 'Проверка ника…' : feedbackInProfile && state.import.error ? 'Повторить загрузку' : 'Загрузить список';
+    const feedbackInProfile = state.import.method === 'profile';
+    const loadLabel = loading ? i18n.import.checkingNickname : feedbackInProfile && state.import.error ? i18n.share.retry : i18n.import.loadList;
     return `<section class="intro">
-    <h1 tabindex="-1">Узнай, как ты на самом деле оцениваешь тайтлы</h1>
-    <p class="lead">Всегда ли тайтл, которому ты поставил девятку, нравится тебе больше того, которому ты поставил восьмёрку?<br class="desktop-break"> Сравнивай тайтлы попарно, а DocchiRank предложит оценки на основе твоих предпочтений.</p>
+    <h1 tabindex="-1">${i18n.import.headline}</h1>
+    <p class="lead">${i18n.import.question}<br class="desktop-break"> ${i18n.import.introduction}</p>
     <div class="import-grid">
       ${renderCard({
         className: 'import-card demo-panel', attributes: { 'aria-labelledby': 'demo-title' }, contentMarkup: `
         <span class="panel-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m10 8 6 4-6 4Z"/></svg></span>
-        <h2 id="demo-title" class="card-title">Демонстрация</h2>
-        <p>Сравни девять аниме и посмотри, какие оценки получатся.</p>
+        <h2 id="demo-title" class="card-title">${i18n.import.demo}</h2>
+        <p>${i18n.import.demoHint}</p>
         <div class="import-card-footer">
-        <p class="small muted">Без подключения к аккаунту</p>
-        ${renderButton({ label: 'Открыть демонстрацию', variant: 'primary', disabled: loading, attributes: { 'data-action': 'load-demo' } })}
+        <p class="small muted">${i18n.import.noAccountRequired}</p>
+        ${renderButton({ label: i18n.import.openDemo, variant: 'primary', disabled: loading, attributes: { 'data-action': 'load-demo' } })}
         </div>
       ` })}
       ${renderCard({
             className: 'import-card source-panel', attributes: { 'aria-labelledby': 'source-title' }, contentMarkup: `
         <span class="panel-icon">${importIcon}</span>
-        <h2 id="source-title" class="card-title">Список Shikimori</h2>
-        <label for="import-method">Способ импорта</label>
-        ${renderSelect({
-                name: 'import-method', attributes: { id: 'import-method' }, value: method, appearance: 'outlined', disabled: loading, options: [
-                    { value: 'profile', label: 'С сайта' },
-                    { value: 'file', label: 'Из JSON' },
-                ]
-            })}
-        ${method === 'profile' ? `
-        <form id="profile-form" aria-label="Импорт профиля">
-        <label for="import-media">Какой список загрузить</label>
-        ${renderSelect({
-                name: 'import-media', attributes: { id: 'import-media' }, value: media, appearance: 'outlined', disabled: loading,
+        <h2 id="source-title" class="card-title">${i18n.import.shikimoriList}</h2>
+        <form id="profile-form" aria-label="${i18n.import.importProfile}">
+        ${renderFormField({
+            id: 'import-media', label: i18n.import.listToLoad,
+            controlMarkup: attributes => renderSelect({
+                name: 'import-media', attributes, value: media, appearance: 'outlined', disabled: loading,
                 options: Object.entries(LIST_MEDIA_LABELS).map(([value, label]) => ({ value, label })),
-            })}
+            }),
+        })}
         ${renderShikimoriProfileField({ id: 'profile-input', value: profileInput, describedBy: feedbackInProfile ? 'import-note import-feedback' : 'import-note', disabled: loading })}
         <div class="import-card-footer">
-        <p id="import-note" class="muted small">Для открытого списка достаточно ника или ссылки.</p>
+        <p id="import-note" class="muted small">${i18n.import.publicList}</p>
         ${renderButton({ label: loadLabel, variant: 'primary', type: 'submit', disabled: loading })}
         </div>
         ${feedbackInProfile ? importFeedback(state.import) : ''}
-        </form>` : `
-        <form id="json-import-form" class="file-import" aria-label="Импорт JSON">
-          <label for="json-input">JSON-выгрузка Shikimori</label>
-          ${renderInput({
-                type: 'file', name: 'json-file', appearance: 'outlined', accept: '.json,application/json', required: true, disabled: loading,
-                attributes: { id: 'json-input', 'aria-describedby': 'json-note' },
-            })}
-          <div class="import-card-footer">
-          <p id="json-note" class="small muted">Список закрыт? Скачай его в настройках Shikimori и загрузи сюда.</p>
-          ${renderButton({ label: 'Импортировать JSON', variant: 'primary', type: 'submit', disabled: loading })}
-          </div>
-        </form>`}
+        </form>
       ` })}
       ${renderCard({
-                className: canResume ? 'import-card resume-panel' : 'import-card resume-panel unavailable',
+                className: 'import-card resume-panel',
                 attributes: { 'aria-labelledby': 'resume-title' },
                 contentMarkup: `
         <span class="panel-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8a8.5 8.5 0 1 1 0 8M3 4v4h4M12 7v5l3 2"/></svg></span>
-        <h2 id="resume-title" class="card-title">Продолжить</h2>
-        <p>Вернуться к сохранённому набору и незавершённому сравнению.</p>
-        <label class="backup-file-label" for="collection-backup">Или восстановить JSON-копию DocchiRank</label>
-        ${renderInput({
-                    type: 'file', name: 'collection-backup', appearance: 'compact', accept: '.json,application/json',
-                    disabled: loading, attributes: { id: 'collection-backup' },
-                })}
-        <div class="import-card-footer">
-        ${state.collections.length > 1 ? `<label class="small" for="resume-collection">Коллекция</label>${renderSelect({
-                    name: 'resume-collection', attributes: { id: 'resume-collection' }, value: savedCollection?.id, disabled: loading,
-                    options: state.collections.map(item => ({ value: item.id, label: `${item.name} · ${LIST_MEDIA_LABELS[item.media]}` })),
-                })}` : ''}
-        <p class="small muted">${savedCollection ? `${escapeHtml(savedCollection.nickname)} · ${LIST_MEDIA_LABELS[savedCollection.media]}<br>Выбрано тайтлов: ${savedCollection.selectedCount}` : 'Нет сохранения.'}</p>
-        <div class="resume-actions">
-          ${renderButton({ label: 'Продолжить', variant: 'primary', disabled: loading || !canResume, attributes: { 'data-action': 'resume-selection' } })}
-          ${canResume ? renderButton({
-                    label: 'Удалить сохранение', variant: 'icon', disabled: loading,
-                    attributes: { 'data-action': 'delete-collection', title: 'Удалить сохранение', 'aria-haspopup': 'dialog' },
-                    iconPaths: '<path d="M4 7h16m-10 4v6m4-6v6M9 7V4h6v3M6 7l1 13h10l1-13"/>',
-                }) : ''}
-        </div>
-        </div>
+        <h2 id="resume-title" class="card-title">${i18n.import.resume}</h2>
+        <p>${i18n.import.resumeHint}</p>
+        ${renderFormField({
+            id: 'collection-backup', label: i18n.import.restoreBackup, labelClass: 'backup-file-label',
+            controlMarkup: attributes => renderInput({
+                type: 'file', name: 'collection-backup', appearance: 'compact', accept: '.json,application/json',
+                disabled: loading, attributes,
+            }),
+        })}
+        <div class="import-card-footer" id="resume-controls"></div>
       ` })}
     </div>
     ${feedbackInProfile ? '' : importFeedback(state.import)}
@@ -110,24 +80,37 @@ export function importView(state: ImportViewOptions, importIcon: string): string
   </section>`;
 }
 
+/** Выводит список сохранений и действия для выбранной коллекции. */
+export function resumeControls({ collections, selected: saved, import: { loading } }: ImportViewOptions): string {
+    return `${collections.length > 1 ? renderFormField({
+        id: 'resume-collection', label: i18n.import.collection, labelClass: 'small',
+        controlMarkup: attributes => renderSelect({
+            name: 'resume-collection', attributes, value: saved?.id, disabled: loading,
+            options: collections.map(item => ({ value: item.id, label: `${item.name} · ${LIST_MEDIA_LABELS[item.media]}` })),
+        }),
+    }) : ''}
+    <p class="small muted">${saved ? `${escapeHtml(saved.nickname)} · ${LIST_MEDIA_LABELS[saved.media]}<br>${format(i18n.import.titlesSelected, { count: saved.selectedCount })}` : i18n.import.noSavedCollection}</p>
+    <div class="resume-actions">
+      ${renderButton({ label: i18n.import.resume, variant: 'primary', disabled: loading || !saved, attributes: { 'data-action': 'resume-selection' } })}
+      ${saved ? renderButton({
+        label: i18n.import.deleteSave, variant: 'icon', disabled: loading,
+        attributes: { 'data-action': 'delete-collection', title: i18n.import.deleteSave, 'aria-haspopup': 'dialog' },
+        iconPaths: '<path d="M4 7h16m-10 4v6m4-6v6M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    }) : ''}
+    </div>`;
+}
+
 /** Показывает сообщение о ненайденном профиле и после закрытия возвращает фокус к нику. */
-export function showMissingProfileDialog(field: HTMLInputElement, message: string): void {
-    const document = field.ownerDocument;
-    const dialog = document.createElement('dialog');
-    dialog.className = 'profile-not-found-dialog';
-    dialog.setAttribute('aria-labelledby', 'profile-not-found-title');
-    dialog.setAttribute('aria-describedby', 'profile-not-found-message');
-    dialog.innerHTML = `
-      <h2 id="profile-not-found-title">Не удалось загрузить список</h2>
-      <p id="profile-not-found-message">${escapeHtml(message).replaceAll('\n', '<br>')}</p>
-      <footer>${renderButton({ label: 'Закрыть', variant: 'secondary' })}</footer>`;
-    bindDialogClose(dialog, dialog.querySelector('button')!);
-    dialog.addEventListener('close', () => {
-        dialog.remove();
-        field.focus({ preventScroll: true });
-    }, { once: true });
-    document.body.append(dialog);
-    dialog.showModal();
+export function showMissingProfileDialog(field: HTMLInputElement, signal: AbortSignal): void {
+    const host = field.closest('.screen-content');
+    showMessageDialog(field, {
+        returnFocus: () => host?.querySelector<HTMLElement>('#profile-input') ?? field,
+        signal,
+        className: 'profile-not-found-dialog', headingId: 'profile-not-found-title', messageId: 'profile-not-found-message',
+        get title() { return i18n.import.couldNotLoadList; },
+        get message() { return i18n.errors.notFound; },
+        get buttonLabel() { return i18n.common.close; }, variant: 'secondary',
+    });
 }
 
 /** Показывает загрузку списка на этапе набора до появления готовой коллекции. */
@@ -135,11 +118,11 @@ export function pendingSelectionView(status: Readonly<ImportStatus>): string {
     return `<section aria-labelledby="pending-selection-heading">
       ${collectionSummary(status.profileInput, status)}
       ${importError(status)}
-      <h1 id="pending-selection-heading" tabindex="-1">Готовим список ${status.method === 'profile' && status.media === 'manga' ? 'манги и ранобэ' : 'аниме'}</h1>
-      <p class="lead">После загрузки списка можно будет выбрать тайтлы для сравнения.</p>
+      <h1 id="pending-selection-heading" tabindex="-1">${format(i18n.import.preparingYourList, { media: status.method === 'profile' && status.media === 'manga' ? i18n.import.mangaAndLightNovel : i18n.import.anime })}</h1>
+      <p class="lead">${i18n.import.preparationHint}</p>
       ${status.loading ? '' : `<div class="selection-controls">
-        ${renderButton({ label: 'Повторить загрузку', variant: 'primary', attributes: { 'data-action': 'retry-list-import' } })}
-        ${renderButton({ label: 'К импорту', variant: 'secondary', attributes: { 'data-screen': 'import' } })}
+        ${renderButton({ label: i18n.share.retry, variant: 'primary', attributes: { 'data-action': 'retry-list-import' } })}
+        ${renderButton({ label: i18n.import.backToImport, variant: 'secondary', attributes: { 'data-screen': 'import' } })}
       </div>`}
     </section>`;
 }
@@ -147,16 +130,17 @@ export function pendingSelectionView(status: Readonly<ImportStatus>): string {
 /** Предлагает явный способ восстановления проверенной резервной копии. */
 export function backupFeedback(backup: Readonly<BackupPreview>, collections: ImportViewOptions['collections']): string {
     const pending = backup.pending;
-    return `${backup.error ? `<p class="import-error" role="alert">${escapeHtml(backup.error)}</p>` : ''}${backup.message ? `<p class="import-status" role="status">${escapeHtml(backup.message)}</p>` : ''}
+    return `${backup.error ? renderStatusMessage({ className: 'import-error', role: 'alert', text: backup.error }) : ''}
+    ${backup.message ? renderStatusMessage({ className: 'import-status', text: backup.message }) : ''}
     ${pending ? `<dialog id="backup-preview-dialog" class="backup-preview" aria-labelledby="backup-heading" aria-describedby="backup-summary">
-      <h2 id="backup-heading">Резервная копия: ${escapeHtml(pending.name)}</h2>
-      <p id="backup-summary">В списке: ${pending.entries.length}. Выбрано: ${pending.selectedIds.length}. Размещено: ${pending.orderedIds.length}.</p>
+      <h2 id="backup-heading">${format(i18n.backup.backup, { name: escapeHtml(pending.name) })}</h2>
+      <p id="backup-summary">${format(i18n.backup.listSizeSelectedRanked, { total: pending.entries.length, selected: pending.selectedIds.length, ranked: pending.orderedIds.length })}</p>
       <div class="comparison-actions">
-        ${renderButton({ label: 'Создать отдельную коллекцию', variant: 'primary', attributes: { 'data-action': 'import-backup-copy' } })}
+        ${renderButton({ label: i18n.backup.createCopy, variant: 'primary', attributes: { 'data-action': 'import-backup-copy' } })}
         ${collections.some(item => item.id === pending.id) ? renderButton({
-        label: 'Заменить сохранённую', variant: 'secondary', attributes: { 'data-action': 'import-backup-replace' },
+        label: i18n.backup.replaceSavedCollection, variant: 'secondary', attributes: { 'data-action': 'import-backup-replace' },
     }) : ''}
-        ${renderButton({ label: 'Отмена', variant: 'secondary', attributes: { 'data-action': 'cancel-backup' } })}
+        ${renderButton({ label: i18n.common.cancel, variant: 'secondary', attributes: { 'data-action': 'cancel-backup' } })}
       </div>
     </dialog>` : ''}`;
 }

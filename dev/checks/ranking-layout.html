@@ -1,0 +1,9 @@
+<!doctype html><body><script>
+const list=[]
+window.onmessage=e=>{if(e.origin===location.origin && typeof e.data==='string' && e.data.startsWith('[')){list.push(e.data);if(list.length===5)document.body.innerText=JSON.stringify(list)}}
+for(const [width,height] of [[320,568],[375,812],[900,768],[1024,768],[1440,900]]){
+const frame=document.createElement('iframe')
+frame.width=width;frame.height=height;frame.src='./ranking-preview.html?layout'
+document.body.append(frame)
+}
+</script>

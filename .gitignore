@@ -1,9 +1,12 @@
 node_modules/
+.pnpm-store/
 dist/
 .vitest/
 coverage/
 *.local
-data/
+input/
 docs/plans
 tmp/
 terms.md
+docs/refactoring-baseline
+blob-report/

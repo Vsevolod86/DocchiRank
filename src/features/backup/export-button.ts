@@ -1,8 +1,9 @@
+import { i18n } from '../../shared/i18n/i18n';
 import { renderButton } from '../../shared/ui/button';
 
 /** Показывает экспорт коллекции, в том числе в сообщении об ошибке сохранения. */
 export function exportCollectionButton(forSaveError = false): string {
-    const label = 'Скачать историю';
+    const label = i18n.backup.downloadHistory;
     return renderButton({
         label, hidden: forSaveError,
         ...(forSaveError ? { variant: 'secondary' } : {

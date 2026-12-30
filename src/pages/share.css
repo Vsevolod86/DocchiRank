@@ -17,11 +17,11 @@ main:has(.collage-page) {
     min-height: 0;
 }
 .collage-page .section-heading {
-    margin-bottom: .75rem;
+    margin-bottom: var(--space-md);
     container-type: inline-size;
     align-items: center;
     flex-wrap: nowrap;
-    gap: .75rem;
+    gap: var(--space-md);
 }
 .collage-page h1 { margin: 0; font-size: clamp(1.35rem, 4.9cqw, 2.5rem); }
 .collage-format { flex: 0 0 12.5rem; text-align: left; }
@@ -125,6 +125,7 @@ main:has(.collage-page) {
 }
 .collage-count { order: 1; }
 .collage-group select {
+    overflow: clip;
     position: absolute;
     inset: 0;
     width: 100%;
@@ -150,7 +151,7 @@ main:has(.collage-page) {
         min-height: 2.5rem;
         padding: .55rem .65rem;
         border-radius: .5rem;
-        gap: .5rem;
+        gap: var(--space-sm);
         cursor: pointer;
     }
     .collage-group option:hover, .collage-group option:focus-visible { background: var(--surface-muted); }
@@ -198,7 +199,7 @@ main:has(.collage-page) {
     border-radius: .65rem;
     overflow-wrap: anywhere;
 }
-.collage-tags button { display: flex; align-items: center; gap: .4rem; text-align: left; min-height: 2.6rem; padding: .5rem; font-size: .8125rem; }
+.collage-tags button { display: flex; align-items: center; gap: .4rem; text-align: left; min-height: 2.6rem; padding: var(--space-sm); font-size: .8125rem; }
 .collage-tags button[data-cell], .collage-picker-options button[aria-pressed="true"] {
     border-color: var(--accent);
     background: var(--accent-surface);
@@ -235,7 +236,7 @@ main:has(.collage-page) {
     display: flex;
     align-items: stretch;
     justify-content: center;
-    gap: .75rem;
+    gap: var(--space-md);
     padding: 1rem;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -319,7 +320,7 @@ main:has(.collage-page) {
 }
 .collage-preview img { position: absolute; object-fit: contain; }
 .collage-actions, .collage-zoom { display: flex; align-items: center; }
-.collage-actions { justify-content: space-between; gap: .75rem; margin-top: .75rem; }
+.collage-actions { justify-content: space-between; gap: var(--space-md); margin-top: var(--space-md); }
 .collage-actions p { margin: 0; }
 .collage-actions p:empty { display: none; }
 .collage-actions .primary { flex: none; margin-left: auto; }
@@ -348,11 +349,11 @@ main:has(.collage-page) {
 .collage-download p:empty { display: none; }
 .collage-zoom .text-button { min-width: 4.25rem; padding: .5rem .25rem; font-variant-numeric: tabular-nums; }
 .collage-panel { text-align: left; font-size: .875rem; }
-.collage-options fieldset { display: grid; gap: .5rem; border: 0; padding: 0; margin: .75rem 0 0; min-width: 0; }
+.collage-options fieldset { display: grid; gap: var(--space-sm); border: 0; padding: 0; margin: .75rem 0 0; min-width: 0; }
 .collage-options legend { margin-bottom: .35rem; padding: 0; }
 .collage-field, .collage-options legend { font-size: .8rem; color: var(--text-secondary); }
 .collage-field { display: grid; gap: .35rem; }
-.collage-resolution, .collage-tier-options, .collage-preset-options { margin-top: .75rem; }
+.collage-resolution, .collage-tier-options, .collage-preset-options { margin-top: var(--space-md); }
 .collage-resolution select { width: 100%; font-variant-numeric: tabular-nums; }
 .collage-field .input-field { font-size: .875rem; font-weight: 400; min-width: 0; padding: .65rem; }
 .collage-heading-row { display: flex; gap: .4rem; }
@@ -383,7 +384,7 @@ main:has(.collage-page) {
     background: var(--accent-fill);
     border-color: var(--accent-fill);
     color: var(--on-accent);
-    box-shadow: 0 3px 8px #2346df1a;
+    box-shadow: var(--primary-shadow);
     font: 600 .875rem var(--font-family);
     min-height: 2.75rem;
     padding: .625rem 2rem .625rem 2.4rem;
@@ -394,7 +395,7 @@ main:has(.collage-page) {
 .collage-format .collage-select svg { color: var(--on-accent); }
 .collage-format-unseen .collage-format .input-field {
     --pulse-background: var(--accent-fill);
-    --pulse-highlight: color-mix(in srgb, var(--pulse-background), var(--on-accent) 24%);
+    --pulse-highlight: var(--accent-pulse-highlight);
     animation: rating-distribution-pulse var(--rating-distribution-pulse-interval) ease-in-out infinite;
 }
 .collage-format .collage-select:hover { filter: brightness(.97); }
@@ -413,7 +414,7 @@ main:has(.collage-page) {
 :where(:root:not([data-pointer-focus])) .collage-options fieldset label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 4px; }
 .collage-options .collage-palettes {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .75rem;
+    gap: var(--space-md);
     margin-top: .65rem;
 }
 .collage-palettes label {
@@ -448,7 +449,7 @@ main:has(.collage-page) {
     box-shadow: 0 .5rem var(--rule);
     transform: translateY(-.1875rem);
 }
-.collage-options .collage-switch { display: flex; gap: .25rem; flex-wrap: wrap; }
+.collage-options .collage-switch { display: flex; gap: var(--space-xs); flex-wrap: wrap; }
 .collage-switch label { flex: auto; font-size: .8rem; padding: .65rem .25rem; border-radius: .5rem; background: var(--surface); }
 .collage-switch label:has(:checked) { border-color: var(--accent); background: var(--accent-surface); color: var(--accent); font-weight: 600; }
 .collage-switch label:has(:disabled) { color: var(--disabled-text); cursor: default; }

@@ -1,9 +1,9 @@
-import type { CollectionView } from '../../features/collection/collection-commands';
+import type { RatingEditor } from '../../features/rating/rating-commands';
 import { observeRatingChart } from './rating-chart';
 import { syncRatingEditor } from './rating-editor';
 import { observeResultTitles } from './result-table';
 
-export type RatingEditorControls = Pick<CollectionView['ratingEditor'], 'method' | 'center'>;
+export type RatingEditorControls = Pick<RatingEditor, 'method' | 'center'>;
 
 interface ObservedElement {
   element: HTMLElement;
@@ -15,11 +15,17 @@ export class ResultWidgets {
   private chart: ObservedElement | null = null;
   private table: ObservedElement | null = null;
 
+  dispose(): void {
+    this.chart?.observer.disconnect();
+    this.table?.observer.disconnect();
+    this.chart = this.table = null;
+  }
+
   /** Переподключает наблюдателей только при замене или снятии соответствующего участка. */
   update(content: HTMLElement, panel: HTMLElement, editor: RatingEditorControls | null): void {
     if (editor) syncRatingEditor(panel, editor);
     this.chart = watch(panel.querySelector<HTMLElement>('.rating-distribution'), this.chart, observeRatingChart);
-    this.table = watch(content.querySelector<HTMLElement>('.ordered-result'), this.table, observeResultTitles);
+    this.table = watch(content.querySelector<HTMLElement>('[data-ordered-result]'), this.table, observeResultTitles);
   }
 }
 

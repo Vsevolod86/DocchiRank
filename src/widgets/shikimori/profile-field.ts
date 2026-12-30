@@ -1,5 +1,6 @@
-import { parseProfileInput } from '../../integrations/shikimori-data';
-import { escapeHtml } from '../../shared/lib/escape-html';
+import { i18n } from '../../shared/i18n/i18n';
+import { parseProfileInput } from '../../integrations/shikimori/api-data';
+import { renderFormField } from '../../shared/ui/form-field';
 import { renderInput } from '../../shared/ui/input';
 
 /** Параметры поля профиля для формы импорта или проверки ника. */
@@ -13,12 +14,13 @@ interface ShikimoriProfileField {
 
 /** Показывает одинаковое поле для ника и ссылки на профиль Shikimori. */
 export function renderShikimoriProfileField({ id, value, describedBy, disabled = false, hideLabel = false }: ShikimoriProfileField): string {
-    return `<div>
-      <label for="${escapeHtml(id)}"${hideLabel ? ' class="visually-hidden"' : ''}>Ник или ссылка на профиль</label>
-      ${renderInput({
-        type: 'text', name: 'profile', value, appearance: 'outlined',
-        placeholder: 'shikimori.io/username', required: true, disabled, autocomplete: 'off', spellcheck: false,
-        attributes: { id, 'aria-describedby': describedBy, 'data-shikimori-profile': '' },
+    return `<div>${renderFormField({
+        id, label: i18n.import.nicknameOrProfileLink, describedBy, labelClass: hideLabel ? 'visually-hidden' : '',
+        controlMarkup: attributes => renderInput({
+            type: 'text', name: 'profile', value, appearance: 'outlined',
+            placeholder: 'shikimori.io/username', required: true, disabled, autocomplete: 'off', spellcheck: false,
+            attributes: { ...attributes, 'data-shikimori-profile': '' },
+        }),
     })}</div>`;
 }
 

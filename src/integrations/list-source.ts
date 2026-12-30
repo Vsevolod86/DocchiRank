@@ -1,4 +1,5 @@
-import type { ListMedia, Profile, SourceSnapshot } from '../entities/collection/model';
+import type { ListMedia } from '../entities/work/model';
+import type { Profile, SourceSnapshot } from '../entities/collection/list';
 
 /** Наблюдаемый прогресс чтения профиля, проверки доступа и загрузки списка. */
 export interface ImportProgress {

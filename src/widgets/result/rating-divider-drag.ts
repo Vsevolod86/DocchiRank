@@ -26,11 +26,12 @@ interface ActiveDrag {
 }
 
 /** Управляет переносом границ мышью, удержанием и клавиатурой, не меняя строки тайтлов. */
-export function bindResultRatingControls(root: HTMLElement, onMove: (score: number, position: number) => void): void {
+export function bindResultRatingControls(root: HTMLElement, onMove: (score: number, position: number) => void, signal: AbortSignal): void {
   const document = root.ownerDocument;
   const window = document.defaultView;
   if (!window) return;
   let drag: Drag | undefined;
+  signal.addEventListener('abort', () => finish(), { once: true });
 
   /** Запускает удержание на сенсорном экране и ждёт движения мыши на ПК. */
   root.addEventListener('pointerdown', event => {
@@ -39,13 +40,13 @@ export function bindResultRatingControls(root: HTMLElement, onMove: (score: numb
     if (event.isTrusted) grip.setPointerCapture(event.pointerId);
     const point = { x: event.clientX, y: event.clientY };
     const next: Drag = {
-      grip, table: grip.closest<HTMLTableElement>('.result-table')!, wrap: grip.closest<HTMLElement>('.result-table-wrap')!,
+      grip, table: grip.closest<HTMLTableElement>('table')!, wrap: grip.closest<HTMLElement>('[data-result-scroll]')!,
       pointerId: event.pointerId, score: Number(grip.dataset.ratingDivider), touch: event.pointerType !== 'mouse',
       origin: point, point, hold: undefined,
     };
     drag = next;
     if (next.touch) next.hold = window.setTimeout(() => start(next), RESULT_RATING_DRAG.holdMs);
-  });
+  }, { signal });
 
   root.addEventListener('pointermove', event => {
     if (!drag || drag.pointerId !== event.pointerId) return;
@@ -55,30 +56,30 @@ export function bindResultRatingControls(root: HTMLElement, onMove: (score: numb
       if (drag.touch) finish();
       else start(drag);
     }
-  });
+  }, { signal });
 
   root.addEventListener('pointerup', event => {
     if (!drag || drag.pointerId !== event.pointerId) return;
     drag.point = { x: event.clientX, y: event.clientY };
     if (drag.active) paint(drag);
     finish(drag.active?.destination);
-  });
+  }, { signal });
 
   for (const type of ['pointercancel', 'lostpointercapture'] as const) {
     root.addEventListener(type, event => {
       if (drag?.pointerId === event.pointerId) finish();
-    });
+    }, { signal });
   }
 
   root.addEventListener('contextmenu', event => {
     if (event.target instanceof Element && event.target.closest('[data-rating-divider]')) event.preventDefault();
-  });
+  }, { signal });
 
   root.addEventListener('click', event => {
     const toggle = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-result-fold]') : null;
     if (!toggle || drag) return;
-    setResultSectionExpanded(toggle.closest('.result-table')!, toggle, toggle.getAttribute('aria-expanded') === 'false');
-  });
+    setResultSectionExpanded(toggle.closest('table')!, toggle, toggle.getAttribute('aria-expanded') === 'false');
+  }, { signal });
 
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape' && drag) {
@@ -92,12 +93,12 @@ export function bindResultRatingControls(root: HTMLElement, onMove: (score: numb
 
     event.preventDefault();
     const position = Number(grip.dataset.ratingPosition);
-    const positions = ratingGaps(grip.closest('.result-table')!).map(gap => gap.position);
+    const positions = ratingGaps(grip.closest('table')!).map(gap => gap.position);
     const index = positions.indexOf(position);
     if (index < 0) return;
     const destination = positions[index + (event.key === 'ArrowUp' ? -1 : 1)];
     if (destination !== undefined) onMove(Number(grip.dataset.ratingDivider), destination);
-  });
+  }, { signal });
 
   /** Показывает скрытые строки на время жеста и удерживает ручку на месте при раскрытии. */
   function start(next: Drag): void {

@@ -1,4 +1,4 @@
-import type { Work } from '../../entities/collection/model';
+import type { Work } from '../../entities/work/model';
 import { commonTags } from './comparison-view';
 import { COMPARISON_SWIPE, INTERFACE_TIMING } from '../../config/interface';
 
@@ -11,14 +11,45 @@ interface GroupTouch {
     dragged: boolean;
 }
 
+interface CarouselPosition {
+    index: number;
+    paused: boolean;
+}
+
+/** Владеет подписками и таймерами текущей пары. */
+export class ComparisonCarousels {
+    private release: (() => void) | null = null;
+
+    private positions: CarouselPosition[] = [];
+
+    /** Перевод той же пары сохраняет ручную прокрутку и паузу с обеих сторон. */
+    remember(container: HTMLElement): void {
+        this.positions = [...container.querySelectorAll('[data-comparison-carousel]')].map(card => ({
+            index: Number(card.querySelector('[data-carousel-position]')!.textContent) - 1,
+            paused: !!card.querySelector('[data-carousel-pause][aria-pressed="true"]'),
+        }));
+    }
+
+    start(container: HTMLElement, works: Work[]): void {
+        this.stop();
+        this.release = startComparisonCarousels(container, works, this.positions);
+        this.positions = [];
+    }
+
+    stop(): void {
+        this.release?.();
+        this.release = null;
+    }
+}
+
 /** Подключает управление карточками группы до смены текущей пары. */
-export function startComparisonCarousels(container: HTMLElement, works: Work[]): (() => void) | null {
+function startComparisonCarousels(container: HTMLElement, works: Work[], positions: CarouselPosition[]): (() => void) | null {
     const cards = container.querySelectorAll<HTMLElement>('[data-comparison-carousel]');
     if (!cards.length) return null;
 
     const events = new AbortController();
-    const tags = container.querySelector<HTMLElement>('.comparison-tags');
-    for (const card of cards) bindCarousel(card, events.signal, refreshTags);
+    const tags = container.querySelector<HTMLElement>('[data-comparison-tags]');
+    cards.forEach((card, i) => bindCarousel(card, events.signal, refreshTags, positions[i]));
 
     /** Учитывает видимый слайд каждой стороны, включая ручной просмотр. */
     function refreshTags(): void {
@@ -35,16 +66,18 @@ export function startComparisonCarousels(container: HTMLElement, works: Work[]):
 }
 
 /** Синхронизирует превью мышью, свайпы и автоперелистывание группы. */
-function bindCarousel(card: HTMLElement, signal: AbortSignal, refreshTags: () => void): void {
+function bindCarousel(card: HTMLElement, signal: AbortSignal, refreshTags: () => void, saved?: CarouselPosition): void {
     const slides = card.querySelectorAll<HTMLElement>('[data-carousel-slide]');
-    const position = card.querySelector<HTMLElement>('.comparison-carousel-position')!;
-    const pause = card.querySelector<HTMLButtonElement>('.comparison-carousel-pause');
+    const position = card.querySelector<HTMLElement>('[data-carousel-position]')!;
+    const pause = card.querySelector<HTMLButtonElement>('[data-carousel-pause]');
     let index = Array.from(slides).findIndex(slide => !slide.hidden);
     let mouseOver = false;
     let touch: GroupTouch | undefined;
     let suppressClick = false;
     let timer: ReturnType<typeof setInterval> | undefined;
-    prepareCovers();
+    if (saved?.paused) pause?.setAttribute('aria-pressed', 'true');
+    if (saved && saved.index !== index) show(saved.index);
+    else prepareCovers();
     restartTimer();
 
     signal.addEventListener('abort', () => clearInterval(timer), { once: true });

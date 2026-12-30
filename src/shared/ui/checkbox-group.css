@@ -1,0 +1,44 @@
+.filter-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-width: 0;
+    min-height: 2rem;
+    padding: .35rem;
+    border: 0;
+    border-radius: 5px;
+    text-align: left;
+    font-size: .8rem;
+    color: var(--text-secondary);
+    background: transparent;
+}
+
+.filter-option>span:last-child {
+    overflow-wrap: anywhere;
+}
+
+.filter-option:hover:not(:disabled) {
+    background: var(--surface-hover);
+}
+
+.filter-option.binary {
+    cursor: pointer;
+}
+
+.filter-option.binary input {
+    flex: 0 0 1.2rem;
+    width: 1.2rem;
+    height: 1.2rem;
+    margin: 0;
+    accent-color: var(--accent-fill);
+    cursor: pointer;
+}
+
+.filter-option.disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.filter-option.disabled:hover {
+    background: transparent;
+}

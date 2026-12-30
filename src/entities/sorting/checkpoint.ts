@@ -1,5 +1,5 @@
 import { activeActions, comparisonActionCount, effectiveAnswers, isRelation } from './journal';
-import type { Answer, ComparisonCheckpoint, SortingEvent } from './session';
+import type { Answer, ComparisonCheckpoint, SortingEvent, SortingSession } from './session';
 
 /** Сворачивает старые действия в действующие отношения и последнюю точку перезапуска поиска. */
 export function checkpointHistory(sessionId: string, previous: ComparisonCheckpoint | undefined, history: SortingEvent[], limit: number): {
@@ -71,6 +71,12 @@ export function readRecentHistory(history: SortingEvent[], frozenThrough: number
     if (!valid) throw new Error('Некорректное событие журнала.');
     return { id: event.id, sequence, type, leftId, rightId, answer, targetEventId, affectedIds: [...affectedIds] };
   });
+}
+
+/** Включает решения из контрольной точки. История дополнительно ограничивает их через recentAnswers. */
+export function sessionAnswers({ sessionId, history, checkpoint }: Pick<SortingSession, 'sessionId' | 'history' | 'checkpoint'>): SortingEvent[] {
+  const active = activeActions(history, checkpoint?.sequence);
+  return [...effectiveAnswers(active, checkpointAnswers(sessionId, checkpoint)).values()];
 }
 
 /** Отбирает только ответы, чей номер ещё входит в видимую часть журнала. */

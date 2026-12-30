@@ -24,7 +24,7 @@
 .catalog-brand {
     display: inline-flex;
     align-items: center;
-    gap: .5rem;
+    gap: var(--space-sm);
     font-size: 1.35rem;
     font-weight: 750;
     letter-spacing: -.04em;
@@ -95,7 +95,7 @@
 .catalog-links {
     display: flex;
     flex-direction: column;
-    gap: .25rem;
+    gap: var(--space-xs);
 }
 
 .catalog-links a {
@@ -169,7 +169,7 @@
 
 .variant-heading {
     display: grid;
-    gap: .25rem;
+    gap: var(--space-xs);
     margin-bottom: var(--space-lg);
     font-size: .9rem;
 }
@@ -187,6 +187,19 @@
     font-size: .9rem;
 }
 
+.sample-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    flex-wrap: wrap;
+}
+
+.sample-actions > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
 .field-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -202,6 +215,7 @@
 }
 
 .sample-field > span,
+.sample-field > label,
 .sample-options legend {
     font-size: .95rem;
     font-weight: 600;
@@ -291,7 +305,7 @@
 
 .color-sample {
     height: 1.65rem;
-    margin-bottom: .25rem;
+    margin-bottom: var(--space-xs);
     border: 1px solid var(--line);
     border-radius: .35rem;
     background: var(--sample);
@@ -314,7 +328,7 @@
 
 .font-token div {
     display: grid;
-    gap: .25rem;
+    gap: var(--space-xs);
 }
 
 .font-sample {

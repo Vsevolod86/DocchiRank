@@ -6,7 +6,7 @@
     background: var(--surface);
     color: var(--text);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     padding: .8rem;
     font-size: 1rem;
 }

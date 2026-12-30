@@ -6,7 +6,7 @@ import { activeActions, comparisonActionCount, effectiveAnswers, isRelation } fr
 import { checkpointAnswers, checkpointHistory, readCheckpoint, readRecentHistory, recentAnswers } from './checkpoint';
 import { RelationConflict, Relations } from './relations';
 import type { Relation } from './relations';
-import { storedSortingSession } from './session';
+import { SESSION_SCHEMA_VERSION, storedSortingSession, supportsSessionVersion } from './session';
 import type { AlgorithmPosition, Answer, ComparisonCheckpoint, CurrentPair, EngineInput, EngineOptions, EngineView, Item, ItemHint, MutationResult, SessionInput, SortingEvent, SortingSession, StoredSortingSession } from './session';
 
 /** Интерактивный сортировщик с доказуемыми отношениями и ограниченным журналом действий. */
@@ -57,7 +57,7 @@ export class PairwiseSorterEngine {
   static restore(value: unknown): PairwiseSorterEngine {
     if (!value || typeof value !== 'object') throw new Error('Некорректное состояние сессии.');
     const session = value as SortingSession | StoredSortingSession;
-    if (session.schemaVersion !== 2 || session.algorithmVersion !== SORTING_SETTINGS.algorithmVersion || !Array.isArray(session.history)) {
+    if (!supportsSessionVersion(session) || !Array.isArray(session.history)) {
       throw new Error('Неизвестная версия сессии.');
     }
     const engine = new PairwiseSorterEngine(session.input, { sessionId: session.sessionId });
@@ -143,7 +143,7 @@ export class PairwiseSorterEngine {
     const placed = new Set(orderedIds);
     const pendingIds = this.ids.filter(id => !placed.has(id));
     const snapshot: SortingSession = { ...structuredClone({
-      schemaVersion: 2, algorithmVersion: SORTING_SETTINGS.algorithmVersion, sessionId: this.sessionId, input: this.input,
+      schemaVersion: SESSION_SCHEMA_VERSION, algorithmVersion: SORTING_SETTINGS.algorithmVersion, sessionId: this.sessionId, input: this.input,
       ...(this.checkpoint ? { checkpoint: this.checkpoint } : {}),
       progress: { orderedIds, pendingIds,
         comparisonCount: this.answers.filter(event => isRelation(event.answer)).length, orderedGroups: this.ordered, current: this.current, position: this.position },

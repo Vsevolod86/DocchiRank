@@ -40,7 +40,6 @@ export const SCREEN_DEFAULTS = {
     selectionSettingsCollapsed: false, // Состояние общей панели настроек на экране набора.
     scenario: 'new', // new — с нуля, tag — по жанру или теме.
     tagPickerOpen: false, // Список жанров и тем в карточке сценария.
-    importMode: 'profile', // profile — по нику или ссылке, file — из JSON.
 } as const;
 
 export const DEFAULT_THEME: 'light' | 'dark' = 'light'; // Тема, пока в браузере нет сохранённого выбора.
@@ -71,6 +70,6 @@ export const COMPARISON_KEYS = {
     left: { key: 'ArrowLeft', label: '←' },
     right: { key: 'ArrowRight', label: '→' },
     tie: { key: 'ArrowDown', label: '↓' }, // Ответ «Одинаково».
-    skip: { key: 'Space', label: 'Пробел' },
+    skip: { key: 'Space' },
     undo: { key: 'Control+Z', code: 'KeyZ', label: 'Ctrl+Z' }, // code привязывает отмену к физической клавише независимо от раскладки.
 } as const;

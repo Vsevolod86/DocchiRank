@@ -3,7 +3,7 @@ import { POPULARITY_SETTINGS } from '../src/config/classification.ts';
 
 // Оба справочника используют одну выборку завершённых релизов. Год 0 означает неизвестную дату.
 const source = new URL('../data/shikimori-anime.json', import.meta.url);
-const target = new URL('../src/config/popularity-counts.json', import.meta.url);
+const target = new URL('../src/catalog/popularity-counts.json', import.meta.url);
 const { works } = JSON.parse(readFileSync(source, 'utf8'));
 const years = new Map();
 const ratings = [];
@@ -30,5 +30,5 @@ if (!years.size || !ratings.length) throw Error('Пустой опорный к�
 const rows = [...years].sort(([a], [b]) => a - b).map(([year, counts]) =>
     '  "' + year + '": ' + JSON.stringify(counts.sort((a, b) => a - b)));
 writeFileSync(target, '{\n' + rows.join(',\n') + '\n}\n');
-const scoresTarget = new URL('../src/config/community-scores.json', import.meta.url);
+const scoresTarget = new URL('../src/catalog/community-scores.json', import.meta.url);
 writeFileSync(scoresTarget, '[\n' + ratings.map(row => JSON.stringify(row)).join(',\n') + '\n]\n');

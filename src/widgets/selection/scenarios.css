@@ -1,0 +1,226 @@
+.comparison-scenarios {
+    margin: .5rem 0 2rem;
+}
+
+.comparison-scenarios>h2 {
+    font-size: 1rem;
+    margin-bottom: .8rem;
+}
+
+.scenario-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    align-items: start;
+    gap: .8rem;
+}
+
+.scenario-card {
+    position: relative;
+    min-width: 0;
+    height: 16.8rem;
+    display: flex;
+    flex-direction: column;
+    padding: .8rem .5rem;
+    border: 1px solid color-mix(in srgb, var(--control-line), var(--text) 25%);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--control-line) 30%, transparent);
+}
+
+.scenario-card .card-title {
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: inherit;
+}
+
+.scenario-card.active {
+    background: color-mix(in srgb, var(--surface), var(--accent-surface) 55%);
+}
+
+.scenario-option {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    cursor: pointer;
+}
+
+.scenario-option:has(input:enabled)::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+}
+
+/* Элементы управления остаются над зоной нажатия карточки. */
+.scenario-option input,
+.scenario-action .button,
+.scenario-tag-picker {
+    position: relative;
+    z-index: 1;
+}
+
+.scenario-option input {
+    width: 1rem;
+    height: 1rem;
+    margin: .2rem 0 0;
+    flex-shrink: 0;
+    accent-color: var(--accent-fill);
+}
+
+.scenario-option strong {
+    display: block;
+    width: fit-content;
+    font-size: .95rem;
+    line-height: 1.4;
+}
+
+.scenario-description {
+    display: block;
+    margin: .4rem 0 .25rem;
+    font-size: .8rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+.scenario-option:has(input:disabled) {
+    cursor: default;
+}
+
+.scenario-footer {
+    display: grid;
+    gap: var(--space-sm);
+    margin-top: auto;
+}
+
+.scenario-card.tag-open :is(.scenario-description, .scenario-action) {
+    display: none;
+}
+
+.scenario-card.tag-open .scenario-footer {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    margin-top: .65rem;
+}
+
+.scenario-tag-picker {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.scenario-tag-picker > .button {
+    width: 100%;
+    flex-shrink: 0;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    padding: .55rem .75rem;
+    color: var(--text);
+    text-align: start;
+    font-size: .85rem;
+}
+
+.scenario-tag-picker > .button::after {
+    width: .44rem;
+    height: .44rem;
+    flex-shrink: 0;
+    margin-right: .18rem;
+    border: solid var(--accent);
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-.1rem) rotate(45deg);
+    content: '';
+}
+
+.scenario-tag-picker > .button[aria-expanded="true"]::after {
+    transform: translateY(.1rem) rotate(225deg);
+}
+
+#tag-options:not([hidden]) {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    margin-top: .35rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+}
+
+#tag-options > p {
+    margin: var(--space-sm);
+}
+
+.tag-category-label {
+    padding: .3rem .65rem;
+    background: var(--table-header-surface);
+    color: var(--text);
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.scenario-tags {
+    list-style: none;
+    margin: 0;
+    padding: var(--space-xs);
+}
+
+.scenario-tags button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    width: 100%;
+    min-height: 1.75rem;
+    padding: .2rem .5rem;
+    border-radius: 6px;
+    color: var(--text);
+    text-align: start;
+    font-size: .85rem;
+}
+
+.scenario-tags button:is(:hover, [aria-pressed="true"]) {
+    background: var(--accent-surface);
+}
+
+.scenario-tags button[aria-pressed="true"] {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.tag-count {
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.scenario-action .button {
+    width: 100%;
+    padding: .65rem .5rem;
+    font-size: .85rem;
+}
+
+.scenario-action p {
+    margin: 0 0 .3rem;
+    line-height: 1.35;
+    font-size: .8rem;
+}
+
+@media (max-width: 900px) {
+    .scenario-grid {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: 100%;
+        padding-inline: 1.8rem;
+        overflow-x: auto;
+        overscroll-behavior-inline: contain;
+        scroll-snap-type: inline mandatory;
+        scrollbar-width: none;
+    }
+
+    .scenario-grid::-webkit-scrollbar {
+        display: none;
+    }
+
+    .scenario-card {
+        scroll-snap-align: center;
+        scroll-snap-stop: always;
+    }
+}

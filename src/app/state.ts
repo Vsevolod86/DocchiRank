@@ -1,21 +1,22 @@
+import { SCREEN_DEFAULTS } from '../config/interface';
 import type { StatisticsTop } from '../widgets/result/rating-statistics';
-import type { AnimeDisplayFields } from '../entities/anime/anime-card';
+import type { WorkDisplayFields } from '../entities/work/presentation';
 import type { TagRanking } from '../entities/collection/genres';
 import type { BackupPreview } from '../features/backup/collection-backups';
-import type { CollectionView } from '../features/collection/collection-commands';
-import type { SelectionPersistence } from '../features/selection/selection-persistence';
-import type { ImportMethod, ImportStatus } from '../features/import-list/list-import';
-import type { DisplayFilters } from '../features/selection/filters';
+import type { CollectionView } from '../features/comparison/collection-commands';
+import type { ResumeOptions } from '../features/selection/selection-persistence';
+import type { ImportStatus } from '../features/import-list/list-import';
+import { createDisplayFilters, type DisplayFilters } from '../features/selection/filters';
 import type { ListSort } from '../features/selection/list-order';
-import type { ComparisonScenario } from '../features/collection/comparison-scenarios';
-import type { GroupDisplay } from '../features/collection/group-display';
-import type { PanelGroup } from '../widgets/panel-group-toggle';
-import type { ShareDrafts } from '../pages/share';
+import type { ComparisonScenario } from '../features/selection/comparison-scenarios';
+import type { GroupDisplay } from '../features/comparison/group-display';
+import type { PanelGroup } from '../widgets/panel/group-toggle';
+import type { ShareScreen } from './share-screen';
 
 /** Настройки отображения, которыми владеет оболочка приложения. */
-export interface ScreenPreferences {
+interface ScreenFields {
   cardLayout: 'compact' | 'large' | 'list';
-  displayFields: AnimeDisplayFields;
+  displayFields: WorkDisplayFields;
   mobileResultUserScore: boolean;
   showCommonTags: boolean;
   groupDisplay: GroupDisplay;
@@ -26,17 +27,33 @@ export interface ScreenPreferences {
   selectionSettingsCollapsed: boolean;
   scenario: ComparisonScenario;
   tagPickerOpen: boolean;
-  importMode: ImportMethod;
+}
+
+export interface ScreenPreferences {
+  selection: Pick<ScreenFields, 'cardLayout' | 'filters' | 'listSort' | 'selectionSettingsCollapsed' | 'scenario' | 'tagPickerOpen'>;
+  comparison: Pick<ScreenFields, 'showCommonTags' | 'groupDisplay'>;
+  result: Pick<ScreenFields, 'mobileResultUserScore' | 'statisticsTop'>;
+  shared: Pick<ScreenFields, 'displayFields' | 'collapsedGroups'>;
+}
+
+export function screenPreferences(): ScreenPreferences {
+  const { cardLayout, listSort, selectionSettingsCollapsed, scenario, tagPickerOpen, showCommonTags, groupDisplay,
+    mobileResultUserScore, statisticsTop, displayFields, collapsedGroups } = structuredClone(SCREEN_DEFAULTS);
+  return {
+    selection: { cardLayout, listSort, selectionSettingsCollapsed, scenario, tagPickerOpen, filters: createDisplayFilters() },
+    comparison: { showCommonTags, groupDisplay },
+    result: { mobileResultUserScore, statisticsTop },
+    shared: { displayFields, collapsedGroups },
+  };
 }
 
 /** Состояние, подготовленное для отображения одного экрана. */
-export interface ViewState extends ScreenPreferences, CollectionView {
-  shareDrafts: ShareDrafts;
+export interface ViewState extends ScreenFields, CollectionView {
+  share: ShareScreen;
   selectedTag: Pick<TagRanking, 'kind' | 'tag'> | null;
   canResumeSelection: boolean;
   saveError: string | null;
   backup: Readonly<BackupPreview>;
-  collections: ReturnType<SelectionPersistence['summary']>['collections'];
-  resumeCollectionId: string | null;
+  resumeOptions(): ResumeOptions;
   import: Readonly<ImportStatus>;
 }

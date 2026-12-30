@@ -85,7 +85,7 @@
     display: block;
     width: 100%;
     padding: .4rem .5rem;
-    margin-top: .25rem;
+    margin-top: var(--space-xs);
     border: 1px solid var(--accent-line);
     border-radius: .5rem;
     background: var(--accent-surface);

@@ -1,7 +1,10 @@
+import { LocalizedError, i18n } from '../shared/i18n/i18n';
 import { SORTING_SETTINGS } from '../config/sorting';
-import { createCollection } from '../entities/collection/collection';
-import type { Collection, RatingScale, RatingTransition, Score } from '../entities/collection/model';
-import { RATING_THRESHOLDS, scaleToCutoffs } from '../entities/collection/ratings';
+import { validateSourceSnapshot } from '../entities/collection/collection';
+import type { Collection } from '../entities/collection/model';
+import type { RatingScale, RatingTransition } from '../entities/rating/model';
+import type { Score } from '../entities/work/list-entry';
+import { RATING_THRESHOLDS, scaleToCutoffs } from '../entities/rating/ratings';
 import { PairwiseSorterEngine } from '../entities/sorting/engine';
 import { storedSortingSession } from '../entities/sorting/session';
 import type { SortingSession, StoredSortingSession } from '../entities/sorting/session';
@@ -20,28 +23,28 @@ export function parseCollectionBackup(text: string): Collection {
   try {
     value = JSON.parse(text);
   } catch {
-    throw new Error('Не удалось прочитать JSON резервной копии.');
+    throw new LocalizedError(() => i18n.backup.invalidJson);
   }
   return readCollectionBackup(value);
 }
 
 /** Проверяет версию и содержимое уже разобранной резервной копии. */
 export function readCollectionBackup(value: unknown): Collection {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Неверный формат резервной копии DocchiRank.');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new LocalizedError(() => i18n.backup.invalidFormat);
   const data = value as Record<string, unknown>;
-  if (data.schemaVersion !== BACKUP_SCHEMA_VERSION) throw new Error('Эта версия резервной копии DocchiRank не поддерживается.');
+  if (data.schemaVersion !== BACKUP_SCHEMA_VERSION) throw new LocalizedError(() => i18n.backup.unsupportedVersion);
   return validateCollection(data.collection, true);
 }
 
 /** Копирует проверенную коллекцию, исключая встроенные изображения из сохраняемого состояния. */
 export function copyCollectionForStorage(collection: Collection): Collection {
-  return validateCollection({ ...collection, ...cacheSnapshot(collection) });
+  return validateCollection(collection);
 }
 
 /** Готовит проверенную коллекцию к записи, опуская порядок, если его можно восстановить. */
 export function packCollection(collection: Collection): BackupFile {
   if (comparisonHistorySize(collection.session, collection.archivedSessions) > SORTING_SETTINGS.historyLimit) {
-    throw new Error('Журнал коллекции превышает допустимый предел.');
+    throw new LocalizedError(() => i18n.backup.historyLimit);
   }
   const { session, archivedSessions, orderedIds, ...data } = collection;
   return {
@@ -62,39 +65,40 @@ function comparisonHistorySize(session: StoredSortingSession | null, archivedSes
 
 /** Проверяет модель и выводит порядок из сессии в сокращённой копии. */
 function validateCollection(value: unknown, stored = false): Collection {
-  if (!validSnapshot(value)) throw new Error('Резервная копия содержит неверные данные списка.');
   const data = value as Collection;
+  // Внешние данные проверяем до очистки URL. У рабочей коллекции допустимы встроенные обложки.
+  const snapshot = stored ? value : cacheSnapshot(data);
+  if (!validSnapshot(snapshot)) throw new LocalizedError(() => i18n.backup.invalidList);
   if (typeof data.id !== 'string' || !data.id.trim() || typeof data.name !== 'string' || !data.name.trim()
-    || !Array.isArray(data.selectedIds)) throw new Error('Неверное описание коллекции.');
-  const source = cacheSnapshot(data);
-  const collection = createCollection(source, data.selectedIds, data.id);
-  const listed = new Set(source.entries.map(entry => entry.workId));
+    || !Array.isArray(data.selectedIds)) throw new LocalizedError(() => i18n.backup.invalidCollection);
+  const source = stored ? cacheSnapshot(snapshot) : snapshot;
+  const listed = validateSourceSnapshot(source, data.selectedIds);
   const session = data.session === null ? null : readSession(data.session, listed, stored);
   const sessionOrder = session?.progress.orderedIds;
-  if (stored && session && 'orderedIds' in data) throw new Error('В резервной копии с сессией порядок восстанавливается из журнала.');
+  if (stored && session && 'orderedIds' in data) throw new LocalizedError(() => i18n.backup.unexpectedOrder);
   const orderedIds = stored && sessionOrder ? sessionOrder : data.orderedIds;
-  if (!Array.isArray(orderedIds) || !validIds(orderedIds, listed)) throw new Error('Установленный порядок содержит повторные или неизвестные ID.');
+  if (!Array.isArray(orderedIds) || !validIds(orderedIds, listed)) throw new LocalizedError(() => i18n.backup.invalidOrder);
   if (!stored && sessionOrder && (sessionOrder.length !== orderedIds.length || sessionOrder.some((id, index) => id !== orderedIds[index]))) {
-    throw new Error('Порядок коллекции не совпадает с состоянием сравнения.');
+    throw new LocalizedError(() => i18n.backup.orderMismatch);
   }
-  if (data.archivedSessions !== undefined && !Array.isArray(data.archivedSessions)) throw new Error('Неверный архив сессий.');
+  if (data.archivedSessions !== undefined && !Array.isArray(data.archivedSessions)) throw new LocalizedError(() => i18n.backup.invalidSessionArchive);
   const archivedSessions = data.archivedSessions?.map(value => readSession(value, listed, stored));
   if (comparisonHistorySize(session, archivedSessions) > SORTING_SETTINGS.historyLimit) {
-    throw new Error('Журнал коллекции превышает допустимый предел.');
+    throw new LocalizedError(() => i18n.backup.historyLimit);
   }
   const sessionIds = [...(session ? [session] : []), ...(archivedSessions ?? [])].map(value => value.sessionId);
-  if (new Set(sessionIds).size !== sessionIds.length) throw new Error('Сессии коллекции содержат повторные идентификаторы.');
+  if (new Set(sessionIds).size !== sessionIds.length) throw new LocalizedError(() => i18n.backup.duplicateSessions);
   const comparisonSelection = readComparisonSelection(data.comparisonSelection, listed);
-  if ((session === null) !== (comparisonSelection === null)) throw new Error('Снимок набора должен соответствовать сессии.');
+  if ((session === null) !== (comparisonSelection === null)) throw new LocalizedError(() => i18n.backup.selectionMismatch);
   const ratingSetIds = data.ratingSetIds;
   if (!Array.isArray(ratingSetIds) || !validIds(ratingSetIds, listed)) {
-    throw new Error('Неверный набор для экспорта оценок.');
+    throw new LocalizedError(() => i18n.backup.invalidExportSet);
   }
   const { genreRanking, themeRanking } = data;
   if (genreRanking !== undefined && themeRanking !== undefined
     || genreRanking !== undefined && !validTagRanking(genreRanking, genreRanking?.genre, data.id)
     || themeRanking !== undefined && !validTagRanking(themeRanking, themeRanking?.theme, data.id)) {
-    throw new Error('Неверный рейтинг по жанру или теме.');
+    throw new LocalizedError(() => i18n.backup.invalidTagRanking);
   }
   const ratings = readRatings(data.ratings, listed);
   const ratingTransition = data.ratingTransition === undefined ? undefined : readRatingTransition(data.ratingTransition, listed);
@@ -102,7 +106,7 @@ function validateCollection(value: unknown, stored = false): Collection {
     scaleToCutoffs(orderedIds.map(id => [id]), ratings);
   }
   return {
-    ...collection, name: data.name, orderedIds: [...orderedIds], session, ratings,
+    ...source, id: data.id, name: data.name, selectedIds: [...data.selectedIds], orderedIds: [...orderedIds], session, ratings,
     comparisonSelection, ratingSetIds: [...ratingSetIds],
     ...(genreRanking ? { genreRanking: structuredClone(genreRanking) } : {}),
     ...(themeRanking ? { themeRanking: structuredClone(themeRanking) } : {}),
@@ -114,15 +118,15 @@ function validateCollection(value: unknown, stored = false): Collection {
 /** Восстанавливает сессию через движок и проверяет наличие всех исходных произведений. */
 function readSession(value: unknown, listed: Set<string>, stored: boolean): SortingSession {
   if (stored && value && typeof value === 'object' && 'progress' in value) {
-    throw new Error('Развёрнутый снимок сравнения в резервной копии не поддерживается.');
+    throw new LocalizedError(() => i18n.backup.unsupportedSnapshot);
   }
   const history = (value as { history?: unknown } | null)?.history;
   if (Array.isArray(history) && history.length > SORTING_SETTINGS.historyLimit) {
-    throw new Error('Журнал коллекции превышает допустимый предел.');
+    throw new LocalizedError(() => i18n.backup.historyLimit);
   }
   const session = PairwiseSorterEngine.copyValidatedState(value);
   const ids = [...session.input.known.flat(), ...session.input.pending];
-  if (ids.some(id => !listed.has(id))) throw new Error('Сессия ссылается на отсутствующее произведение.');
+  if (ids.some(id => !listed.has(id))) throw new LocalizedError(() => i18n.backup.missingWork);
   return session;
 }
 
@@ -137,7 +141,7 @@ function readComparisonSelection(value: Collection['comparisonSelection'], liste
   if (value === null) return null;
   if (!value || !Array.isArray(value.ids) || !validIds(value.ids, listed)
     || (value.scenario !== 'new' && value.scenario !== 'review')) {
-    throw new Error('Неверный снимок набора для сравнения.');
+    throw new LocalizedError(() => i18n.backup.invalidSelection);
   }
   return { ids: [...value.ids], scenario: value.scenario };
 }
@@ -149,17 +153,17 @@ function validIds(value: unknown[], listed: Set<string>): value is string[] {
 
 /** Проверяет сохранённые оценки и опоры независимо от незавершённого повторного размещения. */
 function readRatings(value: unknown, listed: Set<string>): RatingScale {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Неверные данные оценок.');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new LocalizedError(() => i18n.backup.invalidScores);
   const scale = value as RatingScale;
   if (!(scale.topScore === null || scale.topScore === 10) || !Array.isArray(scale.boundaries)
     || scale.boundaries.length !== (scale.topScore === null ? 0 : RATING_THRESHOLDS.length)) {
-    throw new Error('Неверные данные оценок.');
+    throw new LocalizedError(() => i18n.backup.invalidScores);
   }
   const boundaries = [...scale.boundaries].map((boundary, index) => {
     if (!boundary || boundary.scoreBelow !== RATING_THRESHOLDS[index]! - 1) throw new Error('Неверная оценка интервала.');
     if (boundary.aboveId !== null && !listed.has(boundary.aboveId)
       || boundary.belowId !== null && !listed.has(boundary.belowId)
-      || boundary.aboveId !== null && boundary.aboveId === boundary.belowId) throw new Error('Неверные опоры интервала.');
+      || boundary.aboveId !== null && boundary.aboveId === boundary.belowId) throw new LocalizedError(() => i18n.backup.invalidIntervalAnchors);
     return { aboveId: boundary.aboveId, belowId: boundary.belowId, scoreBelow: boundary.scoreBelow };
   });
   return { topScore: scale.topScore, boundaries };
@@ -167,12 +171,12 @@ function readRatings(value: unknown, listed: Set<string>): RatingScale {
 
 /** Проверяет снимок оценок до изменения порядка, не теряя неразрешённый выбор на границе. */
 function readRatingTransition(value: unknown, listed: Set<string>): RatingTransition {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Неверные данные переноса оценок.');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new LocalizedError(() => i18n.backup.invalidTransfer);
   const transition = value as RatingTransition;
   if (!transition.scores || typeof transition.scores !== 'object' || Array.isArray(transition.scores)
     || !Array.isArray(transition.changedIds) || !validIds(transition.changedIds, listed)
     || Object.entries(transition.scores).some(([id, score]) => !listed.has(id) || !validScore(score))) {
-    throw new Error('Неверные оценки или ссылки при изменении порядка.');
+    throw new LocalizedError(() => i18n.backup.invalidReorder);
   }
   return { scores: { ...transition.scores }, changedIds: [...transition.changedIds],
   };

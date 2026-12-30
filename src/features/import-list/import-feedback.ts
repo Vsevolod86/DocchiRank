@@ -1,5 +1,7 @@
+import { i18n } from '../../shared/i18n/i18n';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
+import { renderStatusMessage } from '../../shared/ui/status-message';
 import type { ImportStatus } from './list-import';
 
 /** Показывает прогресс и сообщения на экране импорта. */
@@ -13,7 +15,7 @@ export function importFeedback(status: Readonly<ImportStatus>): string {
 /** Группирует имя и статус в одну строку рядом с кнопками набора. */
 export function collectionSummary(owner: string, status: Readonly<ImportStatus>, fallback = '', action = ''): string {
     const name = escapeHtml(owner);
-    return `<div class="collection-summary" aria-label="Данные набора" aria-busy="${status.loading}">
+    return `<div class="collection-summary" aria-label="${i18n.import.selectionDetails}" aria-busy="${status.loading}">
       <div class="collection-summary-text">
         <strong class="collection-owner" title="${name}">${name}</strong>
         ${importStatus(status.message || fallback)}
@@ -26,21 +28,20 @@ export function collectionSummary(owner: string, status: Readonly<ImportStatus>,
 /** Показывает ошибку полностью, отдельно от однострочного статуса шапки. */
 export function importError(status: Readonly<ImportStatus>): string {
     const message = status.error?.message;
-    return message ? `<p class="import-error small" role="alert">${escapeHtml(message)}</p>` : '';
+    return message ? renderStatusMessage({ className: 'import-error small', role: 'alert', text: message }) : '';
 }
 
 /** Оставляет один обновляемый статус для обоих вариантов импорта. */
 function importStatus(message: string): string {
-    const text = escapeHtml(message);
-    return `<p id="import-status" class="import-status small" role="status" title="${text}" ${message ? '' : 'hidden'}>${text}</p>`;
+    return renderStatusMessage({ id: 'import-status', className: 'import-status small', title: message, hidden: !message, text: message });
 }
 
 /** Показывает иконку отмены на этапе набора во время прерываемой загрузки. */
 function cancelImportButton(status: Readonly<ImportStatus>): string {
     if (!status.loading || !status.cancellable) return '';
     return renderButton({
-        label: 'Отменить загрузку', variant: 'icon',
-        attributes: { 'data-action': 'cancel-import', title: 'Отменить загрузку' },
-        iconPaths: '<path d="m6 6 12 12M6 18 18 6"/>',
+        label: i18n.import.cancelDownload, variant: 'icon',
+        attributes: { 'data-action': 'cancel-import', title: i18n.import.cancelDownload },
+        icon: 'close',
     });
 }

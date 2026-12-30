@@ -1,3 +1,4 @@
+import { i18n } from '../../shared/i18n/i18n';
 import type { SessionInput } from './session';
 
 export type Relation = 'left' | 'right' | 'tie';
@@ -7,7 +8,7 @@ export interface Fact { leftId: string; rightId: string; answer: Relation; event
 /** Ошибка цикла или несовместимого объединения с исходными свидетельствами. */
 export class RelationConflict extends Error {
   /** Сохраняет ID исходных решений, необходимых для явного разрешения конфликта. */
-  constructor(public readonly eventIds: string[]) { super('Ответ противоречит действующим отношениям. Пересмотри связанные решения.'); }
+  constructor(public readonly eventIds: string[]) { super(i18n.errors.conflictingAnswer); }
 }
 
 /** Классы равных и ориентированный граф строгого предпочтения; выводы не попадают в журнал ответов. */

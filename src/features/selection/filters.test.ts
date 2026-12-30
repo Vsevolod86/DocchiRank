@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LIST_STATUSES } from '../../entities/collection/model';
-import type { Collection, ListStatus, Score } from '../../entities/collection/model';
+import { LIST_STATUSES, type ListStatus, type Score } from '../../entities/work/list-entry';
+import type { Collection } from '../../entities/collection/model';
 import { createDisplayFilters, cycleDisplayFilter, toggleFilterGroup, visibleEntries, withScoreBound } from './filters';
 
 describe('фильтры отображения', () => {
@@ -38,6 +38,30 @@ describe('фильтры отображения', () => {
     expect(visibleEntries(collection, filters).map(entry => entry.workId)).toEqual(['1', '2', '5']);
     expect(collection).toEqual(before);
     expect(createDisplayFilters().status.completed).toBe(false);
+  });
+
+  it('применяет сохранённые условия только при наличии тегов и охвата в текущем списке', () => {
+    const collection = fixture();
+    const filters = createDisplayFilters();
+    filters.theme['42'] = true;
+    filters.popularity.niche = true;
+    expect(visibleEntries(collection, filters)).toEqual(collection.entries);
+    collection.works[0]!.themes = [{ id: '42', name: 'Школа' }];
+    collection.works[1]!.themes = [{ id: '42', name: 'Школа' }];
+    expect(visibleEntries(collection, filters)).toEqual(collection.entries.slice(0, 2));
+    const coverage = new Map([['1', { group: 'niche' as const, index: 1 }]]);
+    expect(visibleEntries(collection, filters, coverage)).toEqual(collection.entries.slice(0, 1));
+  });
+
+  it('различает неизвестные типы аниме и манги при смене каталога', () => {
+    const collection = fixture();
+    const filters = createDisplayFilters();
+    filters.kind.unknown = true;
+    collection.media = 'manga';
+    collection.works[0]!.kind = 'manga';
+    expect(visibleEntries(collection, filters)).toEqual(collection.entries);
+    filters.kind['unknown-manga'] = true;
+    expect(visibleEntries(collection, filters)).toEqual(collection.entries.slice(1));
   });
 
   it('показывает только включённые статусы', () => {

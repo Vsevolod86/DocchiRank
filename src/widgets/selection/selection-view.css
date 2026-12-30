@@ -1,0 +1,111 @@
+.selection-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .7rem 1rem;
+    margin: .25rem 0 1.25rem;
+    font-size: .9rem;
+    font-weight: 600;
+}
+
+.selection-counts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .75rem;
+}
+
+#selection-estimate {
+    padding: .3rem .6rem;
+    border: 1px solid var(--accent-border);
+    border-radius: .5rem;
+    background: var(--accent-surface);
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.selection-controls {
+    --view-button-size: 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: .7rem 1rem;
+}
+
+.selection-controls > [data-action="select-all"] {
+    flex-shrink: 0;
+    width: 12rem;
+    min-height: calc(var(--view-button-size) + 2px);
+    padding: 0 .75rem;
+    font-size: .875rem;
+    text-align: center;
+}
+
+.view-switch {
+    display: inline-flex;
+    flex-shrink: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+}
+
+.view-switch button {
+    display: grid;
+    place-items: center;
+    width: var(--view-button-size);
+    height: var(--view-button-size);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+}
+
+.view-switch button+button {
+    border-left: 1px solid var(--line);
+}
+
+.view-switch button:hover:not(:disabled) {
+    background: var(--surface-hover);
+}
+
+.view-switch button[aria-pressed="true"] {
+    background: var(--accent-surface);
+    color: var(--accent);
+}
+
+.view-switch button:focus-visible {
+    outline-offset: -4px;
+}
+
+.view-switch button:disabled {
+    opacity: .5;
+}
+
+.view-switch svg {
+    width: var(--button-icon-size);
+    height: var(--button-icon-size);
+}
+
+.selection-content {
+    min-width: 0;
+}
+
+.filter-count {
+    color: var(--muted);
+    font-size: .875rem;
+    font-weight: 400;
+}
+
+@media (max-width: 900px) {
+    .selection-toolbar {
+        margin-top: 1rem;
+    }
+
+    .selection-controls {
+        justify-content: flex-start;
+    }
+}

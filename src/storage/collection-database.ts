@@ -1,4 +1,6 @@
+import { i18n } from '../shared/i18n/i18n';
 import type { Collection } from '../entities/collection/model';
+import { supportsSessionVersion } from '../entities/sorting/session';
 import { BACKUP_SCHEMA_VERSION } from './backup';
 import type { BackupFile } from './backup';
 import { packCollection, readCollectionBackup } from './collection-backup';
@@ -24,7 +26,7 @@ export function openCollectionDatabase(factory: IDBFactory): Promise<IDBDatabase
     let blocked = false;
     request.onblocked = () => {
       blocked = true;
-      reject(new Error('Другая вкладка блокирует открытие хранилища коллекций.'));
+      reject(new Error(i18n.backup.storageBlocked));
     };
     request.onupgradeneeded = () => {
       const transaction = request.transaction!;
@@ -56,7 +58,7 @@ export function readCollectionRecords(database: IDBDatabase): Promise<{ collecti
     transaction.oncomplete = () => resolve(records);
     request.onsuccess = () => {
       for (const value of request.result as CollectionRecord[]) {
-        if (!validRevision(value?.revision)) continue;
+        if (!canOpenRecord(value)) continue;
         try {
           const collection = readCollectionBackup(value);
           if (collection.profile.source === 'demo') continue;
@@ -100,7 +102,7 @@ function changeCollectionRecord<Result>(database: IDBDatabase, id: string, expec
     transaction.oncomplete = () => resolve(result);
     request.onsuccess = () => {
       const previous = request.result as CollectionRecord | undefined;
-      if (previous && (previous.schemaVersion !== BACKUP_SCHEMA_VERSION || !validRevision(previous.revision))) return;
+      if (previous && !canOpenRecord(previous)) return;
       if ((previous?.revision ?? null) !== expectedRevision) {
         result = 'conflict';
         return;
@@ -112,6 +114,14 @@ function changeCollectionRecord<Result>(database: IDBDatabase, id: string, expec
       }
     };
   });
+}
+
+/** Даже при совпадении UUID не заменяем и не удаляем сессии неизвестной версии. */
+function canOpenRecord(record: CollectionRecord): boolean {
+  if (record?.schemaVersion !== BACKUP_SCHEMA_VERSION || !validRevision(record.revision) || !record.collection) return false;
+  const { session, archivedSessions } = record.collection;
+  return (session === null || supportsSessionVersion(session))
+    && (archivedSessions === undefined || Array.isArray(archivedSessions) && archivedSessions.every(supportsSessionVersion));
 }
 
 /** Проверяет строковое представление UUID ревизии. */

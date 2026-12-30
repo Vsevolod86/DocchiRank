@@ -1,0 +1,47 @@
+.comparison-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.comparison-actions {
+    flex-wrap: wrap;
+}
+
+.comparison-actions .button {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.comparison-conflict {
+    padding: 1rem;
+    margin: 1.25rem 0;
+    border: 1px solid var(--danger-line);
+    border-radius: 10px;
+    color: var(--danger);
+    background: var(--danger-surface);
+    text-align: left;
+}
+
+.comparison-conflict h2 {
+    font-size: 1rem;
+}
+
+.comparison-conflict p,
+.comparison-conflict ul {
+    font-size: .875rem;
+}
+
+.comparison-conflict .comparison-actions {
+    justify-content: flex-start;
+    margin: 1rem 0 0;
+}
+
+@media (max-width: 900px) {
+    .comparison-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCollection } from './collection';
-import type { SourceSnapshot } from './model';
+import type { SourceSnapshot } from './list';
 
 describe('создание коллекции', () => {
   it('не выводит порядок и новые оценки из одинаковых исходных оценок', () => {

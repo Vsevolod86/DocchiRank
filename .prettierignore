@@ -4,5 +4,3 @@ src/app/tests/list-fixture.ts
 src/app/tests/selection.test.ts
 dist/
 tmp/
-test-results/
-playwright-report/

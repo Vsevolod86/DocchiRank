@@ -4,7 +4,7 @@ test.use({ baseURL: 'http://127.0.0.1:5187' });
 
 test('карта компонентов открывает отдельную коллекцию при каждом запуске', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('docchirank.theme', 'dark'));
-  await page.goto('/components.html');
+  await page.goto('/dev/components.html');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const host = page.locator('.catalog-app');
   for (let n = 0; n < 2; n++) {
@@ -23,12 +23,15 @@ test('карта компонентов открывает отдельную к
     await expect(host).toHaveCount(0);
   }
   expect(await page.evaluate(() => indexedDB.databases())).toHaveLength(0);
+  await page.getByRole('link', { name: 'Вернуться в приложение' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.locator('#profile-input')).toBeVisible();
 });
 
 test('страницы ручной проверки запускаются на обезличенной копии', async ({ page }) => {
-  await page.goto('/collage-local-check.html');
+  await page.goto('/dev/checks/collage-local.html');
   await expect(page.getByText('Hidden:', { exact: true })).toBeVisible();
-  await page.goto('/ranking-layout-check.html');
+  await page.goto('/dev/checks/ranking-layout.html');
   await expect(page.locator('iframe')).toHaveCount(0, { timeout: 25000 });
   const rows = JSON.parse(await page.locator('body').innerText()).map(JSON.parse);
   expect(rows.map((row) => row[0]).sort((a, b) => a - b)).toEqual([320, 375, 900, 1024, 1440]);
@@ -36,4 +39,20 @@ test('страницы ручной проверки запускаются на
     expect(row[6]).toBe('Fullmetal Alchemist: Brotherhood');
     expect(row.slice(7, 10)).toEqual([0, 9, 9]);
   }
+});
+
+test('предпросмотр без параметров включает файл коллажа в отчёт', async ({ page }) => {
+  await page.goto('/dev/checks/ranking-preview.html');
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const report = document.body.innerText;
+          if (!report.startsWith('REPORT') || !report.endsWith('ENDREPORT')) return null;
+          const [[, , image]] = JSON.parse(report.slice('REPORT'.length, -'ENDREPORT'.length));
+          return image.slice(0, 32);
+        }),
+      { timeout: 15000 },
+    )
+    .toMatch(/^data:image\/(jpeg|png);base64,/);
 });

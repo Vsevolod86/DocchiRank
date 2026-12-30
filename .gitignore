@@ -9,6 +9,4 @@ docs/plans
 tmp/
 terms.md
 docs/refactoring-baseline
-test-results/
-playwright-report/
 blob-report/

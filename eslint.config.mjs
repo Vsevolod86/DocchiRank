@@ -1,5 +1,5 @@
 import parser from '@babel/eslint-parser';
-import { imports } from './tools/imports.mjs';
+import { imports } from './tools/architecture/imports.mjs';
 
 export default [
   {

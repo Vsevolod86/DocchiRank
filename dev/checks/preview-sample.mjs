@@ -1,8 +1,8 @@
-import '../src/app/styles.css';
-import { mountApp } from '../src/app/mount-app.ts';
-import { demoSource } from '../src/integrations/demo.ts';
-import { MemoryCollectionStore } from '../src/storage/collection-store.ts';
-import { parseCollectionBackup } from '../src/storage/collection-backup.ts';
+import '../../src/app/styles.css';
+import { mountApp } from '../../src/app/mount-app.ts';
+import { demoSource } from '../../src/integrations/demo.ts';
+import { MemoryCollectionStore } from '../../src/storage/collection-store.ts';
+import { parseCollectionBackup } from '../../src/storage/collection-backup.ts';
 
 export async function openPreview() {
   const store = new MemoryCollectionStore();

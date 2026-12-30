@@ -45,11 +45,11 @@ const layers = [
   {
     title: 'Виджеты', path: 'widgets',
     sections: [
-      { id: 'sample-anime-cards', title: 'Карточка произведения', source: 'entities/work/work-card.ts', markup: animeCardSamples() },
-      { id: 'selection-filter', title: 'Тройной флажок', source: 'widgets/settings', markup: `<div class="catalog-surface" id="filter-sample">${filterSample()}</div>` },
-      { id: 'rating-chart', title: 'Диаграмма оценок', source: 'widgets/result/rating-chart.ts', markup: chartSamples() },
+      { id: 'sample-anime-cards', title: 'Карточка произведения', source: 'widgets/selection/selection-view.ts · widgets/work-card/layout.ts', markup: animeCardSamples() },
+      { id: 'selection-filter', title: 'Тройной флажок', source: 'widgets/settings/selection-filter.ts', markup: `<div class="catalog-surface" id="filter-sample">${filterSample()}</div>` },
+      { id: 'rating-chart', title: 'Диаграмма оценок', source: 'widgets/result/rating-chart.ts · shared/ui/bar-chart.ts', markup: chartSamples() },
       { id: 'composite-widgets', title: 'Составные виджеты', source: 'widgets', markup: `<div class="catalog-surface">
-        <p>Проверь импорт, выборку и настройки, сравнение, историю и распределение оценок на демонстрационном наборе.</p>
+        <p>Загрузи демо, выбери тайтлы и закончи сравнение. Проверь историю, границы оценок и редактор коллажей на экране «Поделиться». При закрытии демонстрации коллекция удалится из памяти.</p>
         ${renderButton({ label: 'Открыть демонстрацию', variant: 'primary', attributes: { id: 'open-application-sample' } })}
       </div>` },
     ],

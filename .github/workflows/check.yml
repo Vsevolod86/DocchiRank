@@ -23,9 +23,41 @@ jobs:
           node-version: '24'
       - uses: pnpm/action-setup@v6.1.1
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test:e2e --grep-invert @visual
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v5.0.0
         if: ${{ inputs.upload_pages_artifact }}
         with:
           path: dist
+
+  # Сравниваем в той же ОС, в которой сняты эталоны.
+  visual:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec playwright install --only-shell chromium
+      - run: pnpm test:e2e --grep "@visual"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-visual
+          path: test-results/
+          if-no-files-found: ignore

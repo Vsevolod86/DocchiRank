@@ -14,11 +14,21 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
     "test:watch": "vitest",
+    "lint": "eslint src tools e2e *.mjs && node tools/check-cycles.mjs",
+    "format": "prettier --write src/app/tests \"*.mjs\" \"tools/{imports,preview-sample,check-*}.mjs\" \"e2e/*.mjs\"",
+    "format:check": "prettier --check src/app/tests \"*.mjs\" \"tools/{imports,preview-sample,check-*}.mjs\" \"e2e/*.mjs\"",
+    "test:e2e": "playwright test",
     "benchmark:sorting": "node tools/sorting-benchmark/run.mjs"
   },
   "devDependencies": {
+    "@babel/core": "8.1.9",
+    "@babel/eslint-parser": "8.1.8",
+    "@fontsource/inter": "5.3.2",
+    "@playwright/test": "1.62.1",
+    "eslint": "10.17.0",
     "fake-indexeddb": "6.2.8",
     "happy-dom": "21.0.4",
+    "prettier": "3.10.3",
     "typescript": "7.0.2",
     "vite": "8.3.8",
     "vitest": "5.1.1"

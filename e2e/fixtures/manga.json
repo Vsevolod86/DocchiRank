@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 3,
+  "collection": {
+    "media": "manga",
+    "profile": {
+      "id": "fixture",
+      "nickname": "MangaSample",
+      "url": null,
+      "source": "shikimori"
+    },
+    "works": [
+      {
+        "id": "5114",
+        "name": "A Very Long Journey Through the Library of Forgotten Cities and the Last Railway Station Beyond the Mountains",
+        "russian": null,
+        "url": "https://shikimori.io/mangas/5114",
+        "communityScore": null,
+        "kind": "manga",
+        "coverUrl": null
+      },
+      {
+        "id": "32281",
+        "name": "Another Story",
+        "russian": "Бесконечное путешествие по библиотеке забытых городов и последняя станция по ту сторону гор",
+        "url": "https://shikimori.io/mangas/32281",
+        "communityScore": null,
+        "kind": "light_novel",
+        "coverUrl": null
+      },
+      {
+        "id": "199",
+        "name": "Cloud Atlas",
+        "russian": "Атлас облаков",
+        "url": "https://shikimori.io/mangas/199",
+        "communityScore": null,
+        "kind": null,
+        "coverUrl": null
+      }
+    ],
+    "entries": [
+      {
+        "id": "manga-5114",
+        "workId": "5114",
+        "status": "completed",
+        "originalScore": null,
+        "importedAt": "2026-11-22T00:00:00+07:00"
+      },
+      {
+        "id": "manga-32281",
+        "workId": "32281",
+        "status": "completed",
+        "originalScore": 8,
+        "importedAt": "2026-11-22T00:00:00+07:00"
+      },
+      {
+        "id": "manga-199",
+        "workId": "199",
+        "status": "completed",
+        "originalScore": null,
+        "importedAt": "2026-11-22T00:00:00+07:00"
+      }
+    ],
+    "id": "baseline-manga",
+    "name": "MangaSample",
+    "selectedIds": [
+      "5114",
+      "32281"
+    ],
+    "comparisonSelection": null,
+    "ratingSetIds": [],
+    "ratings": {
+      "topScore": null,
+      "boundaries": []
+    },
+    "session": null,
+    "orderedIds": []
+  }
+}

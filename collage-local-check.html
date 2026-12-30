@@ -1,21 +1,8 @@
 <!doctype html><meta charset="utf-8"><div id="app"></div><script type="module">
-import {mountApp} from './src/app/mount-app.ts'
-import {MemoryCollectionStore} from './src/storage/collection-store.ts'
-import {parseCollectionBackup} from './src/storage/collection-backup.ts'
-import './src/config/interface.css'
-import './src/app/layout.css'
-import './src/styles.css'
-import './src/pages/share.css'
+import { openPreview } from './tools/preview-sample.mjs'
 const q=s=>document.querySelector(s)
 try {
-const store=new MemoryCollectionStore()
-const c=parseCollectionBackup(await (await fetch('/data/docchirank-Vsevolod.86%20(1).json')).text())
-await store.set(c)
-mountApp(q('#app'),{},store)
-q('[data-action="resume-selection"]').click()
-q('[data-screen="share"]').click()
-while(q('[data-share-loading]')) await new Promise(requestAnimationFrame)
-if (!q('.collage-page')) throw new Error('Не удалось открыть редактор коллажей')
+await openPreview()
 const blocked=[]
 for(const n of 'page panel top options actions group preview title select heading sheet stage filters format field zoom tags switch picker work scores category'.split(' ')){
  const el=document.createElement('div')

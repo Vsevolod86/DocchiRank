@@ -7,12 +7,18 @@ import type { SharePage } from '../pages/share';
 import { demoSharePage } from '../pages/demo-share';
 import { renderButton } from '../shared/ui/button';
 
+/** Chromium может запомнить неудачный import до перезагрузки вкладки. */
+async function loadSharePage() {
+  if (navigator.onLine === false) throw new Error('Нет подключения к сети');
+  return import('../pages/share');
+}
+
 /** Загружает редактор один раз, сохраняя черновики только в пределах открытого приложения. */
 export class ShareScreen {
   private editor?: SharePage;
   private status: 'idle' | 'loading' | 'failed' = 'idle';
 
-  constructor(private readonly load = () => import('../pages/share')) {}
+  constructor(private readonly load = loadSharePage) {}
 
   async open(refresh: () => void, preferences: Preferences): Promise<void> {
     if (this.editor || this.status === 'loading') return;

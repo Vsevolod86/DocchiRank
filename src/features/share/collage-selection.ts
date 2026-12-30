@@ -23,6 +23,6 @@ export function filterCollageTitles<T extends FilterableTitle>(
     });
     const { era, popularity, kind, genre, theme } = filters;
     const allEras = !era.length || era.length === ERAS.length;
-    const selectionKey = JSON.stringify([allEras ? [] : era, hidePopularity ? [] : [...popularity], [...kind], [...genre], [...theme]]);
+    const selectionKey = JSON.stringify([allEras ? [] : era, hidePopularity ? [] : [...popularity], [...kind], [...genre].sort(), [...theme].sort()]);
     return { filtered, selectionKey, counts, hidePopularity, allEras, total: ranked.length };
 }

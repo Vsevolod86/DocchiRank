@@ -1,8 +1,9 @@
+import { userMessage, i18n } from '../../shared/i18n/i18n';
 import { tagRanking } from '../../entities/collection/genres';
 import type { Collection } from '../../entities/collection/model';
 import type { Score } from '../../entities/work/list-entry';
 import type { ListMetadataSource } from '../../integrations/list-source';
-import { parseProfileInput } from '../../integrations/shikimori/api-data';
+import { ImportError, parseProfileInput } from '../../integrations/shikimori/api-data';
 import { updateShikimoriExport } from '../../integrations/shikimori/list-json';
 
 type ExportRanking = Pick<Collection, 'media' | 'works' | 'orderedIds' | 'genreRanking' | 'themeRanking'>;
@@ -70,7 +71,8 @@ export class ShikimoriExport {
             nickname = account.nickname;
         } catch (error) {
             if (signal.aborted) return;
-            this.verification = { status: 'error', message: error instanceof Error ? error.message : 'Не удалось проверить профиль Shikimori.' };
+            const describe = error instanceof ImportError ? () => error.message : userMessage(error, () => i18n.errors.verificationFailed);
+            this.verification = { status: 'error', get message() { return describe(); } };
             this.changed();
             return;
         }
@@ -114,9 +116,8 @@ export class ShikimoriExport {
             this.prepare(contents, filename, automatic);
         } catch (error) {
             if (signal.aborted) return;
-            this.file = { status: 'error', message: automatic
-                ? 'Не удалось загрузить список автоматически. Выбери исходный JSON вручную.'
-                : error instanceof Error ? error.message : 'Не удалось подготовить выгрузку.' };
+            const describe = error instanceof ImportError ? () => error.message : userMessage(error, () => i18n.errors.exportFailed);
+            this.file = { status: 'error', get message() { return automatic ? i18n.errors.automaticLoadFailed : describe(); } };
         }
         this.changed();
     }

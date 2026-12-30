@@ -205,6 +205,7 @@ describe('сравнение реальной коллекции', () => {
     app.button('[data-action="start-comparison"]').click();
     expect(app.root.querySelector('[aria-current="step"]')!.getAttribute('data-screen')).toBe('comparison');
     expect(app.store.get('shikimori:42')!.session!.input.pending).toHaveLength(2);
+    expect(app.root.querySelector('[role="progressbar"]')?.getAttribute('aria-valuetext')).toContain('1 сравнение');
   });
 
   it.each([true, false])(

@@ -1,3 +1,5 @@
+import './shikimori-export-dialog.css';
+import { i18n, format } from '../../shared/i18n/i18n';
 import type { Preferences } from '../../storage/preferences';
 import { INTERFACE_TIMING } from '../../config/interface';
 import { ShikimoriExport, type ExportSource, type PreparedExport } from '../../features/shikimori-export/shikimori-export';
@@ -23,90 +25,110 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
     dialog.setAttribute('aria-labelledby', 'shikimori-export-heading');
     const profile = collection.profile;
     const media = collection.media;
-    const progress = media === 'manga' ? 'глав и томов' : 'просмотренных серий';
-    const suggestedNickname = profile.source === 'shikimori' || profile.source === 'shikimori-json' ? profile.nickname : '';
-    const stepStatus = '<span class="visually-hidden shikimori-export-step-status">Шаг выполнен</span>';
-    dialog.innerHTML = renderDialogHeader({
-        headerClass: 'shikimori-export-header', headingId: 'shikimori-export-heading',
-        title: 'Сохранить оценки в Shikimori', closeLabel: 'Закрыть',
-        closeAttributes: { 'data-close-export': '', title: 'Закрыть' },
-        extraMarkup: '<p class="small muted">Четыре шага для синхронизации оценок:</p>',
-    }) + `
-    <ol class="small shikimori-export-steps" data-export-steps>
-      <li aria-current="step">
-        <p><strong class="shikimori-export-step-title">Проверка профиля</strong>${stepStatus}</p>
-        <p>Укажи ник или ссылку на профиль Shikimori.</p>
-        <form id="shikimori-export-profile-form">
-          <div class="shikimori-export-profile-field">
-            ${renderShikimoriProfileField({ id: 'shikimori-export-nickname', value: suggestedNickname, describedBy: 'shikimori-export-profile-status', hideLabel: true })}
-            ${renderButton({ label: 'Проверить', variant: 'secondary', type: 'submit' })}
-          </div>
-          ${renderStatusMessage({ id: 'shikimori-export-profile-status', hidden: true })}
-        </form>
-      </li>
-      <li>
-        <p><strong class="shikimori-export-step-title">Исходный список</strong>${stepStatus}</p>
-        ${renderStatusMessage({ id: 'shikimori-export-file-status', hidden: true })}
-        <form id="shikimori-export-file-form">
-          <details class="shikimori-export-manual">
-            <summary>Загрузить исходный файл вручную</summary>
+    function markup(): string {
+        const progress = media === 'manga' ? i18n.result.chaptersAndVolumesRead : i18n.result.episodesWatched;
+        const suggestedNickname = profile.source === 'shikimori' || profile.source === 'shikimori-json' ? profile.nickname : '';
+        const stepStatus = `<span class="visually-hidden shikimori-export-step-status">${i18n.result.stepComplete}</span>`;
+        return renderDialogHeader({
+            headerClass: 'shikimori-export-header', headingId: 'shikimori-export-heading',
+            title: i18n.result.saveScoresToShikimori, closeLabel: i18n.common.close,
+            closeAttributes: { 'data-close-export': '', title: i18n.common.close },
+            extraMarkup: `<p class="small muted">${i18n.result.exportSteps}</p>`,
+        }) + `
+        <ol class="small shikimori-export-steps" data-export-steps>
+          <li aria-current="step">
+            <p><strong class="shikimori-export-step-title">${i18n.result.profileVerification}</strong>${stepStatus}</p>
+            <p>${i18n.errors.invalidProfile}</p>
+            <form id="shikimori-export-profile-form">
+              <div class="shikimori-export-profile-field">
+                ${renderShikimoriProfileField({ id: 'shikimori-export-nickname', value: suggestedNickname, describedBy: 'shikimori-export-profile-status', hideLabel: true })}
+                ${renderButton({ label: i18n.result.verify, variant: 'secondary', type: 'submit' })}
+              </div>
+              ${renderStatusMessage({ id: 'shikimori-export-profile-status', hidden: true })}
+            </form>
+          </li>
+          <li>
+            <p><strong class="shikimori-export-step-title">${i18n.result.originalList}</strong>${stepStatus}</p>
+            ${renderStatusMessage({ id: 'shikimori-export-file-status', hidden: true })}
+            <form id="shikimori-export-file-form">
+              <details class="shikimori-export-manual">
+                <summary>${i18n.result.manualUpload}</summary>
+                <div class="shikimori-export-step-row">
+                  <div class="shikimori-export-step-copy">
+                    <p>${i18n.result.downloadInstructions} <strong>JSON</strong>.</p>
+                  </div>
+                  <a class="button primary" id="shikimori-export-source" role="link" aria-disabled="true" target="_blank" rel="noopener noreferrer">${i18n.result.downloadOriginalJSON}</a>
+                </div>
+                ${renderFormField({
+                    id: 'shikimori-export-input', label: i18n.result.chooseDownloadedFile, describedBy: 'shikimori-export-file-status',
+                    controlMarkup: attributes => renderInput({
+                        type: 'file', accept: '.json,application/json', appearance: 'outlined',
+                        attributes,
+                    }),
+                })}
+              </details>
+              <div class="shikimori-export-warning" data-export-warning role="status" hidden>
+                <p>${format(i18n.result.missingEntries, { units: progress })}</p>
+                <ul></ul>
+              </div>
+            </form>
+          </li>
+          <li>
             <div class="shikimori-export-step-row">
               <div class="shikimori-export-step-copy">
-                <p>Скачай список тайтлов из Shikimori в формате <strong>JSON</strong>.</p>
+                <p><strong class="shikimori-export-step-title">${i18n.result.downloadUpdatedScores}</strong>${stepStatus}</p>
+                <p class="shikimori-export-note muted">${i18n.result.localProcessing}</p>
               </div>
-              <a class="button primary" id="shikimori-export-source" role="link" aria-disabled="true" target="_blank" rel="noopener noreferrer">Скачать исходный JSON</a>
+              ${renderButton({
+            label: i18n.result.downloadJSON, variant: 'primary', type: 'submit', disabled: true,
+            form: 'shikimori-export-file-form',
+        })}
             </div>
-            ${renderFormField({
-                id: 'shikimori-export-input', label: 'Выбери скачанный файл', describedBy: 'shikimori-export-file-status',
-                controlMarkup: attributes => renderInput({
-                    type: 'file', accept: '.json,application/json', appearance: 'outlined',
-                    attributes,
-                }),
-            })}
-          </details>
-          <div class="shikimori-export-warning" data-export-warning role="status" hidden>
-            <p>В исходном файле нет этих тайтлов. В обновлённый файл они попадут со статусом «Запланировано» и нулём ${progress}.</p>
-            <ul></ul>
-          </div>
-        </form>
-      </li>
-      <li>
-        <div class="shikimori-export-step-row">
-          <div class="shikimori-export-step-copy">
-            <p><strong class="shikimori-export-step-title">Скачать обновлённые оценки</strong>${stepStatus}</p>
-            <p class="shikimori-export-note muted">DocchiRank обрабатывает файл локально, в твоём браузере.</p>
-          </div>
-          ${renderButton({
-        label: 'Скачать JSON', variant: 'primary', type: 'submit', disabled: true,
-        form: 'shikimori-export-file-form',
-    })}
-        </div>
-        ${!operation.allowRanks ? '' : `<div class="shikimori-export-ranks">
-          <input type="checkbox" id="export-ranks" checked aria-labelledby="export-ranks-label" aria-describedby="export-ranks-hint">
-          <span>
-            <label id="export-ranks-label" for="export-ranks">Сохранять места в комментариях</label>&nbsp;<button
-              type="button" class="export-ranks-help" aria-label="Зачем сохранять места в комментариях?"
-              aria-describedby="export-ranks-tooltip" aria-controls="export-ranks-tooltip">?</button>
-            <span id="export-ranks-tooltip" role="tooltip">Shikimori сохраняет оценки, но не порядок тайтлов в рейтинге. Поэтому сохранить место в Shikimori можно только в комментарии к тайтлу.</span>
-          </span>
-          <span id="export-ranks-hint">Не понравились пометки в комментариях? <br>Вернись сюда, убери галочку и сохрани оценки заново.</span>
-        </div>`}
-        ${renderStatusMessage({ id: 'shikimori-export-download-status', hidden: true })}
-      </li>
-      <li>
-        <div class="shikimori-export-step-row">
-          <div class="shikimori-export-step-copy">
-            <p><strong class="shikimori-export-step-title">Импорт в Shikimori</strong>${stepStatus}</p>
-            <p>Загрузи файл и выбери замену существующих записей.</p>
-          </div>
-          <a class="button primary" id="shikimori-export-import" role="link" aria-disabled="true" target="_blank" rel="noopener noreferrer">Загрузить в Shikimori</a>
-        </div>
-      </li>
-    </ol>
-    <div class="shikimori-download-overlay" data-download-overlay hidden>
-      <p class="shikimori-download-notice" role="status">Тут могла быть пятиминутная реклама глупой игры. Пять минут твои. Цени.</p>
-    </div>`;
+            ${!operation.allowRanks ? '' : `<div class="shikimori-export-ranks">
+              <input type="checkbox" id="export-ranks" checked aria-labelledby="export-ranks-label" aria-describedby="export-ranks-hint">
+              <span>
+                <label id="export-ranks-label" for="export-ranks">${i18n.result.saveRanksInComments}</label>&nbsp;<button
+                  type="button" class="export-ranks-help" aria-label="${i18n.result.whySaveRanksInComments}"
+                  aria-describedby="export-ranks-tooltip" aria-controls="export-ranks-tooltip">?</button>
+                <span id="export-ranks-tooltip" role="tooltip">${i18n.result.ranksExplanation}</span>
+              </span>
+              <span id="export-ranks-hint">${i18n.result.removeRanks} <br>${i18n.result.removeRanksHint}</span>
+            </div>`}
+            ${renderStatusMessage({ id: 'shikimori-export-download-status', hidden: true })}
+          </li>
+          <li>
+            <div class="shikimori-export-step-row">
+              <div class="shikimori-export-step-copy">
+                <p><strong class="shikimori-export-step-title">${i18n.result.importIntoShikimori}</strong>${stepStatus}</p>
+                <p>${i18n.result.uploadInstructions}</p>
+              </div>
+              <a class="button primary" id="shikimori-export-import" role="link" aria-disabled="true" target="_blank" rel="noopener noreferrer">${i18n.result.uploadToShikimori}</a>
+            </div>
+          </li>
+        </ol>
+        <div class="shikimori-download-overlay" data-download-overlay hidden>
+          <p class="shikimori-download-notice" role="status">${i18n.result.thisCouldHaveBeenAFive}</p>
+        </div>`;
 
+    }
+
+    dialog.innerHTML = markup();
+    dialog.addEventListener('docchirank-locale', () => {
+        // Меняем только подписи, оставляя живые поля, файлы и текущую проверку профиля.
+        const translated = document.createElement('dialog');
+        translated.innerHTML = markup();
+        refreshLabels(dialog, translated);
+        const { selectionStart, selectionEnd, selectionDirection } = nickname;
+        const value = nickname.value;
+        const open = manual.open;
+        refresh();
+        nickname.value = value;
+        if (selectionStart !== null && selectionEnd !== null) {
+            nickname.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? 'none');
+        }
+        if (!downloadStatus.hidden && shown) renderDownloadStatus(shown);
+        manual.open = open;
+    });
     const steps = dialog.querySelectorAll('[data-export-steps] > li');
     const profileForm = dialog.querySelector<HTMLFormElement>('#shikimori-export-profile-form')!;
     const nickname = profileForm.querySelector('input')!;
@@ -157,16 +179,16 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
             showStatus(profileStatus, profile.message, true);
         } else if (profile.status !== 'idle') {
             nickname.value = profile.nickname;
-            if (profile.status === 'checking') showStatus(profileStatus, 'Проверяю профиль…');
+            if (profile.status === 'checking') showStatus(profileStatus, i18n.result.checkingProfile);
         }
         fileStatus.hidden = true;
         if (sourceFile.status === 'error') {
             manual.open = true;
             showStatus(fileStatus, sourceFile.message, true);
         } else if (sourceFile.status === 'loading') {
-            showStatus(fileStatus, 'Загружаю список из Shikimori…');
+            showStatus(fileStatus, i18n.result.loadingExport);
         } else if (sourceFile.status === 'ready' && sourceFile.automatic) {
-            showStatus(fileStatus, 'Список был загружен автоматически из Shikimori');
+            showStatus(fileStatus, i18n.result.automaticExport);
         }
         if (shown !== prepared) {
             shown = prepared;
@@ -194,11 +216,16 @@ export function openShikimoriExportDialog(collection: Collection, grades: Readon
             downloadJson(`${filename.replace(/\.json$/i, '')}-docchirank.json`, result.text);
             downloadStarted = true;
             updateSteps();
-            showStatus(downloadStatus, `Изменено оценок: ${result.updated}. Добавлено тайтлов: ${result.added.length}.`
-                + (result.skipped ? ` Не хватило места в комментариях: ${result.skipped}.` : ''));
+            renderDownloadStatus(pending, false);
         } catch {
-            showStatus(downloadStatus, 'Не удалось начать скачивание. Попробуй ещё раз.', true);
+            renderDownloadStatus(pending, true);
         }
+    }
+
+    function renderDownloadStatus({ result }: PreparedExport, failed = downloadStatus.classList.contains('import-error')): void {
+        const summary = format(i18n.result.exportSummary, { updated: result.updated, added: result.added.length })
+            + (result.skipped ? ` ${format(i18n.result.skippedComments, { count: result.skipped })}` : '');
+        showStatus(downloadStatus, failed ? i18n.result.downloadFailed : summary, failed);
     }
 
     /** Убирает плашку и отменяет ожидающее скачивание при смене файла или закрытии окна. */
@@ -292,4 +319,18 @@ function showStatus(element: HTMLElement, message: string, error = false): void 
     element.classList.toggle('import-error', error);
     element.hidden = false;
     element.textContent = message;
+}
+
+function refreshLabels(current: Element, translated: Element): void {
+    for (const attr of ['title', 'aria-label', 'placeholder']) {
+        const label = translated.getAttribute(attr);
+        if (label) current.setAttribute(attr, label);
+    }
+    translated.childNodes.forEach((source, index) => {
+        const target = current.childNodes[index];
+        if (source instanceof Text && target instanceof Text) target.data = source.data;
+        if (source instanceof Element && target instanceof Element && source.tagName === target.tagName) {
+            refreshLabels(target, source);
+        }
+    });
 }

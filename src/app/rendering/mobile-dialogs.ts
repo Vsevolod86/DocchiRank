@@ -1,3 +1,4 @@
+import { i18n } from '../../shared/i18n/i18n';
 import type { AppView } from './app-view';
 import { SettingsDialog } from './settings-dialog';
 
@@ -37,12 +38,12 @@ export class MobileDialogs {
         if (!view.panel || reset) this.settingsDialog.close();
         this.settingsDialog.setTitle(view.panel?.label ?? null);
         if (!view.mobileStatistics || reset) this.statisticsDialog.close();
-        this.statisticsDialog.setTitle(view.mobileStatistics ? 'Статистика' : null);
+        this.statisticsDialog.setTitle(view.mobileStatistics ? i18n.navigation.statistics : null);
         if (this.statisticsContent.closest('dialog')?.open && view.mobileStatistics) {
             this.setStatistics(view.mobileStatistics());
         }
         if (!view.mobileDistribution || reset) this.distributionDialog.close();
-        this.distributionDialog.setTitle(view.mobileDistribution ? 'Распределение оценок' : null);
+        this.distributionDialog.setTitle(view.mobileDistribution ? i18n.navigation.scoreDistribution : null);
         if (this.distributionElement.open && view.mobileDistribution) this.setDistribution(view.mobileDistribution());
     }
 

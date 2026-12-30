@@ -1,3 +1,4 @@
+import { i18n } from '../../shared/i18n/i18n';
 import type { TierLetter } from './tier-list';
 
 export const palettes = [
@@ -27,12 +28,12 @@ interface FormatOptions {
 }
 
 export const collageFormats = {
-    wide: { label: 'Мой топ (5×2)', heading: null, palette: 'Кобальт', controls: null },
-    list: { label: 'Мой топ', heading: null, palette: 'Бумага', controls: 'titles' },
-    tiers: { label: 'Тир-лист', heading: 'Мой тир-лист', palette: 'Классика', controls: 'tiers' },
-    genres: { label: 'Жанры и темы', heading: 'Лучшие в своём жанре', palette: 'Сирень', controls: 'categories' },
-    taste: { label: 'Мой вкус', heading: 'Мой вкус', palette: 'Кобальт', controls: null },
-    opinion: { label: 'Вопреки обществу', heading: 'Вопреки обществу', palette: 'Классика', controls: 'columns' },
+    wide: { get label() { return i18n.share.myTopPicks52; }, heading: null, palette: 'Кобальт', controls: null },
+    list: { get label() { return i18n.share.myTopPicks; }, heading: null, palette: 'Бумага', controls: 'titles' },
+    tiers: { get label() { return i18n.share.tierList; }, get heading() { return i18n.share.myTierList; }, palette: 'Классика', controls: 'tiers' },
+    genres: { get label() { return i18n.share.genresAndThemes; }, get heading() { return i18n.share.bestInEachCategory; }, palette: 'Сирень', controls: 'categories' },
+    taste: { get label() { return i18n.share.myTaste; }, get heading() { return i18n.share.myTaste; }, palette: 'Кобальт', controls: null },
+    opinion: { get label() { return i18n.share.againstTheCrowd; }, get heading() { return i18n.share.againstTheCrowd; }, palette: 'Классика', controls: 'columns' },
 } as const satisfies Record<string, FormatOptions>;
 
 export type CollageLayout = keyof typeof collageFormats;

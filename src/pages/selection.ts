@@ -1,3 +1,4 @@
+import { i18n } from '../shared/i18n/i18n';
 import type { Collection } from '../entities/collection/model';
 import { pendingSelectionView } from '../widgets/import/import-view';
 import { selectionView } from '../widgets/selection/selection-view';
@@ -16,7 +17,7 @@ export function selectionPage(collection: Collection | null, options: SelectionV
     content: selectionView(collection, options, canCompare),
     details: [],
     panel: {
-      className: 'filter-panel', label: 'Настройки набора',
+      className: 'filter-panel', label: i18n.selection.selectionSettings,
       sections: { settings: settingsPanel(settings, collection) },
     },
   };

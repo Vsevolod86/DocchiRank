@@ -37,8 +37,8 @@ describe('импорт Shikimori', () => {
       url: `https://shikimori.io/${media === 'manga' ? 'ranobe' : 'animes'}/1`,
       coverUrl: 'https://shikimori.io/posters/1.jpg', franchise: 'example-series',
       releaseDate: media === 'manga' ? '2005-02' : '2005-02-06',
-      genres: [{ id: '8', name: 'Драма' }],
-      themes: [{ id: '40', name: 'Психологическое' }],
+      genres: [{ id: '8', name: 'Drama', russian: 'Драма' }],
+      themes: [{ id: '40', name: 'Psychological', russian: 'Психологическое' }],
     });
     expect(result.works[1]!.completedCount).toBe(0);
     expect(result.works[2]!.completedCount).toBeUndefined();

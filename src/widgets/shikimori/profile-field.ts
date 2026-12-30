@@ -1,3 +1,4 @@
+import { i18n } from '../../shared/i18n/i18n';
 import { parseProfileInput } from '../../integrations/shikimori/api-data';
 import { renderFormField } from '../../shared/ui/form-field';
 import { renderInput } from '../../shared/ui/input';
@@ -14,7 +15,7 @@ interface ShikimoriProfileField {
 /** Показывает одинаковое поле для ника и ссылки на профиль Shikimori. */
 export function renderShikimoriProfileField({ id, value, describedBy, disabled = false, hideLabel = false }: ShikimoriProfileField): string {
     return `<div>${renderFormField({
-        id, label: 'Ник или ссылка на профиль', describedBy, labelClass: hideLabel ? 'visually-hidden' : '',
+        id, label: i18n.import.nicknameOrProfileLink, describedBy, labelClass: hideLabel ? 'visually-hidden' : '',
         controlMarkup: attributes => renderInput({
             type: 'text', name: 'profile', value, appearance: 'outlined',
             placeholder: 'shikimori.io/username', required: true, disabled, autocomplete: 'off', spellcheck: false,

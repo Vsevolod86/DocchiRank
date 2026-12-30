@@ -1,3 +1,4 @@
+import { i18n } from '../../shared/i18n/i18n';
 import type { WorkId } from '../work/model';
 import type { Collection } from './model';
 import type { SourceSnapshot } from './list';
@@ -10,7 +11,7 @@ export function createCollection(source: SourceSnapshot, selectedIds: readonly W
   return {
     ...structuredClone(source),
     id,
-    name: source.profile.source === 'demo' ? 'Демонстрационная коллекция' : source.profile.nickname,
+    name: source.profile.source === 'demo' ? i18n.import.demoCollection : source.profile.nickname,
     selectedIds: [...selectedIds],
     orderedIds: [],
     session: null,

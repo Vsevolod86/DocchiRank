@@ -1,8 +1,9 @@
+import { i18n } from '../../shared/i18n/i18n';
 import type { Collection, SavedSelection } from '../../entities/collection/model';
 import type { CollectionStore, CollectionSummary } from '../../storage/collection-store';
 import type { SelectionStore } from '../../storage/selection-store';
 
-const resumeError = 'Коллекция сохранена, но не удалось обновить быстрый доступ к продолжению.';
+const resumeError = () => i18n.errors.resumeShortcut;
 
 /** Доступные сохранения и текущий выбор в карточке «Продолжить». */
 export interface ResumeOptions {
@@ -30,7 +31,7 @@ export class SelectionPersistence {
   private selectionSequence = 0;
   private resumeId: string | null;
   private readonly pendingSaves = new Map<string, number>();
-  private readonly saveErrors = new Map<string, string>();
+  private readonly saveErrors = new Map<string, () => string>();
 
   /** Принимает хранилища и последний указатель продолжения. */
   constructor(
@@ -43,7 +44,7 @@ export class SelectionPersistence {
 
   /** Возвращает ошибку записи без перечисления остальных коллекций. */
   saveError(activeId: string): string | null {
-    return this.saveErrors.get(activeId) ?? null;
+    return this.saveErrors.get(activeId)?.() ?? null;
   }
 
   /** При отсутствии указанного сохранения предлагает первое доступное. */
@@ -67,14 +68,14 @@ export class SelectionPersistence {
   }
 
   /** Удаляет сохранение и переключает быстрый доступ, если он указывал на удалённую запись. */
-  remove(id: string): Promise<string | null> {
+  remove(id: string): Promise<(() => string) | null> {
     return this.track(this.removeSaved(id));
   }
 
-  private async removeSaved(id: string): Promise<string | null> {
+  private async removeSaved(id: string): Promise<(() => string) | null> {
     const result = await this.store.remove(id);
-    if (result === 'conflict') return 'Сохранение изменилось в другой вкладке. Обнови страницу и проверь его перед удалением.';
-    if (result === 'failed') return 'Не удалось удалить сохранение. Попробуй ещё раз.';
+    if (result === 'conflict') return () => i18n.errors.saveChanged;
+    if (result === 'failed') return () => i18n.errors.deleteFailed;
 
     this.saveErrors.delete(id);
     const savedId = this.selectionStore?.get()?.collectionId;
@@ -106,11 +107,11 @@ export class SelectionPersistence {
     this.pendingSaves.set(id, ticket);
     const result = await write;
 
-    let error: string | null = null;
+    let error: (() => string) | null = null;
     if (result === 'conflict') {
-      error = 'Эта коллекция изменилась в другой вкладке. Экспортируй изменения из этой вкладки перед перезагрузкой.';
+      error = () => i18n.errors.collectionChanged;
     } else if (result === 'failed') {
-      error = 'Не удалось сохранить коллекцию в браузере. Прогресс остаётся в этой вкладке. Экспортируй резервную копию.';
+      error = () => i18n.errors.saveFailed;
     } else if (ticket > this.selectionSequence) {
       this.selectionSequence = ticket;
       // Новая выборка без сессии не перехватывает кнопку продолжения сохранённого сравнения.
@@ -122,7 +123,7 @@ export class SelectionPersistence {
     this.pendingSaves.delete(id);
     if (error) this.saveErrors.set(id, error);
     else this.saveErrors.delete(id);
-    return error;
+    return error?.() ?? null;
   }
 
   /** Сохраняет указатель и запоминает его для текущей вкладки. */

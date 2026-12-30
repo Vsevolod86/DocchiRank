@@ -1,3 +1,4 @@
+import { i18n } from '../../shared/i18n/i18n';
 import { collageFormats, layouts, palettes } from '../../features/share/collage-formats';
 import { buildCollage } from '../../features/share/collage-model';
 import type { ShareDraft } from '../../features/share/share-drafts';
@@ -129,10 +130,10 @@ export function mountCollageEditor(slot: HTMLElement, panel: HTMLElement, data: 
             resolution.closest('details')!.hidden = true;
             tagPanel.hidden = true;
             preview = undefined;
-            const message = layout === 'genres' && selection.filtered.length ? 'В выборке нет тайтлов с жанрами или темами.'
-                : layout === 'opinion' ? 'Нет тайтлов с противоположными оценками у тебя и Shikimori.'
-                : layout === 'taste' ? 'Нет популярных или нишевых фаворитов и тайтлов из группы «Люблю вопреки».'
-                : 'Нет подходящих тайтлов. Измени фильтры в настройках коллажа.';
+            const message = layout === 'genres' && selection.filtered.length ? i18n.share.emptyTags
+                : layout === 'opinion' ? i18n.share.emptyOpinion
+                : layout === 'taste' ? i18n.share.emptyTaste
+                : i18n.share.emptyFilters;
             slot.innerHTML = renderEmptyState(message, true);
             return;
         }

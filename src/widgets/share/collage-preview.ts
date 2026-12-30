@@ -1,3 +1,4 @@
+import { i18n, format } from '../../shared/i18n/i18n';
 import { cellItem } from '../../features/share/collage-cells';
 import type { Palette, TopImage } from '../../features/share/collage-formats';
 import type { Collage } from '../../features/share/collage-model';
@@ -16,17 +17,17 @@ import { drawTop, drawTopHeading, PREVIEW_SCALE } from './top-image';
 export function mountPreview(slot: HTMLElement, covers: PreviewCovers, resolution: HTMLSelectElement,
     { top, selection }: Collage, palette: Palette, tagPanel: HTMLElement, resize: (letter: TierLetter, count: number) => void) {
     const reuse = !!slot.querySelector('.collage-stage');
-    if (!reuse) slot.innerHTML = `<div class="collage-stage" tabindex="0" role="region" aria-label="Предпросмотр рейтинга">
-        <div class="collage-preview"><div class="collage-sheet"><canvas aria-label="Рейтинг"></canvas></div></div>
+    if (!reuse) slot.innerHTML = `<div class="collage-stage" tabindex="0" role="region" aria-label="${i18n.share.rankingPreview}">
+        <div class="collage-preview"><div class="collage-sheet"><canvas aria-label="${i18n.share.ranking}"></canvas></div></div>
     </div>
     <div class="collage-actions">
         <div class="collage-zoom">
-            ${zoomButton('out', 'Уменьшить')}
-            <button type="button" class="text-button" title="Вписать в окно" aria-label="Вписать в окно">100%</button>
-            ${zoomButton('in', 'Увеличить')}
+            ${zoomButton('out', i18n.share.zoomOut)}
+            <button type="button" class="text-button" title="${i18n.share.fitToWindow}" aria-label="${i18n.share.fitToWindow}">100%</button>
+            ${zoomButton('in', i18n.share.zoomIn)}
         </div>
         ${renderStatusMessage({ className: 'small' })}
-        ${renderButton({ label: 'Скачать', variant: 'primary' })}
+        ${renderButton({ label: i18n.share.downloadLabel, variant: 'primary' })}
     </div>`;
     const preview = slot.querySelector<HTMLElement>('.collage-preview')!;
     const sheet = preview.querySelector<HTMLElement>('.collage-sheet')!;
@@ -36,7 +37,7 @@ export function mountPreview(slot: HTMLElement, covers: PreviewCovers, resolutio
     const ctx = canvas.getContext('2d');
     if (!ctx) {
         resolution.closest('details')!.hidden = true;
-        status.textContent = 'Браузер не поддерживает создание картинки.';
+        status.textContent = i18n.share.noCanvas;
         button.disabled = true;
         return;
     }
@@ -92,7 +93,7 @@ export function mountPreview(slot: HTMLElement, covers: PreviewCovers, resolutio
                 control.type = 'button';
                 control.onpointerdown = event => event.stopPropagation();
                 control.disabled = count + delta < 1 || count + delta > maximum;
-                control.setAttribute('aria-label', `${delta > 0 ? 'Добавить' : 'Убрать'} тайтл в ряду ${letter}`);
+                control.setAttribute('aria-label', format(i18n.share.aTitleInRow, { action: delta > 0 ? i18n.share.add : i18n.share.remove, tier: letter }));
                 control.onclick = () => {
                     const keyboard = control.matches(':focus-visible');
                     resize(letter, count + delta);

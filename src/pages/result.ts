@@ -1,3 +1,4 @@
+import { i18n } from '../shared/i18n/i18n';
 import { createWorkIndex } from '../entities/work/work-index';
 import { renderEmptyState } from '../shared/ui/status-message';
 import type { WorkDisplayFields } from '../entities/work/presentation';
@@ -41,11 +42,11 @@ export function resultPage(collection: Collection, { data, shareIcon, statistics
   ], () => ratingStatisticsContent(index, data, collapsedGroups, statisticsTop)) : undefined;
   const table = sections.table.render([...ranking, collection.media, ...Object.values(displayFields)], () =>
     data.groups.length > 0 ? resultTables(index, collection.media, displayFields, data)
-      : renderEmptyState('Размещённых произведений пока нет.'));
+      : renderEmptyState(i18n.result.unranked));
   const exportControl = collection.profile.source === 'demo'
     ? null : shikimoriExportButton(!feedback.comparisonConflict && canExportShikimori(collection, data));
   const shareButton = shareIcon
-    ? `<button type="button" class="icon-button" data-screen="share" aria-label="Поделиться" title="Поделиться">${shareIcon}</button>`
+    ? `<button type="button" class="icon-button" data-screen="share" aria-label="${i18n.navigation.share}" title="${i18n.navigation.share}">${shareIcon}</button>`
     : '';
   return {
     content: resultView(collection, feedback, data, index.worksById),
@@ -69,7 +70,7 @@ export function resultPage(collection: Collection, { data, shareIcon, statistics
     ],
     panel: {
       className: 'filter-panel result-panel',
-      label: 'Настройки результата',
+      label: i18n.result.resultSettings,
       sections: {
         ...(distribution ? { distribution: ratingEditor(collapsedGroups.distribution ? '' : distribution(), collapsedGroups.distribution) } : {}),
         ...(statistics ? { statistics: ratingStatistics(collapsedGroups.statistics ? '' : statistics(), collapsedGroups.statistics) } : {}),

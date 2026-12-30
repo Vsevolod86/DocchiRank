@@ -1,3 +1,4 @@
+import { i18n } from '../../shared/i18n/i18n';
 import { categorySelection } from './category-selection';
 import { cellItem, type CellSelection, type RankedTitle, type TitleCell } from './collage-cells';
 import { collageFormats, isCollagePreset, tierLevels, type CollagePreset, type TopImage } from './collage-formats';
@@ -33,6 +34,8 @@ export function buildCollage(data: ShareViewData, draft: ShareDraft, settings: F
         if (layout === 'genres') {
             const tags = categorySelection(filtered, selectionKey, draft);
             if (!tags.cells.length) return;
+            // При переводе меняется алфавитный порядок вариантов, но не расположение обложек.
+            tags.save();
             return { top: { ...header, layout, items: tags.cells.map(cellItem) }, selection: tags };
         }
         const items = filtered.slice(0, 10).map((item, index) => ({
@@ -120,7 +123,7 @@ function tierCells(works: RankedTitle[], positions: readonly number[], letter: T
     const row = slots.map(({ chosen }) => chosen ?? automatic.shift()!);
     const visible = row.map(work => work.id);
     return row.map((chosen, index) => ({
-        label: 'Тир ' + letter, tier: letter, works, chosen,
+        label: i18n.share.tier + letter, tier: letter, works, chosen,
         remember(id) {
             manual.set(index, id);
             visible[index] = id;

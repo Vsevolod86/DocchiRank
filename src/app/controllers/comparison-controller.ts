@@ -132,6 +132,7 @@ export function comparisonController({ root, state, display, commands, navigatio
     if (root.querySelector('.settings-dialog[open]') || target.closest('input:not([type="checkbox"]), textarea')
       || (target instanceof HTMLElement && target.isContentEditable)) return;
     const select = target.closest('select');
+    if (select?.matches('[data-locale]')) return;
     if (select && globalThis.CSS?.supports('selector(select:open)') && select.matches(':open')) return;
 
     let shortcut = event.key === ' ' ? 'Space' : event.key;

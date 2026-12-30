@@ -1,3 +1,4 @@
+import { i18n } from '../../shared/i18n/i18n';
 import type { SidePanelView } from '../../pages/page-view';
 
 export class SidePanel {
@@ -9,6 +10,17 @@ export class SidePanel {
         this.panel = shell.ownerDocument.createElement('aside');
         this.panel.id = 'app-settings-panel';
         this.panelHandleZone = shell.querySelector('.sidebar-handle-zone--settings')!;
+    }
+
+    refreshLabels(): void {
+        const { menu, sidePanel, hide, show } = i18n.navigation;
+        const navigation = this.shell.querySelector<HTMLButtonElement>('.sidebar-handle--navigation')!;
+        const settings = this.panelHandleZone.querySelector('button')!;
+        for (const button of [navigation, settings]) {
+            const action = button.getAttribute('aria-expanded') === 'true' ? hide : show;
+            button.title = action + ' ' + (button === navigation ? menu : sidePanel);
+            button.setAttribute('aria-label', button.title);
+        }
     }
 
     /** Обновляет секции панели отдельно, сохраняя их порядок и прямых соседей в DOM. */

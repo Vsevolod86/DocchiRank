@@ -1,3 +1,4 @@
+import { i18n, format } from '../../shared/i18n/i18n';
 import { chooseTitle, replacementOptions, type CellSelection, type RankedTitle, type TitleCell } from '../../features/share/collage-cells';
 import { previewCover } from '../../integrations/cover-loader';
 import { showTemporaryDialog, renderDialogHeader } from '../../shared/ui/dialog';
@@ -13,7 +14,7 @@ export function addCellSelect(preview: HTMLElement, selection: CellSelection, in
     control.style.cssText = position;
     const trigger = document.createElement('button');
     trigger.type = 'button';
-    trigger.title = 'Смена тайтла';
+    trigger.title = i18n.share.changeTitle;
     trigger.setAttribute('aria-haspopup', 'dialog');
     trigger.onpointerdown = event => event.stopPropagation();
     trigger.onclick = () => {
@@ -31,7 +32,7 @@ export function addCellSelect(preview: HTMLElement, selection: CellSelection, in
     function refresh(): void {
         const cell = cells[index]!;
         trigger.value = cell.chosen.id;
-        trigger.setAttribute('aria-label', `Смена тайтла · ${cell.label}: ${cell.chosen.title}`);
+        trigger.setAttribute('aria-label', format(i18n.share.changeTitleWithName, { label: cell.label, title: cell.chosen.title }));
     }
 }
 
@@ -39,10 +40,10 @@ export function addCellSelect(preview: HTMLElement, selection: CellSelection, in
 function addPickerBadges(poster: HTMLElement, { popularity, ratings }: RankedTitle): void {
     const badges = document.createElement('span');
     badges.className = 'collage-picker-badges';
-    if (popularity === 'popular') badge('popular', 'Популярное', 'Высокий охват на Shikimori');
-    if (popularity === 'niche') badge('niche', 'Нишевое', 'Низкий охват на Shikimori');
-    if (ratings?.group.endsWith('-high')) badge('high', 'Признание', 'Оценка Shikimori выше ориентира по жанрам и темам');
-    if (ratings?.group.endsWith('-low')) badge('low', 'Критика', 'Оценка Shikimori ниже ориентира по жанрам и темам');
+    if (popularity === 'popular') badge('popular', i18n.share.popular, i18n.share.highReachOnShikimori);
+    if (popularity === 'niche') badge('niche', i18n.share.niche, i18n.share.lowReachOnShikimori);
+    if (ratings?.group.endsWith('-high')) badge('high', i18n.share.acclaimed, i18n.share.aboveBaseline);
+    if (ratings?.group.endsWith('-low')) badge('low', i18n.share.criticized, i18n.share.belowBaseline);
     if (badges.childElementCount) poster.append(badges);
 
     /** Поясняет базу сравнения при наведении на метку. */
@@ -61,13 +62,14 @@ function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, c
     const cell = cells[index]!;
     const dialog = document.createElement('dialog');
     dialog.className = 'settings-dialog collage-picker';
+    dialog.dataset.cellIndex = String(index);
     const works = replacementOptions(cell, cells);
     const quick = works.slice(0, QUICK_CHOICES);
     dialog.style.setProperty('--card-count', String(quick.length));
     dialog.setAttribute('aria-labelledby', 'collage-picker-title');
     dialog.innerHTML = renderDialogHeader({
         headerClass: 'settings-dialog-heading', headingId: 'collage-picker-title',
-        title: `Смена тайтла · ${cell.label}`, closeLabel: 'Закрыть',
+        title: format(i18n.share.changeTitleLabel, { label: cell.label }), closeLabel: i18n.common.close,
     }) + '<div class="collage-picker-body"><div class="collage-picker-options"></div></div>';
     const list = dialog.querySelector<HTMLElement>('.collage-picker-options')!;
     quick.forEach(addCard);
@@ -76,7 +78,7 @@ function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, c
         more.type = 'button';
         more.className = 'text-button collage-picker-more';
         const current = works.indexOf(cell.chosen);
-        more.textContent = `Показать все (${works.length})` + (!quick.includes(cell.chosen) ? ` · выбран №${current + 1}` : '');
+        more.textContent = format(i18n.share.showAll, { count: works.length }) + (!quick.includes(cell.chosen) ? ` ${format(i18n.share.selected, { count: current + 1 })}` : '');
         list.after(more);
         more.onclick = () => {
             more.remove();
@@ -86,10 +88,10 @@ function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, c
             const search = document.createElement('input');
             search.type = 'search';
             search.className = 'input-field input-field--outlined';
-            search.placeholder = 'Поиск по названию';
+            search.placeholder = i18n.share.searchByTitle;
             search.setAttribute('aria-label', search.placeholder);
             const empty = document.createElement('p');
-            empty.textContent = 'Ничего не найдено';
+            empty.textContent = i18n.share.noResults;
             empty.hidden = true;
             list.before(search);
             list.after(empty);
@@ -115,14 +117,14 @@ function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, c
         card.setAttribute('aria-pressed', String(work === cell.chosen));
         const poster = document.createElement('span');
         poster.className = 'collage-picker-poster';
-        poster.textContent = 'Нет обложки';
+        poster.textContent = i18n.share.noCover;
         const url = previewCover(work.cover);
         if (url) {
             const image = new Image();
             image.alt = '';
             image.loading = 'lazy';
             image.referrerPolicy = 'no-referrer';
-            image.onerror = () => image.replaceWith('Нет обложки');
+            image.onerror = () => image.replaceWith(i18n.share.noCover);
             poster.replaceChildren(image);
             image.src = url;
         }
@@ -132,7 +134,7 @@ function showCellOptions(slot: HTMLElement, cells: TitleCell[], index: number, c
         const used = cells.flatMap((other, i) => i !== index && other.chosen.id === work.id ? [i + 1] : []);
         if (used.length) {
             const note = document.createElement('small');
-            note.textContent = cell.remember ? 'Поменять местами' : `${used.length === 1 ? 'В ячейке' : 'В ячейках'} ${used.join(', ')}`;
+            note.textContent = cell.remember ? i18n.share.swap : `${used.length === 1 ? i18n.share.inCell : i18n.share.inCells} ${used.join(', ')}`;
             description.append(note);
         }
         card.append(poster, description);

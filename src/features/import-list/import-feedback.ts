@@ -1,3 +1,4 @@
+import { i18n } from '../../shared/i18n/i18n';
 import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { renderStatusMessage } from '../../shared/ui/status-message';
@@ -14,7 +15,7 @@ export function importFeedback(status: Readonly<ImportStatus>): string {
 /** Группирует имя и статус в одну строку рядом с кнопками набора. */
 export function collectionSummary(owner: string, status: Readonly<ImportStatus>, fallback = '', action = ''): string {
     const name = escapeHtml(owner);
-    return `<div class="collection-summary" aria-label="Данные набора" aria-busy="${status.loading}">
+    return `<div class="collection-summary" aria-label="${i18n.import.selectionDetails}" aria-busy="${status.loading}">
       <div class="collection-summary-text">
         <strong class="collection-owner" title="${name}">${name}</strong>
         ${importStatus(status.message || fallback)}
@@ -39,8 +40,8 @@ function importStatus(message: string): string {
 function cancelImportButton(status: Readonly<ImportStatus>): string {
     if (!status.loading || !status.cancellable) return '';
     return renderButton({
-        label: 'Отменить загрузку', variant: 'icon',
-        attributes: { 'data-action': 'cancel-import', title: 'Отменить загрузку' },
+        label: i18n.import.cancelDownload, variant: 'icon',
+        attributes: { 'data-action': 'cancel-import', title: i18n.import.cancelDownload },
         icon: 'close',
     });
 }

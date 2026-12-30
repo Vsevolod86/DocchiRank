@@ -11,8 +11,8 @@ export function resultTableCells(work: Work, entry: ListEntry, fields: Readonly<
     ? `<a href="${escapeHtml(work.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(primary)}</a>` : `<span>${escapeHtml(primary)}</span>`;
   return `<td class="result-cover">${cover(work)}</td>
     ${fields.russianTitle || fields.originalTitle || fields.status ? `<td class="result-names">
-      ${primary === null ? '' : `<span class="result-primary-title" data-card-field="${translated ? 'russianTitle' : 'originalTitle'}" ${translated ? '' : 'lang="en"'}>${heading}</span>`}
-      ${secondary ? `<span class="result-secondary-title" lang="en" data-card-field="originalTitle">${escapeHtml(secondary)}</span>` : ''}
+      ${primary === null ? '' : `<span class="result-primary-title" data-card-field="${translated ? 'russianTitle' : 'originalTitle'}" ${translated ? 'lang="ru"' : 'lang="und"'}>${heading}</span>`}
+      ${secondary ? `<span class="result-secondary-title" lang="und" data-card-field="originalTitle">${escapeHtml(secondary)}</span>` : ''}
       ${fields.status ? `<small data-card-field="status">${statusText(media, entry.status)}</small>` : ''}</td>` : ''}
     ${fields.userScore ? `<td class="result-numeric" data-card-field="userScore">${scoreText(entry.originalScore)}</td>` : ''}`;
 }

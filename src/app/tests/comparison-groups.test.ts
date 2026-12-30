@@ -65,6 +65,31 @@ describe('сравнение реальной коллекции', () => {
     expect(app.root.querySelector('.comparison-progress-label strong')?.textContent).toBe('4');
   });
 
+  it('сохраняет видимую карточку и паузу карусели при смене языка', async () => {
+    await app.startDemoComparison();
+    vi.useFakeTimers();
+    try {
+      app.button('[data-action="answer"][data-answer="tie"]').click();
+      const position = () => app.root.querySelector('[data-carousel-position]')!.textContent;
+      const first = position();
+      vi.advanceTimersByTime(2500);
+      const second = position();
+      expect(second).not.toBe(first);
+      app.button('[data-carousel-pause]').click();
+      const language = app.root.querySelector<HTMLSelectElement>('[data-locale]')!;
+      for (const value of ['en', 'ru']) {
+        language.value = value;
+        language.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(app.button('[data-carousel-pause]').getAttribute('aria-pressed')).toBe('true');
+        expect(position()).toBe(second);
+        vi.advanceTimersByTime(2500);
+        expect(position()).toBe(second);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('переключает способ показа группы и циклически меняет карточки каждые 2,5 секунды', async () => {
     await app.startDemoComparison();
     app.button('[data-action="answer"][data-answer="tie"]').click();

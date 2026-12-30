@@ -1,3 +1,4 @@
+import { i18n, format } from '../../shared/i18n/i18n';
 import type { ListMedia } from '../../entities/work/model';
 import { ERAS } from '../../entities/classification/popularity';
 import { ALL_ERAS_LABEL, workFilterGroups, type WorkFilterGroup, type WorkFilters } from '../../entities/classification/filters';
@@ -11,18 +12,18 @@ export function collageFilters(ranked: readonly FilterableTitle[], media: ListMe
     const groups = workFilterGroups(media, ranked, {
         era: ranked.some(item => item.year > 0), popularity: ranked.some(item => item.popularity),
     });
-    const coverageHint = canRefresh ? 'Нет данных об охвате. Обнови список на странице «Набор».'
-        : 'В рейтинге нет данных об охвате Shikimori.';
+    const coverageHint = canRefresh ? i18n.share.refreshReach
+        : i18n.share.missingReach;
     const tagStatus = `<div class="collage-tag-status small muted" data-collage-tag-status hidden>
         <span role="status"></span>
-        ${renderButton({ label: 'Отменить загрузку', variant: 'text', attributes: { 'data-action': 'cancel-import' } })}
+        ${renderButton({ label: i18n.import.cancelDownload, variant: 'text', attributes: { 'data-action': 'cancel-import' } })}
     </div>`;
-    const reset = renderButton({ label: 'Сбросить', variant: 'text', attributes: { 'data-reset-collage-filters': '' } });
+    const reset = renderButton({ label: i18n.settings.reset, variant: 'text', attributes: { 'data-reset-collage-filters': '' } });
     return `<details class="settings-subgroup filter-section collage-filters" data-share-group="filters" open>
-        ${panelSummary(3, 'Фильтры', '<span aria-live="polite"></span>' + reset)}
+        ${panelSummary(3, i18n.settings.filters, '<span aria-live="polite"></span>' + reset)}
         <div class="filter-section-content">
             ${groups.map(({ key, label, options }) => {
-                const empty = key === 'era' ? 'Годы выпуска неизвестны.' : key === 'popularity' ? coverageHint : undefined;
+                const empty = key === 'era' ? i18n.share.releaseYearsUnknown : key === 'popularity' ? coverageHint : undefined;
                 return (key === 'genre' ? tagStatus : '') + group(key, label, options, empty);
             }).join('')}
         </div>
@@ -30,9 +31,9 @@ export function collageFilters(ranked: readonly FilterableTitle[], media: ListMe
 }
 
 /** Нативные поля попадают в черновик формата вместе с остальными настройками. */
-function group(key: WorkFilterGroup, label: string, options: [string, string][], empty = label + ' пока недоступны.'): string {
+function group(key: WorkFilterGroup, label: string, options: [string, string][], empty = format(i18n.settings.unavailable, { label })): string {
     const allEras = key === 'era' && options.length
-        ? [{ caption: ALL_ERAS_LABEL, checked: false, attributes: { 'data-all-eras': '' } }] : [];
+        ? [{ caption: ALL_ERAS_LABEL(), checked: false, attributes: { 'data-all-eras': '' } }] : [];
     const { actionMarkup, optionsMarkup } = renderCheckboxGroup({
         label, empty, countClass: key === 'popularity' ? 'collage-count' : undefined,
         ...(key === 'era' ? {} : { action: { 'data-select-collage-group': label } }),
@@ -92,5 +93,5 @@ export function updateCollageFilters(settings: HTMLFormElement, result: ReturnTy
         button.textContent = action;
         button.setAttribute('aria-label', action + ': ' + button.dataset.selectCollageGroup);
     }
-    settings.querySelector('.collage-filters summary span')!.textContent = `${result.filtered.length} из ${result.total}`;
+    settings.querySelector('.collage-filters summary span')!.textContent = format(i18n.share.filteredCount, { shown: result.filtered.length, total: result.total });
 }

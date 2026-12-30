@@ -71,6 +71,6 @@ export const COMPARISON_KEYS = {
     left: { key: 'ArrowLeft', label: '←' },
     right: { key: 'ArrowRight', label: '→' },
     tie: { key: 'ArrowDown', label: '↓' }, // Ответ «Одинаково».
-    skip: { key: 'Space', label: 'Пробел' },
+    skip: { key: 'Space' },
     undo: { key: 'Control+Z', code: 'KeyZ', label: 'Ctrl+Z' }, // code привязывает отмену к физической клавише независимо от раскладки.
 } as const;

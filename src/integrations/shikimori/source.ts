@@ -4,7 +4,8 @@ import type { Profile, SourceSnapshot } from '../../entities/collection/list';
 import { mergeListMetadata } from '../../entities/collection/list-metadata';
 import { validateSourceSnapshot } from '../../entities/collection/collection';
 import type { ListMetadataSource, ImportOptions, ImportProgress, ListLoadOptions, MetadataResult } from '../list-source';
-import { cancelledImport, collectShikimoriList, ImportError, invalidResponse, parseProfile, parseProfileInput, parseWorkPage, SHIKIMORI_ORIGIN, SHIKIMORI_TARGET_TYPE, shikimoriExportPath } from './api-data';
+import { cancelledImport, collectShikimoriList, invalidResponse, parseProfile, parseWorkPage } from './api-response';
+import { ImportError, parseProfileInput, SHIKIMORI_ORIGIN, SHIKIMORI_TARGET_TYPE, shikimoriExportPath } from './api-data';
 
 const workFields = 'id name russian url score kind poster { mainUrl } franchise airedOn { year month day } genres { id name russian kind } statusesStats { status count }';
 
@@ -52,13 +53,13 @@ export class ShikimoriSource implements ListMetadataSource {
   async enrich(source: SourceSnapshot, options: ImportOptions = {}): Promise<MetadataResult> {
     validateSourceSnapshot(source);
     const media = source.media;
-    if (source.works.some(work => !/^[1-9]\d*$/.test(work.id))) throw new ImportError('input', 'Для подгрузки нужны ID тайтлов Shikimori.');
+    if (source.works.some(work => !/^[1-9]\d*$/.test(work.id))) throw new ImportError('input', { key: 'missingIds' });
     let snapshot = structuredClone(source);
     let matched = 0;
     try {
       const { metadataBatchSize } = SHIKIMORI_REQUESTS;
       if (!Number.isSafeInteger(metadataBatchSize) || metadataBatchSize < 1) {
-        throw new ImportError('input', 'Размер пакета метаданных в настройках должен быть положительным целым числом.');
+        throw new ImportError('input', { key: 'invalidBatchSize' });
       }
       for (let offset = 0; offset < source.works.length; offset += metadataBatchSize) {
         const ids = source.works.slice(offset, offset + metadataBatchSize).map(anime => anime.id);
@@ -77,7 +78,7 @@ export class ShikimoriSource implements ListMetadataSource {
     } catch (error) {
       if (!(error instanceof ImportError)) throw error;
       const metadataError = error.code === 'forbidden' || error.code === 'not-found'
-        ? new ImportError(error.code, 'Shikimori не предоставил публичные сведения о тайтлах. Попробуй позже.') : error;
+        ? new ImportError(error.code, { key: 'metadataUnavailable' }) : error;
       return { snapshot, matched, error: metadataError };
     }
   }
@@ -112,15 +113,15 @@ export class ShikimoriSource implements ListMetadataSource {
         const retryAt = Number.isFinite(seconds) && seconds >= 0 ? Date.now() + seconds * 1000 : Date.parse(retryAfter ?? '');
         this.notBefore = Math.max(Date.now() + SHIKIMORI_REQUESTS.intervalMs,
           Number.isFinite(retryAt) && retryAt > Date.now() ? retryAt : Date.now() + SHIKIMORI_REQUESTS.retryFallbackMs);
-        throw new ImportError('rate-limit', 'Shikimori ограничил частоту запросов. Подожди немного и повтори загрузку.');
+        throw new ImportError('rate-limit', { key: 'rateLimit' });
       }
-      if (response.status === 404) throw new ImportError('not-found', 'Профиль не найден или недоступен.\nПроверь ник.');
+      if (response.status === 404) throw new ImportError('not-found', { key: 'notFound' });
       if (response.status === 401 || response.status === 403) {
         throw new ImportError('forbidden', progress.stage === 'profile'
-          ? 'Не удалось проверить профиль Shikimori. Попробуй позже.'
-          : 'Список закрыт или недоступен без авторизации. Можно загрузить только открытый список.');
+          ? { key: 'profileForbidden' }
+          : { key: 'listForbidden' });
       }
-      if (!response.ok) throw new ImportError('server', `Shikimori временно недоступен (HTTP ${response.status}). Повтори загрузку позже.`);
+      if (!response.ok) throw new ImportError('server', { key: 'server', params: { status: response.status } });
       try {
         return await read(response);
       } catch (error) {
@@ -129,9 +130,9 @@ export class ShikimoriSource implements ListMetadataSource {
       }
     } catch (error) {
       if (options.signal?.aborted) throw cancelledImport();
-      if (timeout.signal.aborted) throw new ImportError('timeout', `Shikimori не ответил за ${SHIKIMORI_REQUESTS.timeoutMs / 1000} секунд. Повтори загрузку.`);
+      if (timeout.signal.aborted) throw new ImportError('timeout', { key: 'timeout', params: { seconds: SHIKIMORI_REQUESTS.timeoutMs / 1000 } });
       if (error instanceof ImportError) throw error;
-      throw new ImportError('network', 'Не удалось связаться с Shikimori. Проверь соединение и повтори загрузку.');
+      throw new ImportError('network', { key: 'network' });
     } finally {
       clearTimeout(timer);
       this.notBefore = Math.max(this.notBefore, Date.now() + SHIKIMORI_REQUESTS.intervalMs);

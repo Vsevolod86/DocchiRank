@@ -1,3 +1,4 @@
+import { i18n, format } from '../../shared/i18n/i18n';
 import { renderIcon } from '../../shared/ui/icon';
 import { scoreText, title, type WorkDisplayFields } from '../../entities/work/presentation';
 import { resultRows } from '../../features/rating/result-rows';
@@ -24,16 +25,16 @@ export function showResultRow(content: HTMLElement, workId: string): void {
 }
 
 const ratingDescriptions: Record<Score, string> = {
-    1: 'Хуже некуда',
-    2: 'Ужасно',
-    3: 'Очень плохо',
-    4: 'Плохо',
-    5: 'Более-менее',
-    6: 'Нормально',
-    7: 'Хорошо',
-    8: 'Отлично',
-    9: 'Великолепно',
-    10: 'Эпик вин!',
+    get 1() { return i18n.result.theWorst; },
+    get 2() { return i18n.result.awful; },
+    get 3() { return i18n.result.veryBad; },
+    get 4() { return i18n.result.bad; },
+    get 5() { return i18n.result.soSo; },
+    get 6() { return i18n.result.fine; },
+    get 7() { return i18n.result.good; },
+    get 8() { return i18n.result.great; },
+    get 9() { return i18n.result.excellent; },
+    get 10() { return i18n.result.epicWin; },
 };
 
 /** Показывает рейтинг в одной таблице с отдельными строками границ оценок. */
@@ -43,8 +44,8 @@ export function resultTables(index: WorkIndex, media: ListMedia, fields: Readonl
     const sections = resultRows(works, data);
     const showTitles = fields.russianTitle || fields.originalTitle || fields.status;
     const columns = 4 + Number(showTitles) + Number(fields.communityScore) + Number(fields.userScore);
-    return `<div class="ordered-result" data-ordered-result><div class="result-table-wrap" data-result-scroll tabindex="0" role="region" aria-label="Таблица рейтинга"><table class="result-table">
-      <thead><tr><th scope="col" class="result-number-column">№</th><th scope="col" class="result-cover-column"><span class="visually-hidden">Обложка</span></th>${showTitles ? '<th scope="col" class="result-title-column">Название</th>' : ''}${fields.userScore ? '<th scope="col" class="result-score-column">Старая</th>' : ''}<th scope="col" class="result-new-score-column">Новая</th>${fields.communityScore ? '<th scope="col" class="result-community-column">Shikimori</th>' : ''}<th scope="col" class="result-review-column"><span class="visually-hidden">Пересмотреть место</span></th></tr></thead>
+    return `<div class="ordered-result" data-ordered-result><div class="result-table-wrap" data-result-scroll tabindex="0" role="region" aria-label="${i18n.result.rankingTable}"><table class="result-table">
+      <thead><tr><th scope="col" class="result-number-column">№</th><th scope="col" class="result-cover-column"><span class="visually-hidden">${i18n.result.cover}</span></th>${showTitles ? `<th scope="col" class="result-title-column">${i18n.result.title}</th>` : ''}${fields.userScore ? `<th scope="col" class="result-score-column">${i18n.result.old}</th>` : ''}<th scope="col" class="result-new-score-column">${i18n.result.new}</th>${fields.communityScore ? '<th scope="col" class="result-community-column">Shikimori</th>' : ''}<th scope="col" class="result-review-column"><span class="visually-hidden">${i18n.result.reviewRank}</span></th></tr></thead>
       ${sections.map(({ score, ranks, boundary }, index) => {
         const key = editable ? String(score ?? 'unrated') : `section-${index}`;
         const heading = ratingHeading(score, boundary, columns, key, ranks.length > 0, editable);
@@ -59,9 +60,9 @@ export function resultTables(index: WorkIndex, media: ListMedia, fields: Readonl
           <td><span class="result-score-badge" ${change === undefined ? '' : `data-rating-change="${change}"`}>${scoreText(grade ?? null)}</span></td>
           ${fields.communityScore ? `<td class="result-numeric" data-card-field="communityScore">${scoreText(anime.communityScore)}</td>` : ''}
           <td>${complete ? renderButton({
-                label: `Пересмотреть место: ${title(anime)}`, variant: 'icon', className: 'result-review-button primary',
+                label: format(i18n.result.reviewRankLabel, { title: title(anime) }), variant: 'icon', className: 'result-review-button primary',
                 iconPaths: '<path d="M8 20V4m-3 3 3-3 3 3M16 4v16m-3-3 3 3 3-3"/>',
-                attributes: { 'data-action': 'reposition', 'data-review-id': id, title: 'Пересмотреть место' },
+                attributes: { 'data-action': 'reposition', 'data-review-id': id, title: i18n.result.reviewRank },
             }) : ''}</td></tr>`;
         }).join('')}</tbody>`).join('');
     }).join('')}
@@ -70,9 +71,9 @@ export function resultTables(index: WorkIndex, media: ListMedia, fields: Readonl
 
 /** Показывает ручку границы и отдельное управление сворачиванием занятых оценок. */
 function ratingHeading(score: Score | null, position: number, columns: number, key: string, populated: boolean, editable: boolean): string {
-    const label = score === null ? '<strong>Без оценки</strong>' : `<strong>${score} / 10</strong><span>${ratingDescriptions[score]}</span>`;
+    const label = score === null ? `<strong>${i18n.result.unrated}</strong>` : `<strong>${score} / 10</strong><span>${ratingDescriptions[score]}</span>`;
     const grip = editable && score !== null && score < 10
-        ? `<button type="button" class="result-rating-grip" data-rating-divider="${score}" data-rating-position="${position}" aria-label="Переместить границу оценки ${score}" aria-keyshortcuts="ArrowUp ArrowDown" title="Переместить границу оценки ${score}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.6"/><circle cx="15" cy="5" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="19" r="1.6"/><circle cx="15" cy="19" r="1.6"/></svg></button>` : editable && score === 10 ? '<span class="result-rating-anchor" aria-hidden="true"></span>' : '';
+        ? `<button type="button" class="result-rating-grip" data-rating-divider="${score}" data-rating-position="${position}" aria-label="${format(i18n.result.moveBoundary, { score })}" aria-keyshortcuts="ArrowUp ArrowDown" title="${format(i18n.result.moveBoundary, { score })}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.6"/><circle cx="15" cy="5" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="19" r="1.6"/><circle cx="15" cy="19" r="1.6"/></svg></button>` : editable && score === 10 ? '<span class="result-rating-anchor" aria-hidden="true"></span>' : '';
     const heading = populated
         ? `<button type="button" class="result-rating-label result-rating-toggle" data-result-fold="${key}" aria-expanded="true">${label}${renderIcon('chevronDown')}</button>`
         : `<div class="result-rating-label">${label}</div>`;

@@ -1,3 +1,4 @@
+import { userMessage, i18n } from '../../shared/i18n/i18n';
 import type { Collection } from '../../entities/collection/model';
 import { parseCollectionBackup, serializeCollectionBackup } from '../../storage/collection-backup';
 import type { CollectionStore } from '../../storage/collection-store';
@@ -30,7 +31,8 @@ export class CollectionBackups {
       preview.pending = parseCollectionBackup(text);
     } catch (error) {
       if (this.current !== preview) return false;
-      preview.error = error instanceof Error ? error.message : 'Не удалось прочитать копию.';
+      const describe = userMessage(error, () => i18n.backup.couldNotReadTheBackup);
+      this.current = { ...preview, get error() { return describe(); } };
     }
     return true;
   }
@@ -42,12 +44,12 @@ export class CollectionBackups {
     if (!asCopy && !this.store.get(restored.id)) return null;
     if (asCopy) {
       restored.id = `collection:${crypto.randomUUID()}`;
-      restored.name += ' (копия)';
+      restored.name += i18n.backup.copy;
     }
     if (restored.profile.source === 'demo') {
       restored.profile = { ...restored.profile, id: restored.id, source: 'saved-selection' };
     }
-    this.current = { pending: null, error: null, message: 'Резервная копия восстановлена.' };
+    this.current = { pending: null, error: null, get message() { return i18n.backup.backupRestored; } };
     return restored;
   }
 

@@ -35,7 +35,7 @@ export class ComparisonFocus {
         if (!active) return;
 
         for (const control of this.shell.querySelectorAll<HTMLElement>(controlSelector)) {
-            if (control.closest('dialog') || this.tabStops.has(control)) continue;
+            if (control.matches('[data-locale]') || control.closest('dialog') || this.tabStops.has(control)) continue;
             this.tabStops.set(control, control.getAttribute('tabindex'));
             control.tabIndex = -1;
             control.setAttribute(comparisonControl, '');

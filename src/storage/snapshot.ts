@@ -14,8 +14,8 @@ export function cacheSnapshot(source: SourceSnapshot): SourceSnapshot {
       ...(anime.completedCount !== undefined ? { completedCount: anime.completedCount } : {}),
       ...(anime.franchise !== undefined ? { franchise: anime.franchise } : {}),
       ...(anime.releaseDate !== undefined ? { releaseDate: anime.releaseDate } : {}),
-      ...(anime.genres !== undefined ? { genres: anime.genres.map(({ id, name }) => ({ id, name })) } : {}),
-      ...(anime.themes !== undefined ? { themes: anime.themes.map(({ id, name }) => ({ id, name })) } : {}),
+      ...(anime.genres !== undefined ? { genres: anime.genres.map(({ id, name, russian }) => ({ id, name, ...(russian !== undefined && { russian }) })) } : {}),
+      ...(anime.themes !== undefined ? { themes: anime.themes.map(({ id, name, russian }) => ({ id, name, ...(russian !== undefined && { russian }) })) } : {}),
     })),
     entries: source.entries.map(entry => ({
       id: entry.id, workId: entry.workId, status: entry.status,
@@ -59,7 +59,8 @@ function validWorkTags(value: unknown): boolean {
 /** Проверяет ссылку на тег и его название. */
 export function validWorkTag(value: unknown): value is WorkTag {
   if (!value || typeof value !== 'object') return false;
-  const { id, name } = value as WorkTag;
+  const { id, name, russian } = value as WorkTag;
+  if (russian != null && typeof russian !== 'string') return false;
   return typeof id === 'string' && /^[1-9]\d*$/.test(id) && typeof name === 'string' && !!name.trim();
 }
 

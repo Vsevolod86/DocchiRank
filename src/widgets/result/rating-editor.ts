@@ -1,3 +1,4 @@
+import { i18n, format, formatNumber } from '../../shared/i18n/i18n';
 import { titleById } from '../../entities/work/presentation';
 import type { WorksById } from '../../entities/work/work-index';
 import { escapeHtml } from '../../shared/lib/escape-html';
@@ -12,18 +13,18 @@ import { panelSection } from '../panel/group-toggle';
 /** Показывает тайтлы, чьи оценки нужно пересчитать при подтверждении переноса. */
 export function ratingReevaluationDialog(works: WorksById, message: string, affectedIds: readonly string[]): string {
     return `<dialog id="rating-reevaluation" class="rating-reevaluation-dialog" aria-labelledby="rating-reevaluation-heading" aria-describedby="rating-reevaluation-description">
-      <h2 id="rating-reevaluation-heading">Пересчёт оценок</h2>
-      <p id="rating-reevaluation-description">${escapeHtml(message)} DocchiRank пересчитает оценки этих тайтлов.</p>
+      <h2 id="rating-reevaluation-heading">${i18n.result.recalculateScores}</h2>
+      <p id="rating-reevaluation-description">${format(i18n.result.recalculateHint, { message: escapeHtml(message) })}</p>
       <ul>${affectedIds.map(id => `<li>${escapeHtml(titleById(works, id))}</li>`).join('')}</ul>
       <footer>
-        ${renderButton({ label: 'Позже', variant: 'secondary', attributes: { 'data-close-reevaluation': '' } })}
-        ${renderButton({ label: 'Пересчитать оценки', variant: 'primary', attributes: { 'data-action': 'reevaluate-ratings' } })}
+        ${renderButton({ label: i18n.result.later, variant: 'secondary', attributes: { 'data-close-reevaluation': '' } })}
+        ${renderButton({ label: i18n.result.recalculateScoresLabel, variant: 'primary', attributes: { 'data-action': 'reevaluate-ratings' } })}
       </footer>
     </dialog>
     <div class="rating-reevaluation-notice">
-      <p id="rating-reevaluation-note">${escapeHtml(message)} До пересчёта недоступны редактирование оценок, экспорт в Shikimori и коллажи.</p>
+      <p id="rating-reevaluation-note">${format(i18n.result.recalculateRequired, { message: escapeHtml(message) })}</p>
       ${renderButton({
-        label: 'Открыть пересчёт', variant: 'secondary',
+        label: i18n.result.openRecalculation, variant: 'secondary',
         attributes: {
             'data-action': 'open-rating-reevaluation', 'aria-haspopup': 'dialog',
             'aria-controls': 'rating-reevaluation', 'aria-describedby': 'rating-reevaluation-note',
@@ -50,27 +51,27 @@ export function replaceRatingReevaluationDialog(slot: HTMLElement, markup: strin
 export function ratingEditorContent(grades: ResultViewData['grades'], editor: RatingEditor): string {
     return `<div class="rating-methods">
         ${renderSelect({
-        name: 'rating-method', attributes: { 'aria-label': 'Способ распределения оценок' }, value: editor.method, options: [
-            { value: 'manual', label: 'Вручную' }, { value: 'uniform', label: 'Равномерно' }, { value: 'bell', label: 'Колоколообразно' },
+        name: 'rating-method', attributes: { 'aria-label': i18n.result.scoreDistributionMethod }, value: editor.method, options: [
+            { value: 'manual', label: i18n.result.manual }, { value: 'uniform', label: i18n.result.uniform }, { value: 'bell', label: i18n.result.bellCurve },
         ]
     })}
-        ${editor.method === 'bell' ? `<label class="rating-center" data-rating-center>Центр${renderSelect({
-        name: 'rating-center', attributes: { 'aria-label': 'Центр распределения' }, value: String(editor.center),
+        ${editor.method === 'bell' ? `<label class="rating-center" data-rating-center>${i18n.result.center}${renderSelect({
+        name: 'rating-center', attributes: { 'aria-label': i18n.result.distributionCenter }, value: String(editor.center),
         options: Array.from({ length: 19 }, (_, i) => {
-            const value = String(1 + i / 2);
-            return { value, label: value.replace('.', ',') };
+            const value = 1 + i / 2;
+            return { value: String(value), label: formatNumber(value) };
         }),
     })}</label>` : ''}</div>
       ${ratingChart(grades)}
-      ${Object.keys(grades).length ? '' : '<p class="small muted">Оценки ещё не назначены.</p>'}
-      ${editor.error ? `<p class="import-error" role="alert">${escapeHtml(editor.error)}</p>` : ''}
+      ${Object.keys(grades).length ? '' : `<p class="small muted">${i18n.result.noScoresAssignedYet}</p>`}
+      ${editor.error ? `<p class="import-error" role="alert">${escapeHtml(editor.error())}</p>` : ''}
     `;
 }
 
 /** Оформляет распределение тем же сворачиваемым заголовком, что настройки и история. */
 export function ratingEditor(content: string, collapsed: boolean): string {
     return panelSection({
-        group: 'distribution', label: 'Распределение оценок', headingId: 'rating-editor-heading',
+        group: 'distribution', label: i18n.navigation.scoreDistribution, headingId: 'rating-editor-heading',
         className: 'panel-section rating-editor', collapsed, contentMarkup: content,
     });
 }

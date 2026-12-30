@@ -51,3 +51,59 @@
   .sidebar-heading:has(.mobile-distribution-toggle:not([hidden])) .brand-mark { width: 1.25rem; height: 1.25rem; }
   .sidebar-actions:has(.mobile-distribution-toggle:not([hidden])) { gap: .2rem; margin-inline-start: auto; }
 }
+
+@media (width > 900px) {
+  .sidebar-footer { display: flex; align-items: center; justify-content: space-between; gap: .25rem; padding: .6rem .25rem 0 .75rem; }
+  .sidebar-footer .language-picker {
+    min-height: 2rem;
+    min-width: 4.5rem;
+    background-color: transparent;
+    border-color: transparent;
+  }
+  .sidebar-footer .language-picker:is(:hover, :open) { background-color: var(--surface-hover); }
+  .sidebar-footer .language-picker::picker(select) { position-area: top span-left; }
+}
+@media (max-width: 900px) {
+  .sidebar-heading { flex-wrap: wrap; }
+  .sidebar-actions { margin-inline-start: auto; }
+}
+.language-picker {
+  font: inherit;
+  font-size: .85rem;
+  color: var(--text);
+  background: var(--surface);
+  min-height: var(--icon-button-size);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  padding-inline: 2.15rem .4rem;
+  cursor: pointer;
+  font-weight: 600;
+  min-width: 4.8rem;
+  background-image: var(--flag);
+  background-repeat: no-repeat;
+  background-position: .55rem center;
+  background-size: 1.2rem .8rem;
+}
+.language-picker:has([value="ru"]:checked), .language-picker [value="ru"] { --flag: url('./flag-ru.svg'); }
+.language-picker:has([value="en"]:checked), .language-picker [value="en"] { --flag: url('./flag-gb.svg'); }
+
+@supports (appearance: base-select) {
+  .language-picker { align-items: center; }
+  .language-picker, .language-picker::picker(select) { appearance: base-select; }
+  .language-picker::picker(select) {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    margin-block: .2rem;
+  }
+  .language-picker option { gap: .4rem; padding: .5rem; }
+  .language-picker option::checkmark { display: none; }
+  .language-picker option::before {
+    content: "";
+    width: 1.2rem;
+    height: .8rem;
+    background: var(--flag) center / contain no-repeat;
+  }
+  .language-picker option:is(:hover, :checked, :focus-visible) { background-color: var(--line); }
+}

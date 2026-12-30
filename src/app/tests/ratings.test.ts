@@ -29,6 +29,19 @@ describe('границы оценок результата', () => {
     app.change('rating-method', 'uniform');
     expect(app.store.set).toHaveBeenCalledTimes(2);
   });
+  it('переводит дробные значения без изменения центра распределения', () => {
+    const language = app.root.querySelector<HTMLSelectElement>('[data-locale]')!;
+    const center = () => app.root.querySelector<HTMLSelectElement>('[name="rating-center"]')!;
+    app.change('rating-center', '5.5');
+    expect(center().selectedOptions[0]!.textContent).toBe('5,5');
+    language.value = 'en';
+    language.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(center().selectedOptions[0]!.textContent).toBe('5.5');
+    expect(center().value).toBe('5.5');
+    language.value = 'ru';
+    language.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(center().value).toBe('5.5');
+  });
   it('начинает с колокола вокруг 6 и сохраняет ручные оценки при повторном открытии', async () => {
     const original = app.store.get('ratings')!;
     expect(Object.keys(app.grades())).toHaveLength(4);
@@ -209,7 +222,7 @@ describe('границы оценок результата', () => {
       '1',
       '1',
     ]);
-    expect(app.root.querySelector('[data-distribution-score="1"]')!.getAttribute('title')).toBe('1 / 10: 4 тайтлов');
+    expect(app.root.querySelector('[data-distribution-score="1"]')!.getAttribute('title')).toBe('1 / 10: 4 тайтла');
     expect(app.root.querySelector('[data-distribution-score="1"] .rating-bar')!.getAttribute('style')).toBe(
       'height:100%',
     );

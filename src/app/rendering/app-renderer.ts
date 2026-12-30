@@ -1,3 +1,4 @@
+import { i18n, locale } from '../../shared/i18n/i18n';
 import type { Preferences } from '../../storage/preferences';
 import { bindWorkCardCoverHover, observeWorkCardTitles } from '../../widgets/work-card/layout';
 import { rememberResultTable, showResultRow } from '../../widgets/result/result-table';
@@ -59,8 +60,42 @@ export class AppRenderer {
             if (this.previous) this.updateResultWidgets(this.previous);
         });
         bindThemeToggle(root.querySelector('[data-theme-toggle]')!, preferences);
-        bindSidebarHandle(this.shell, root.querySelector('.sidebar-handle--navigation')!, root.querySelector('.sidebar')!, 'navigation', 'меню');
-        bindSidebarHandle(this.shell, root.querySelector('.sidebar-handle--settings')!, this.panel, 'settings', 'боковую панель');
+        bindSidebarHandle(this.shell, root.querySelector('.sidebar-handle--navigation')!, root.querySelector('.sidebar')!, 'navigation');
+        bindSidebarHandle(this.shell, root.querySelector('.sidebar-handle--settings')!, this.panel, 'settings');
+    }
+
+    placeLanguagePicker(mobile: boolean): void {
+        const picker = this.shell.querySelector<HTMLSelectElement>('[data-locale]')!;
+        const focused = picker === picker.ownerDocument.activeElement;
+        if (mobile) this.shell.querySelector('.sidebar-actions')!.prepend(picker);
+        else this.shell.querySelector('.sidebar-footer')!.append(picker);
+        if (focused) picker.focus({ preventScroll: true });
+    }
+
+    refreshLanguage(): void {
+        if (this.previous?.screen === 'comparison') this.carousels.remember(this.content);
+        const labels = i18n.navigation;
+        this.navigation.setAttribute('aria-label', labels.applicationScreens);
+        this.shell.querySelector('.brand')!.setAttribute('aria-label', labels.docchirankHome);
+        const picker = this.shell.querySelector<HTMLSelectElement>('[data-locale]')!;
+        picker.value = locale;
+        picker.setAttribute('aria-label', i18n.common.language);
+        this.exportButton.textContent = i18n.backup.downloadHistory;
+        const buttons = {
+            '[data-theme-toggle]': labels.darkTheme,
+            '.mobile-settings-toggle': labels.settings,
+            '.mobile-distribution-toggle': labels.scoreDistribution,
+            '.mobile-statistics-toggle': labels.statistics,
+            '#mobile-settings-dialog [data-close-settings]': labels.closeSettings,
+            '#mobile-distribution-dialog [data-close-settings]': labels.closeScoreDistribution,
+            '#mobile-statistics-dialog [data-close-settings]': labels.closeStatistics,
+        };
+        for (const [selector, label] of Object.entries(buttons)) {
+            const button = this.shell.querySelector<HTMLButtonElement>(selector)!;
+            button.setAttribute('aria-label', label);
+            if (button.title) button.title = label;
+        }
+        this.side.refreshLabels();
     }
 
     dispose(): void {

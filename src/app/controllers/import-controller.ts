@@ -1,3 +1,4 @@
+import { userMessage, i18n } from '../../shared/i18n/i18n';
 import type { Collection } from '../../entities/collection/model';
 import { CollectionBackups, exportBackup } from '../../features/backup/collection-backups';
 import type { CollectionCommands } from '../../features/comparison/collection-commands';
@@ -54,7 +55,7 @@ export function importController({ root, store, sources, persistence, commands, 
       render(focusHeading);
       if (event === 'finish' && method === 'profile' && error && navigation.screen === 'import') {
         const field = root.querySelector<HTMLInputElement>('#profile-input');
-        if (field && error.code === 'not-found') showMissingProfileDialog(field, error.message, signal);
+        if (field && error.code === 'not-found') showMissingProfileDialog(field, signal);
         else field?.focus({ preventScroll: true });
       }
     },
@@ -87,7 +88,7 @@ export function importController({ root, store, sources, persistence, commands, 
         render(true);
       } catch {
         if (signal.aborted || navigation.screen !== 'import' || imports.status.loading) return;
-        imports.resetFeedback('Не удалось загрузить демонстрацию.');
+        imports.resetFeedback(() => i18n.errors.couldNotLoadTheDemo);
         render();
       } finally {
         demoPending = false;
@@ -103,7 +104,7 @@ export function importController({ root, store, sources, persistence, commands, 
       const { filename, text } = exportBackup(collection);
       downloadJson(filename, text);
     } catch (error) {
-      commands.reportError(error instanceof Error ? error.message : 'Не удалось создать резервную копию.');
+      commands.reportError(userMessage(error, () => i18n.errors.couldNotCreateABackup));
       render();
     }
   }
@@ -132,7 +133,7 @@ export function importController({ root, store, sources, persistence, commands, 
     const restored = backups.restore(asCopy);
     if (!restored) return;
     state.selection.filters = initialDisplayFilters(restored.media);
-    imports.setMessage('Коллекция восстановлена.');
+    imports.setMessage(() => i18n.backup.collectionRestored);
     openCollection(restored, true);
     render(true);
   }
@@ -164,7 +165,7 @@ export function importController({ root, store, sources, persistence, commands, 
     const stored = persistence.resumeCollection();
     if (!stored) return;
     state.selection.filters = initialDisplayFilters(stored.media);
-    imports.resetFeedback(stored.session ? 'Сессия восстановлена.' : 'Набор восстановлен.');
+    imports.resetFeedback(() => stored.session ? i18n.backup.sessionRestored : i18n.backup.selectionRestored);
     if (!openCollection(stored)) persistence.rememberOpened(stored);
     render(true);
   }

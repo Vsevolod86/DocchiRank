@@ -1,3 +1,4 @@
+import { i18n, locale, format } from '../../shared/i18n/i18n';
 import { Preferences } from '../../storage/preferences';
 import { downloadBlob } from '../../shared/lib/download';
 import { renderSelect } from '../../shared/ui/select';
@@ -35,25 +36,24 @@ export class DownloadPreferences {
     }
 }
 
-const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-
 /** Округляет размер того же файла, который получит пользователь. */
 function fileSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes} Б`;
-    if (bytes < 1024 ** 2) return `${number.format(bytes / 1024)} КБ`;
-    return `${number.format(bytes / 1024 ** 2)} МБ`;
+    const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    if (bytes < 1024) return format(i18n.share.bytes, { size: bytes });
+    if (bytes < 1024 ** 2) return format(i18n.share.kilobytes, { size: number.format(bytes / 1024) });
+    return format(i18n.share.megabytes, { size: number.format(bytes / 1024 ** 2) });
 }
 
 /** Общие параметры скачивания внизу панели коллажа. */
 export function downloadSettings(): string {
     return `<details class="settings-subgroup collage-download" hidden>
-        ${panelSummary(3, 'Скачивание')}
-        <label class="collage-field collage-resolution">Разрешение файла
+        ${panelSummary(3, i18n.share.download)}
+        <label class="collage-field collage-resolution">${i18n.share.imageResolution}
             ${renderSelect({ name: 'export-scale', value: defaults.scale, appearance: 'outlined',
                 options: scales.map(value => ({ value, label: value + '×' })) })}
         </label>
         <fieldset class="collage-formats">
-            <legend>Формат файла</legend>
+            <legend>${i18n.share.fileFormat}</legend>
             ${formats.map(({ extension }) => `<label>
                 <input type="radio" name="export-format" value="${extension}" ${extension === defaults.format ? 'checked' : ''}>
                 <span>${extension.toUpperCase()}</span>
@@ -99,9 +99,9 @@ export function bindCollageDownload(button: HTMLButtonElement, status: HTMLEleme
             files.set(choice, file);
             void file.then(blob => {
                 if (!current(signal) || files.get(choice) !== file) return;
-                choice.size.textContent = blob ? fileSize(blob.size) : 'Недоступно';
+                choice.size.textContent = blob ? fileSize(blob.size) : i18n.share.unavailable;
                 if (!blob) files.delete(choice);
-                feedback.textContent = missing ? `Не загрузились обложки (${missing}).` : '';
+                feedback.textContent = missing ? format(i18n.share.coversFailedToLoad, { count: missing }) : '';
             });
         }
     }
@@ -134,7 +134,7 @@ export function bindCollageDownload(button: HTMLButtonElement, status: HTMLEleme
         const ticket = ++attempt;
         const active = () => current(signal) && ticket === attempt;
         button.disabled = true;
-        status.textContent = 'Готовим файл…';
+        status.textContent = i18n.share.preparingFile;
         try {
             request(section.open ? choices : [choice]);
             const blob = await files.get(choice);
@@ -144,7 +144,7 @@ export function bindCollageDownload(button: HTMLButtonElement, status: HTMLEleme
             status.textContent = feedback.textContent;
             if (missing) files.clear();
         } catch {
-            if (active()) status.textContent = 'Не удалось скачать файл. Попробуй другое разрешение или формат.';
+            if (active()) status.textContent = i18n.share.downloadFailed;
         } finally {
             if (active()) button.disabled = false;
         }

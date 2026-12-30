@@ -156,6 +156,13 @@ describe('карточки импорта и восстановление выб
         expect(store.get('shikimori:42')).toBeNull();
         progress!.onProgress!({ stage: 'entries', loaded: 50 });
         expect(root.querySelector('#import-status')!.textContent).toContain('50');
+        const language = root.querySelector<HTMLSelectElement>('[data-locale]')!;
+        language.value = 'en';
+        language.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(root.querySelector('#import-status')!.textContent).toBe('Loading list. Entries received: 50.');
+        expect(source.load).toHaveBeenCalledTimes(1);
+        language.value = 'ru';
+        language.dispatchEvent(new Event('change', { bubbles: true }));
         complete(profileSnapshot());
         await vi.waitFor(() => { expect(root.querySelector('[data-action="cancel-import"]')).toBeNull(); });
         expect(root.querySelectorAll('.anime-choice')).toHaveLength(5);
@@ -185,7 +192,7 @@ describe('карточки импорта и восстановление выб
     });
 
     it('показывает отсутствие профиля в диалоге и после закрытия возвращает фокус к нику', async () => {
-        vi.mocked(source.load).mockRejectedValueOnce(new ImportError('not-found', 'Профиль не найден или недоступен.\nПроверь ник.'));
+        vi.mocked(source.load).mockRejectedValueOnce(new ImportError('not-found', { key: 'notFound' }));
         root.querySelector<HTMLInputElement>('#profile-input')!.value = 'missing';
         root.querySelector<HTMLFormElement>('#profile-form')!.requestSubmit();
 
@@ -198,6 +205,12 @@ describe('карточки импорта и восстановление выб
         expect(button('#profile-form [type="submit"]').disabled).toBe(false);
         expect(selections.get()).toBeNull();
 
+        const language = root.querySelector<HTMLSelectElement>('[data-locale]')!;
+        language.value = 'en';
+        language.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(document.querySelector(`${dialogSelector} p`)?.textContent).toContain('Profile not found');
+        language.value = 'ru';
+        language.dispatchEvent(new Event('change', { bubbles: true }));
         document.querySelector<HTMLButtonElement>(`${dialogSelector} button`)!.click();
         await vi.waitFor(() => expect(document.querySelector(dialogSelector)).toBeNull());
         const field = root.querySelector<HTMLInputElement>('#profile-input')!;
@@ -292,7 +305,7 @@ describe('карточки импорта и восстановление выб
         selectImportMethod('profile');
         vi.mocked(source.load).mockImplementation(async (_input, options) => {
             options?.onProfileVerified?.(profileSnapshot().profile);
-            throw new Error('Список закрыт');
+            throw new ImportError('forbidden', { key: 'listForbidden' });
         });
         root.querySelector<HTMLInputElement>('#profile-input')!.value = 'public-user';
         root.querySelector<HTMLFormElement>('#profile-form')!.requestSubmit();
@@ -317,7 +330,7 @@ describe('карточки импорта и восстановление выб
         selectImportMethod('profile');
         vi.mocked(source.load).mockImplementation((_input, options) => new Promise((_resolve, reject) => {
             options?.onProfileVerified?.({ ...snapshot.profile, nickname: 'other-user' });
-            options!.signal!.addEventListener('abort', () => reject(new ImportError('cancelled', 'Загрузка отменена.')), { once: true });
+            options!.signal!.addEventListener('abort', () => reject(new ImportError('cancelled', { key: 'cancelled' })), { once: true });
         }));
         root.querySelector<HTMLInputElement>('#profile-input')!.value = 'other-user';
         root.querySelector<HTMLFormElement>('#profile-form')!.requestSubmit();
@@ -349,6 +362,16 @@ describe('карточки импорта и восстановление выб
         expect(store.get('remove')?.selectedIds).toEqual(['9253']);
 
         openDeletion();
+        vi.spyOn(store, 'remove').mockResolvedValueOnce('failed');
+        confirm();
+        const feedback = dialog()!.querySelector<HTMLElement>('[role="alert"]')!;
+        await vi.waitFor(() => expect(feedback.hidden).toBe(false));
+        const language = root.querySelector<HTMLSelectElement>('[data-locale]')!;
+        language.value = 'en';
+        language.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(feedback.textContent).toContain('Could not delete');
+        language.value = 'ru';
+        language.dispatchEvent(new Event('change', { bubbles: true }));
         confirm();
         await vi.waitFor(() => expect(dialog()).toBeNull());
         expect(store.get('remove')).toBeNull();

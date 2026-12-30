@@ -168,7 +168,7 @@ describe('границы оценок результата', () => {
               resolve({
                 snapshot,
                 matched: 0,
-                error: new ImportError('cancelled', 'Отменено'),
+                error: new ImportError('cancelled', { key: 'cancelled' }),
               }),
             );
           }),
@@ -451,7 +451,11 @@ describe('границы оценок результата', () => {
 
   it('выбирает лидеров самых частых жанров, меняет жанры местами и учитывает период', async () => {
     const collection = app.store.get('ratings')!;
-    const genres = Array.from({ length: 10 }, (_, i) => ({ id: String(i + 1), name: `Жанр ${i + 1}` }));
+    const genres = Array.from({ length: 10 }, (_, i) => ({
+      id: String(i + 1),
+      name: `Genre ${10 - i}`,
+      russian: `Жанр ${i + 1}`,
+    }));
     app.ids.forEach((id, i) => {
       const work = collection.works.find((item) => item.id === id)!;
       work.genres = [genres.slice(8), genres.slice(0, 9), genres.slice(8, 9), genres.slice(8)][i]!;
@@ -470,6 +474,14 @@ describe('границы оценок результата', () => {
       [...app.root.querySelectorAll<HTMLButtonElement>('.collage-tags button[data-cell]')].sort(
         (a, b) => Number(a.dataset.cell) - Number(b.dataset.cell),
       );
+    const language = app.root.querySelector<HTMLSelectElement>('[data-locale]')!;
+    language.value = 'en';
+    language.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(cells().map((cell) => cell.value)).toEqual(['genre:9', 'genre:10', 'genre:1']);
+    expect(cells()[2]!.textContent).toBe('Genre 10');
+    text.mockClear();
+    language.value = 'ru';
+    language.dispatchEvent(new Event('change', { bubbles: true }));
     const canvas = app.root.querySelector('.collage-preview canvas')!;
     expect(cells().map((cell) => cell.value)).toEqual(['genre:9', 'genre:10', 'genre:1']);
     const labels = () => text.mock.calls.map(([label]) => label).filter((label) => /^(Тайтл|Жанр) /.test(label));

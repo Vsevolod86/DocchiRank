@@ -1,9 +1,10 @@
+import { locale } from '../../shared/i18n/i18n';
 import type { WorkIndex } from '../../entities/work/work-index';
 import type { Collection } from '../../entities/collection/model';
 import type { Score } from '../../entities/work/list-entry';
-import type { Work, WorkTagKind } from '../../entities/work/model';
+import type { Work, WorkTag, WorkTagKind } from '../../entities/work/model';
 import { smoothedTagScore } from '../../entities/classification/tag-score';
-import { workTags } from '../../entities/work/tags';
+import { preferredTag, tagName, workTags } from '../../entities/work/tags';
 import { ratingAssignments, reconcileRatings } from '../../entities/rating/ratings';
 import type { ReconciledRatings } from '../../entities/rating/ratings';
 import type { EngineView } from '../../entities/sorting/session';
@@ -64,29 +65,30 @@ export function scorePairs({ worksById, entriesByWorkId }: WorkIndex, data: Resu
 /** Определяет прежнее и новое места всех жанров или тем по скорректированным средним. */
 export function topRatedTags(pairs: readonly ScorePair[], kind: WorkTagKind) {
     if (!pairs.length) return [];
-    const totals = new Map<string, { name: string; count: number; before: number; after: number }>();
+    const totals = new Map<string, { tag: WorkTag; count: number; before: number; after: number }>();
     let beforeSum = 0;
     let afterSum = 0;
     for (const { work, before, after } of pairs) {
         beforeSum += before;
         afterSum += after;
         for (const tag of workTags(work, kind)) {
-            const group = totals.get(tag.id) ?? { name: tag.name, count: 0, before: 0, after: 0 };
+            const group = totals.get(tag.id) ?? { tag, count: 0, before: 0, after: 0 };
+            group.tag = preferredTag(group.tag, tag);
             group.count++;
             group.before += before;
             group.after += after;
             totals.set(tag.id, group);
         }
     }
-    const groups = [...totals.values()].map(({ name, count, before, after }) => ({
-        name, count,
+    const groups = [...totals.values()].map(({ tag, count, before, after }) => ({
+        name: tagName(tag), count,
         before: smoothedTagScore(before, count, beforeSum, pairs.length),
         after: smoothedTagScore(after, count, afterSum, pairs.length),
     }));
 
     /** При равных баллах отдаёт приоритет большей выборке, затем названию. */
     function rankedBy(key: 'before' | 'after') {
-        return [...groups].sort((a, b) => b[key] - a[key] || b.count - a.count || a.name.localeCompare(b.name, 'ru'));
+        return [...groups].sort((a, b) => b[key] - a[key] || b.count - a.count || a.name.localeCompare(b.name, locale));
     }
 
     const previous = new Map(rankedBy('before').map((group, index) => [group, index + 1]));

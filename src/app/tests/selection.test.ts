@@ -18,7 +18,7 @@ beforeEach(async () => {
   fixture.works[1]!.completedCount = 70_000;
   Object.assign(fixture.works[2]!, { franchise: 'series', releaseDate: '2021' });
   Object.assign(fixture.works[3]!, { franchise: 'series', releaseDate: '2023', completedCount: 120_000 });
-  const drama = { id: '8', name: 'Драма' };
+  const drama = { id: '8', name: 'Drama', russian: 'Драма' };
   const adventure = { id: '2', name: 'Приключения' };
   const fantasy = { id: '10', name: 'Фэнтези' };
   const sport = { id: '30', name: 'Спорт' };
@@ -28,7 +28,7 @@ beforeEach(async () => {
   fixture.works[3]!.genres = [fantasy];
   fixture.works[4]!.genres = [sport];
   fixture.works[5]!.genres = [drama];
-  const school = { id: '23', name: 'Школа' };
+  const school = { id: '23', name: 'School', russian: 'Школа' };
   const mythology = { id: '6', name: 'Мифология' };
   fixture.works[0]!.themes = [school];
   fixture.works[1]!.themes = [school];
@@ -47,6 +47,27 @@ afterEach(async () => {
 });
 
 describe('выбор групп и карточек', () => {
+  it('переводит жанры и темы, оставляя фильтры, отметки и коллекцию прежними', () => {
+    const genre = 'input[data-filter-group="genre"][data-filter-value="8"]';
+    const theme = 'input[data-filter-group="theme"][data-filter-value="23"]';
+    button(genre).click();
+    button(theme).click();
+    const ids = cardIds();
+    expect(ids).toHaveLength(2);
+    const save = vi.spyOn(store, 'set');
+    const picker = root.querySelector<HTMLSelectElement>('[data-locale]')!;
+    for (const language of ['en', 'ru']) {
+      picker.value = language;
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+      expect(root.querySelector('#panel-genre-options')!.textContent).toContain(language === 'en' ? 'Drama' : 'Драма');
+      expect(root.querySelector('#panel-theme-options')!.textContent).toContain(language === 'en' ? 'School' : 'Школа');
+      expect(root.querySelector(genre + ':checked')).not.toBeNull();
+      expect(root.querySelector(theme + ':checked')).not.toBeNull();
+      expect(cardIds()).toEqual(ids);
+    }
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('игнорирует подмену ID, повторное значение и действия другого экрана', () => {
     const save = vi.spyOn(store, 'set');
     const field = root.querySelector<HTMLInputElement>('[name="anime"]')!;

@@ -1,4 +1,4 @@
-import { tagOptions, workTags } from '../../entities/work/tags';
+import { tagName, tagOptions, workTags } from '../../entities/work/tags';
 import type { WorkTagKind } from '../../entities/work/model';
 import type { ShareTitle } from './share-view-data';
 import type { ShareDraft } from './share-drafts';
@@ -19,7 +19,7 @@ export function categorySelection(filtered: ShareTitle[], selectionKey: string, 
         return tagOptions(entries, kind).map(tag => {
             const works = byTag.get(tag.id)!;
             return {
-                id: `${kind}:${tag.id}`, label: tag.name, kind,
+                id: `${kind}:${tag.id}`, label: tagName(tag), kind,
                 works, chosen: works[0]!, assigned: undefined,
             };
         });
@@ -30,7 +30,7 @@ export function categorySelection(filtered: ShareTitle[], selectionKey: string, 
     const saved = draft.tags.get(selectionKey);
     // Путь постера и название произведения не влияют на автоподбор.
     const source = JSON.stringify(entries.map(item => [
-        item.id, item.ratings?.user.zScore, item.franchise, item.genres, item.themes,
+        item.id, item.ratings?.user.zScore, item.franchise, item.genres.map(tag => tag.id), item.themes.map(tag => tag.id),
     ]));
     const restoreGrid = saved?.source === source;
     const cells = defaultCells(genres, themes);

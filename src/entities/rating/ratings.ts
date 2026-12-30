@@ -1,3 +1,4 @@
+import { i18n } from '../../shared/i18n/i18n';
 import { RATING_DEFAULTS } from '../../config/ratings';
 import type { RatingScale, RatingTransition } from './model';
 import type { Score } from '../work/list-entry';
@@ -140,7 +141,7 @@ export function reconcileRatings(groups: readonly (readonly string[])[], scale: 
       assignments: Object.fromEntries(retained.map(id => [id, transition.scores[id]!])),
     };
   };
-  if (conflicts.size > 0) return fail('Некоторые прежние оценки не подходят новому порядку.');
+  if (conflicts.size > 0) return fail(i18n.result.previousScoresConflict);
   let previousScore = 10;
   for (let index = 0; index < groups.length; index++) {
     const group = groups[index]!;
@@ -150,7 +151,7 @@ export function reconcileRatings(groups: readonly (readonly string[])[], scale: 
       const below = grades.slice(index + 1).find(values => values.length > 0)?.[0];
       score = above ?? below!;
     }
-    if (score > previousScore) return fail('Сохранённые оценки не совпадают с новым порядком.');
+    if (score > previousScore) return fail(i18n.result.savedScoresConflict);
     for (const id of group) assignments[id] = score;
     previousScore = score;
   }

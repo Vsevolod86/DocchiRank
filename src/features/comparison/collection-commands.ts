@@ -1,3 +1,4 @@
+import { userMessage, i18n } from '../../shared/i18n/i18n';
 import { selectWork, toggleVisibleSelection } from '../selection/selection';
 import type { DisplayFilters } from '../selection/filters';
 import type { ComparisonScenario } from '../selection/comparison-scenarios';
@@ -28,9 +29,10 @@ export class CollectionCommands {
   private active: Collection | null = null;
   private engine: PairwiseSorterEngine | null = null;
   private readonly openedResults = new Set<string>();
-  private readonly state: CollectionView = {
+  private error: (() => string) | null = null;
+  private readonly state: Omit<CollectionView, 'comparisonError'> = {
     popularity: new Map(),
-    sorting: null, comparisonError: null, comparisonRevision: null, comparisonConflict: null,
+    sorting: null, comparisonRevision: null, comparisonConflict: null,
     ratingEditor: { center: RATING_DEFAULTS.center, method: 'manual', error: null },
   };
 
@@ -38,10 +40,10 @@ export class CollectionCommands {
   get collection(): Collection | null { return this.active; }
 
   /** Возвращает данные сравнения и оценивания для отображения. */
-  get view(): Readonly<CollectionView> { return this.state; }
+  get view(): Readonly<CollectionView> { return { ...this.state, comparisonError: this.error?.() ?? null }; }
 
   /** Передаёт ошибку операции с активной коллекцией на экран. */
-  reportError(message: string): void { this.state.comparisonError = message; }
+  reportError(message: (() => string) | null): void { this.error = message; }
 
   /** Принимает обновлённый снимок коллекции и подготавливает представление её сессии. */
   replaceCollection(collection: Collection): void {
@@ -104,7 +106,7 @@ export class CollectionCommands {
       this.applyComparison(beginComparison(collection, reviewId ? 'review' : 'new', reviewId ? [reviewId] : undefined));
       return 'data';
     } catch (error) {
-      this.state.comparisonError = error instanceof Error ? error.message : 'Не удалось начать сравнение.';
+      this.error = userMessage(error, () => i18n.comparison.startFailed);
       return 'error';
     }
   }
@@ -118,7 +120,7 @@ export class CollectionCommands {
       this.applyComparison(updated);
       return 'data';
     } catch (error) {
-      this.state.comparisonError = error instanceof Error ? error.message : 'Не удалось применить набор.';
+      this.error = userMessage(error, () => i18n.comparison.selectionFailed);
       return 'error';
     }
   }
@@ -128,7 +130,7 @@ export class CollectionCommands {
     if (this.state.comparisonRevision) return false;
     const event = this.state.sorting?.activeAnswers.find(answer => answer.id === eventId);
     if (!event?.leftId || !event.rightId || !isRelation(event.answer)) return false;
-    this.state.comparisonError = null;
+    this.error = null;
     this.state.comparisonRevision = { eventId, leftId: event.leftId, rightId: event.rightId, previousAnswer: event.answer };
     return true;
   }
@@ -148,7 +150,7 @@ export class CollectionCommands {
     if (isRelation(answer) && answer !== revision.previousAnswer && !this.state.comparisonConflict) {
       return this.changeComparison(engine => {
         const result = engine.revise(revision.eventId, answer);
-        if (result.conflict) this.state.comparisonConflict = { answer, ...result.conflict };
+        if (result.conflict) this.state.comparisonConflict = { answer, eventIds: result.conflict.eventIds, get message() { return i18n.errors.conflictingAnswer; } };
         return result;
       });
     }
@@ -201,7 +203,7 @@ export class CollectionCommands {
         ? ratingAssignments(view.orderedGroups, collection.ratings) : null;
       const result = change(this.engine);
       if (!result.ok) {
-        this.state.comparisonError = result.conflict?.message ?? 'Это действие сейчас недоступно.';
+        this.error = result.conflict ? () => i18n.errors.conflictingAnswer : () => i18n.comparison.unavailable;
         return result.conflict ? 'view' : 'error';
       }
       collection.session = this.engine.getState();
@@ -219,7 +221,7 @@ export class CollectionCommands {
       this.ratings()?.settleRatings();
       return 'data';
     } catch (error) {
-      this.state.comparisonError = error instanceof Error ? error.message : 'Не удалось применить ответ.';
+      this.error = userMessage(error, () => i18n.comparison.couldNotApplyYourAnswer);
       return 'error';
     }
   }
@@ -228,7 +230,7 @@ export class CollectionCommands {
   private clearRevision(): void {
     this.state.comparisonRevision = null;
     this.state.comparisonConflict = null;
-    this.state.comparisonError = null;
+    this.error = null;
   }
 }
 

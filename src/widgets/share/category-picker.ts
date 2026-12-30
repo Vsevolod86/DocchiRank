@@ -1,3 +1,4 @@
+import { i18n, format } from '../../shared/i18n/i18n';
 import { exchangeCategories } from '../../features/share/category-selection';
 import type { Category, TagSelection } from '../../features/share/collage-cells';
 
@@ -24,7 +25,7 @@ export function mountCategories(panel: HTMLElement, selection: TagSelection, red
             else {
                 const changed = exchangeCategories(selection, pending, tag);
                 if (!changed.length) {
-                    hint.textContent = 'Для этой категории нет свободных тайтлов. Выбери другую.';
+                    hint.textContent = i18n.share.noReplacements;
                     return;
                 }
                 pending = undefined;
@@ -40,15 +41,15 @@ export function mountCategories(panel: HTMLElement, selection: TagSelection, red
 
     /** Номера соответствуют порядку чтения коллажа слева направо. */
     function refresh(): void {
-        hint.textContent = !pending ? 'Выбери две категории для замены или обмена местами.'
-            : cells.includes(pending) ? `Чем заменить «${pending.label}»?` : `Что заменить на «${pending.label}»?`;
+        hint.textContent = !pending ? i18n.share.swapHint
+            : cells.includes(pending) ? format(i18n.share.whatShouldReplace, { label: pending.label }) : format(i18n.share.whatShouldReplaceLabel, { label: pending.label });
         buttons.forEach((button, i) => {
             const tag = options[i]!;
             const index = cells.indexOf(tag);
             if (index >= 0) button.dataset.cell = String(index + 1);
             else delete button.dataset.cell;
             button.setAttribute('aria-pressed', String(tag === pending));
-            button.setAttribute('aria-label', index >= 0 ? `${tag.label}, ячейка ${index + 1}` : tag.label);
+            button.setAttribute('aria-label', index >= 0 ? format(i18n.share.cell, { label: tag.label, cell: index + 1 }) : tag.label);
         });
     }
 }

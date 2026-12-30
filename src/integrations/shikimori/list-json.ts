@@ -1,3 +1,4 @@
+import { i18n } from '../../shared/i18n/i18n';
 import { LIST_MEDIA_LABELS, type ListMedia, type Work } from '../../entities/work/model';
 import type { ListStatus, Score } from '../../entities/work/list-entry';
 import type { SourceSnapshot } from '../../entities/collection/list';
@@ -16,13 +17,13 @@ type ExportRow = Record<string, unknown> & {
 /** Читает штатную выгрузку, определяя категорию по записям или имени пустого файла. */
 export function parseShikimoriExport(contents: string, fileName: string, importedAt = new Date().toISOString()): SourceSnapshot {
   const rows = readExportRows(contents);
-  if (!fileName.trim()) throw new ImportError('input', 'У файла выгрузки должно быть имя.');
+  if (!fileName.trim()) throw new ImportError('input', { key: 'missingFilename' });
   const media = rows.length ? (rows[0]!.target_type === 'Manga' ? 'manga' : 'anime')
     : /_mangas\.json$/i.test(fileName) ? 'manga' : 'anime';
 
   const result: SourceSnapshot = {
     profile: {
-      id: fileName, nickname: fileName.replace(/\.json$/i, '').replace(/_(animes|mangas)$/i, '').trim() || 'Выгрузка Shikimori',
+      id: fileName, nickname: fileName.replace(/\.json$/i, '').replace(/_(animes|mangas)$/i, '').trim() || i18n.import.shikimoriExport,
       url: null, source: 'shikimori-json',
     },
     media,
@@ -51,7 +52,7 @@ export function updateShikimoriExport(contents: string, grades: ReadonlyMap<stri
   const rows = readExportRows(contents);
   const targetType = SHIKIMORI_TARGET_TYPE[media];
   if (rows.length && rows[0]!.target_type !== targetType) {
-    throw new ImportError('input', `Выбери выгрузку для списка «${LIST_MEDIA_LABELS[media]}».`);
+    throw new ImportError('input', { key: 'wrongMedia', params: { get media() { return LIST_MEDIA_LABELS[media]; } } });
   }
   const pending = new Map(grades);
   let updated = 0;
@@ -69,7 +70,7 @@ export function updateShikimoriExport(contents: string, grades: ReadonlyMap<stri
   const added: ExportRow[] = Array.from(pending, ([id, score]) => {
     const work = byId.get(id);
     if (!work?.name.trim() || !/^[1-9]\d*$/.test(id)) {
-      throw new ImportError('input', `Не удалось добавить тайтл #${id}. Проверь его ID и название в коллекции.`);
+      throw new ImportError('input', { key: 'invalidTitle', params: { id } });
     }
     const numericId = Number(id);
     return {
@@ -114,9 +115,9 @@ function readExportRows(contents: string): ExportRow[] {
   try {
     rows = JSON.parse(contents.replace(/^\uFEFF/, ''));
   } catch {
-    throw new ImportError('input', 'Не удалось прочитать JSON. Выбери выгрузку списка из Shikimori.');
+    throw new ImportError('input', { key: 'invalidListJson' });
   }
-  if (!Array.isArray(rows)) throw new ImportError('input', 'Ожидается JSON-выгрузка Shikimori с массивом записей.');
+  if (!Array.isArray(rows)) throw new ImportError('input', { key: 'invalidExport' });
 
   const ids = new Set<string>();
   let targetType: ExportRow['target_type'] | undefined;
@@ -132,10 +133,10 @@ function readExportRows(contents: string): ExportRow[] {
       throw invalidRow(index);
     }
     if (targetType && targetType !== row.target_type) {
-      throw new ImportError('input', 'В файле есть записи из разных списков Shikimori. Загрузи аниме и мангу с ранобэ отдельными файлами.');
+      throw new ImportError('input', { key: 'mixedLists' });
     }
     targetType = row.target_type;
-    if (ids.has(id)) throw new ImportError('input', `В записи ${index + 1} повторяется ID тайтла.`);
+    if (ids.has(id)) throw new ImportError('input', { key: 'duplicateId', params: { index: index + 1 } });
     ids.add(id);
     return row as ExportRow;
   });
@@ -143,5 +144,5 @@ function readExportRows(contents: string): ExportRow[] {
 
 /** Указывает проблемную запись, не скрывая повреждённые строки частичным импортом. */
 function invalidRow(index: number): ImportError {
-  return new ImportError('input', `Запись ${index + 1} не соответствует выгрузке Shikimori. Проверь ID, название, тип (Anime или Manga), статус и оценку 0–10.`);
+  return new ImportError('input', { key: 'invalidEntry', params: { index: index + 1 } });
 }

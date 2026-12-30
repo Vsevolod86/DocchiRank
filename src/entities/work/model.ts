@@ -1,3 +1,4 @@
+import { i18n } from '../../shared/i18n/i18n';
 export type WorkId = string;
 
 export const LIST_KINDS = {
@@ -7,7 +8,7 @@ export const LIST_KINDS = {
 export type ListMedia = keyof typeof LIST_KINDS;
 export type WorkKind = typeof LIST_KINDS[ListMedia][number];
 
-export const LIST_MEDIA_LABELS: Record<ListMedia, string> = { anime: 'Аниме', manga: 'Манга и ранобэ' };
+export const LIST_MEDIA_LABELS: Record<ListMedia, string> = { get anime() { return i18n.media.anime; }, get manga() { return i18n.media.mangaAndLightNovels; } };
 
 /** Сверяет тип произведения с каталогом списка Shikimori. */
 export function isWorkKind(value: unknown, media: ListMedia): value is WorkKind {
@@ -18,6 +19,7 @@ export type WorkTagKind = 'genre' | 'theme';
 
 /** Жанр или тема из каталога Shikimori. */
 export interface WorkTag {
+    russian?: string | null;
     id: string;
     name: string;
 }

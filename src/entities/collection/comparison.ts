@@ -1,3 +1,4 @@
+import { LocalizedError, i18n, format } from '../../shared/i18n/i18n';
 import { title } from '../work/presentation';
 import { createWorkIndex } from '../work/work-index';
 import type { Collection } from './model';
@@ -8,7 +9,7 @@ import type { EngineView, Item, SortingSession } from '../sorting/session';
 import { MIN_COMPARISON_TITLES } from '../../config/selection';
 import { SORTING_SETTINGS } from '../../config/sorting';
 
-export const COMPARISON_MINIMUM_HINT = `Отметь хотя бы ${MIN_COMPARISON_TITLES} тайтла.`;
+export const COMPARISON_MINIMUM_HINT = () => format(i18n.errors.selectAtLeastTitles, { count: MIN_COMPARISON_TITLES });
 
 /** Проверяет доступность сценария и минимальный размер его набора. */
 export function canStartComparison(collection: Collection, scenario: 'new' | 'tag' | 'resume'): boolean {
@@ -54,19 +55,19 @@ export function beginComparison(collection: Collection, scenario: 'new' | 'revie
   chosenIds = selectedRankingIds(collection)): Collection {
   const listed = new Set(collection.entries.map(entry => entry.workId));
   if (new Set(chosenIds).size !== chosenIds.length || chosenIds.some(id => !listed.has(id))) {
-    throw new Error('Отметь разные тайтлы из своего списка.');
+    throw new LocalizedError(() => i18n.errors.differentTitles);
   }
-  if (scenario === 'new' && chosenIds.length < MIN_COMPARISON_TITLES) throw new Error(COMPARISON_MINIMUM_HINT);
+  if (scenario === 'new' && chosenIds.length < MIN_COMPARISON_TITLES) throw new LocalizedError(COMPARISON_MINIMUM_HINT);
   const previousGroups = collection.session
     ? comparisonView(PairwiseSorterEngine.restore(collection.session)).orderedGroups
     : collection.orderedIds.map(id => [id]);
   if (scenario === 'review' && (chosenIds.length !== 1 || !previousGroups.some(group => group.includes(chosenIds[0]!)))) {
-    throw new Error('Для пересмотра выбери один тайтл из рейтинга.');
+    throw new LocalizedError(() => i18n.errors.singleTitle);
   }
   const ranking = tagRanking(collection);
   if (scenario === 'new' && ranking) {
     const eligible = taggedTitleIds(collection, ranking);
-    if (chosenIds.some(id => !eligible.has(id))) throw new Error('Отметь тайтлы выбранного жанра или темы.');
+    if (chosenIds.some(id => !eligible.has(id))) throw new LocalizedError(() => i18n.errors.tagRequired);
   }
   const pendingIds = chosenIds;
   const pendingSet = new Set(pendingIds);
@@ -112,7 +113,7 @@ export function updateComparisonSelection(collection: Collection): Collection {
   if (!session || !previousSelection) return collection;
   const before = new Set(previousSelection.ids);
   const selected = new Set(selectedRankingIds(collection));
-  if (selected.size < MIN_COMPARISON_TITLES) throw new Error(COMPARISON_MINIMUM_HINT);
+  if (selected.size < MIN_COMPARISON_TITLES) throw new LocalizedError(COMPARISON_MINIMUM_HINT);
   if (before.size === selected.size && [...before].every(id => selected.has(id))) return collection;
 
   const storedKnown = session.input.known.flat();
@@ -183,7 +184,7 @@ function comparisonItemLookup(collection: Collection): (id: string) => Item {
   return id => {
     const anime = worksById.get(id);
     const entry = entriesByWorkId.get(id);
-    if (!anime || !entry) throw new Error('В коллекции отсутствуют данные произведения.');
+    if (!anime || !entry) throw new LocalizedError(() => i18n.errors.missingTitle);
     const tagIds = [
       ...(anime.genres ?? []).map(genre => genre.id),
       ...(anime.themes ?? []).map(theme => 'theme:' + theme.id),

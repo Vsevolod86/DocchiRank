@@ -1,3 +1,5 @@
+import { tagName } from '../../entities/work/tags';
+import { i18n } from '../../shared/i18n/i18n';
 import { classifyTitles } from '../../entities/classification/classification';
 import { tagRanking } from '../../entities/collection/genres';
 import type { Collection } from '../../entities/collection/model';
@@ -25,8 +27,9 @@ export function shareViewData(collection: Collection, result: Pick<ResultViewDat
             ratings, popularity: popularity?.group, popularityIndex: popularity?.index, franchise: work.franchise ?? null,
         };
     });
-    const heading = collection.media === 'anime' ? 'Мой топ аниме' : 'Мой топ манги и ранобэ';
-    const tag = tagRanking(collection)?.tag.name ?? '';
+    const heading = collection.media === 'anime' ? i18n.share.myTopAnime : i18n.share.mangaHeading;
+    const ranking = tagRanking(collection);
+    const tag = ranking ? tagName(ranking.tag) : '';
     const author = collection.profile.nickname;
     return {
         id: collection.id, media: collection.media, canRefresh: collection.profile.source === 'shikimori',
@@ -38,11 +41,11 @@ export type ShareViewData = ReturnType<typeof shareViewData>;
 export type ShareTitle = ShareViewData['ranked'][number];
 
 function copyTags(tags: readonly WorkTag[] = []) {
-    return tags.map(({ id, name }) => ({ id, name }));
+    return tags.map(tag => ({ ...tag }));
 }
 
 function sameTags(a: WorkTag[], b: WorkTag[]): boolean {
-    return a.length === b.length && a.every(({ id, name }, i) => id === b[i]!.id && name === b[i]!.name);
+    return a.length === b.length && a.every(({ id, name, russian }, i) => id === b[i]!.id && name === b[i]!.name && russian === b[i]!.russian);
 }
 
 /** Сравнивает снимки по входам редактора, включая данные для подбора и окна замен. */

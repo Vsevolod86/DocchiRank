@@ -1,3 +1,4 @@
+import { i18n } from '../shared/i18n/i18n';
 import { createWorkIndex } from '../entities/work/work-index';
 import type { Collection } from '../entities/collection/model';
 import { comparisonShortcuts, comparisonView } from '../widgets/comparison/comparison-view';
@@ -14,6 +15,6 @@ export function comparisonPage(collection: Collection, options: ComparisonOption
     content: comparisonView(collection, options, index),
     footer: comparisonShortcuts(options),
     details: [],
-    panel: { className: 'filter-panel comparison-panel', label: 'Настройки и история сравнения', sections },
+    panel: { className: 'filter-panel comparison-panel', label: i18n.comparison.panelLabel, sections },
   };
 }

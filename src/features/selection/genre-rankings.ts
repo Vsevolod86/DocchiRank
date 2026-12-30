@@ -1,5 +1,5 @@
 import { createCollection } from '../../entities/collection/collection';
-import { tagOptions } from '../../entities/work/tags';
+import { tagName, tagOptions } from '../../entities/work/tags';
 import { tagRanking } from '../../entities/collection/genres';
 import { mergeImportedList } from '../../entities/collection/reimport';
 import type { Collection } from '../../entities/collection/model';
@@ -25,8 +25,8 @@ export function openTagRanking(store: CollectionStore, current: Collection, kind
   }
 
   const ranking = createCollection(sourceSnapshot(current), current.selectedIds, saved ? `collection:${crypto.randomUUID()}` : id);
-  ranking.name = `${store.get(sourceCollectionId)?.name ?? current.profile.nickname} · ${option.name}`;
-  const tag = { id: option.id, name: option.name };
+  ranking.name = `${store.get(sourceCollectionId)?.name ?? current.profile.nickname} · ${tagName(option)}`;
+  const tag = { id: option.id, name: option.name, ...(option.russian !== undefined && { russian: option.russian }) };
   if (kind === 'genre') ranking.genreRanking = { sourceCollectionId, genre: tag };
   else ranking.themeRanking = { sourceCollectionId, theme: tag };
   return ranking;

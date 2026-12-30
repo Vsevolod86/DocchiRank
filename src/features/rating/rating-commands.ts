@@ -1,3 +1,4 @@
+import { userMessage, i18n } from '../../shared/i18n/i18n';
 import { RATING_DEFAULTS } from '../../config/ratings';
 import type { Collection } from '../../entities/collection/model';
 import type { Score } from '../../entities/work/list-entry';
@@ -9,7 +10,7 @@ import type { CommandResult } from '../command-result';
 export interface RatingEditor {
   center: number;
   method: 'manual' | 'uniform' | 'bell';
-  error: string | null;
+  error: (() => string) | null;
 }
 
 export type RatingChange =
@@ -57,7 +58,7 @@ export class RatingCommands {
       }
       return 'view';
     } catch (error) {
-      editor.error = error instanceof Error ? error.message : 'Не удалось изменить оценку.';
+      editor.error = userMessage(error, () => i18n.result.couldNotChangeTheScore);
       return 'error';
     }
   }
@@ -77,7 +78,7 @@ export class RatingCommands {
       const cutoffs = existing ?? fixedRatingCutoffs(groups, score);
       return this.applyRatings(moveRatingCutoff(groups, cutoffs, threshold, position), 'manual');
     } catch (error) {
-      this.editor.error = error instanceof Error ? error.message : 'Не удалось переместить границу оценки.';
+      this.editor.error = userMessage(error, () => i18n.result.boundaryFailed);
       return 'error';
     }
   }

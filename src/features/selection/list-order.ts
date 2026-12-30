@@ -1,12 +1,13 @@
+import { i18n } from '../../shared/i18n/i18n';
 import { compareWorkTitles } from '../../entities/work/metadata';
 import { LIST_STATUSES, type ListEntry } from '../../entities/work/list-entry';
 import type { WorksById } from '../../entities/work/work-index';
 
 export const LIST_SORTS = [
-  { key: 'my-score', label: 'Моя оценка' },
-  { key: 'community-score', label: 'Оценка Shikimori' },
-  { key: 'alphabet', label: 'Алфавит' },
-  { key: 'status', label: 'Статус' },
+  { key: 'my-score', get label() { return i18n.animeCard.myScore; } },
+  { key: 'community-score', get label() { return i18n.selection.shikimoriScore; } },
+  { key: 'alphabet', get label() { return i18n.selection.alphabetical; } },
+  { key: 'status', get label() { return i18n.animeCard.status; } },
 ] as const;
 
 /** Порядок карточек, независимый от установленного порядка попарного сравнения. */

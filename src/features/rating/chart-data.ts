@@ -1,13 +1,14 @@
+import { i18n } from '../../shared/i18n/i18n';
 import type { Score } from '../../entities/work/list-entry';
 import type { RatingChange, scorePairs } from './result-view-data';
 
 const buckets = [
-    { change: -2, label: '≤-2', description: 'Снизились на 2 и больше' },
-    { change: -1, label: '-1', description: 'Снизились на 1' },
-    { change: 0, label: '0', description: 'Без изменений' },
-    { change: 1, label: '+1', description: 'Выросли на 1' },
-    { change: 2, label: '≥+2', description: 'Выросли на 2 и больше' },
-    { change: 'new', label: 'Без оценки', description: 'Раньше без оценки' },
+    { change: -2, label: '≤-2', get description() { return i18n.statistics.downBy2OrMore; } },
+    { change: -1, label: '-1', get description() { return i18n.statistics.downBy1; } },
+    { change: 0, label: '0', get description() { return i18n.statistics.unchanged; } },
+    { change: 1, label: '+1', get description() { return i18n.statistics.upBy1; } },
+    { change: 2, label: '≥+2', get description() { return i18n.statistics.upBy2OrMore; } },
+    { change: 'new', get label() { return i18n.animeCard.unrated; }, get description() { return i18n.statistics.previouslyUnrated; } },
 ] as const satisfies readonly { change: RatingChange; label: string; description: string }[];
 
 /** Даже незанятые баллы и категории изменений остаются на шкале. */

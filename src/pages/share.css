@@ -125,6 +125,7 @@ main:has(.collage-page) {
 }
 .collage-count { order: 1; }
 .collage-group select {
+    overflow: clip;
     position: absolute;
     inset: 0;
     width: 100%;

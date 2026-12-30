@@ -1,3 +1,4 @@
+import { i18n } from '../i18n/i18n';
 import { escapeHtml } from '../lib/escape-html';
 import { renderAttributes, type ElementAttributes } from './attributes';
 import { renderButton } from './button';
@@ -24,7 +25,7 @@ interface CheckboxGroup {
 }
 
 export function groupActionLabel(allChecked: boolean): string {
-  return allChecked ? 'Убрать всё' : 'Выбрать всё';
+  return allChecked ? i18n.common.clearAll : i18n.common.selectAll;
 }
 
 /** Заголовок остаётся у секции или нативного summary, действие доступно и в свёрнутой группе. */

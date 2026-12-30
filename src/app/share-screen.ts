@@ -1,3 +1,4 @@
+import { i18n } from '../shared/i18n/i18n';
 import type { Preferences } from '../storage/preferences';
 import type { Collection } from '../entities/collection/model';
 import type { PopularityById } from '../entities/classification/popularity';
@@ -9,7 +10,7 @@ import { renderButton } from '../shared/ui/button';
 
 /** Chromium может запомнить неудачный import до перезагрузки вкладки. */
 async function loadSharePage() {
-  if (navigator.onLine === false) throw new Error('Нет подключения к сети');
+  if (navigator.onLine === false) throw new Error(i18n.share.noInternetConnection);
   return import('../pages/share');
 }
 
@@ -39,13 +40,13 @@ export class ShareScreen {
 
   page(collection: Collection, result: ResultViewData, popularity: PopularityById): PageView {
     if (this.editor) return this.editor.view(collection, result, popularity);
-    const retry = renderButton({ label: 'Повторить загрузку', variant: 'primary', attributes: { 'data-screen': 'share' } });
+    const retry = renderButton({ label: i18n.share.retry, variant: 'primary', attributes: { 'data-screen': 'share' } });
     if (this.status === 'failed' && collection.profile.source === 'demo') return demoSharePage(collection, retry);
     const status = this.status === 'failed'
-      ? `<p role="alert">Не удалось загрузить редактор коллажей. Проверь подключение к сети.</p>${retry}`
-      : '<p role="status" data-share-loading>Загружаю редактор коллажей…</p>';
+      ? `<p role="alert">${i18n.share.editorFailed}</p>${retry}`
+      : `<p role="status" data-share-loading>${i18n.share.loadingCollageEditor}</p>`;
     return {
-      content: `<section><h1 tabindex="-1">Поделиться</h1>${status}</section>`,
+      content: `<section><h1 tabindex="-1">${i18n.navigation.share}</h1>${status}</section>`,
       panel: null, details: [],
     };
   }

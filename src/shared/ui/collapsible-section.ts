@@ -1,3 +1,4 @@
+import { i18n } from '../i18n/i18n';
 import { escapeHtml } from '../lib/escape-html';
 import { renderAttributes, type ElementAttributes } from './attributes';
 import { renderIcon } from './icon';
@@ -12,7 +13,7 @@ interface ToggleOptions {
 export function renderSectionToggle({ label, collapsed, controls, attributes }: ToggleOptions): string {
   const attrs = renderAttributes({
     ...attributes, 'aria-expanded': String(!collapsed), 'aria-controls': controls,
-    title: `${collapsed ? 'Развернуть' : 'Свернуть'}: ${label}`,
+    title: `${collapsed ? i18n.common.expand : i18n.common.collapse}: ${label}`,
   });
   return `<button type="button" class="panel-group-toggle"${attrs}>${renderIcon('chevronDownSmall')}<span>${escapeHtml(label)}</span></button>`;
 }

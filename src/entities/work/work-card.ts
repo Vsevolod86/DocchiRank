@@ -1,3 +1,4 @@
+import { i18n, format } from '../../shared/i18n/i18n';
 import type { ListEntry } from './list-entry';
 import type { ListMedia, Work } from './model';
 import { escapeHtml } from '../../shared/lib/escape-html';
@@ -8,7 +9,7 @@ import { displayTitles, scoreLabel, scoreText, statusText, title, type WorkDispl
 
 /** Даёт ссылке собственную область нажатия, не смешивая её с выбором тайтла. */
 export function cardLink(work: Work): string {
-    return `<a class="card-link" data-card-field="shikimoriLink" href="${escapeHtml(work.url)}" target="_blank" rel="noopener noreferrer" title="Страница на Shikimori" aria-label="Страница на Shikimori: ${escapeHtml(title(work))}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3h6v6m0-6-8 8M8 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg></a>`;
+    return `<a class="card-link" data-card-field="shikimoriLink" href="${escapeHtml(work.url)}" target="_blank" rel="noopener noreferrer" title="${i18n.animeCard.shikimoriPage}" aria-label="${format(i18n.animeCard.shikimoriPageLabel, { title: escapeHtml(title(work)) })}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3h6v6m0-6-8 8M8 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg></a>`;
 }
 
 /** Оформление карточки и готовые элементы управления от вызывающего виджета. */
@@ -35,8 +36,8 @@ export function renderWorkCard(work: Work, entry: ListEntry, options: WorkCardOp
           ${action}
           <div class="choice-description">${cardTitles(work, fields)}<div class="card-meta">
             ${fields.status ? `<span class="card-status" data-card-field="status">${statusText(media, entry.status)}</span>` : ''}
-            ${fields.userScore ? `<span class="source-score" data-card-field="userScore" title="Моя оценка: ${scoreLabel(entry.originalScore)}">Моя: ${scoreText(entry.originalScore)}</span>` : ''}
-            ${fields.communityScore ? `<span class="source-score" data-card-field="communityScore" title="Оценка сообщества Shikimori">Shiki: ${scoreText(work.communityScore)}</span>` : ''}
+            ${fields.userScore ? `<span class="source-score" data-card-field="userScore" title="${format(i18n.animeCard.myScoreLabel, { score: scoreLabel(entry.originalScore) })}">${format(i18n.animeCard.mine, { score: scoreText(entry.originalScore) })}</span>` : ''}
+            ${fields.communityScore ? `<span class="source-score" data-card-field="communityScore" title="${i18n.animeCard.shikimoriCommunityScore}">Shiki: ${scoreText(work.communityScore)}</span>` : ''}
             ${fields.shikimoriLink ? cardLink(work) : ''}
           </div></div>`,
     });
@@ -46,6 +47,6 @@ export function renderWorkCard(work: Work, entry: ListEntry, options: WorkCardOp
 function cardTitles(work: Work, fields: Readonly<WorkDisplayFields>): string {
     const { primary, secondary, translated } = displayTitles(work, fields);
     const russian = translated || !fields.originalTitle;
-    return `<div class="choice-titles">${primary ? `<h2 class="card-title" data-card-field="${russian ? 'russianTitle' : 'originalTitle'}" ${russian ? '' : 'lang="en"'}>${escapeHtml(primary)}</h2>` : ''}
-    ${secondary ? `<p class="original-title card-title" data-card-field="originalTitle" lang="en">${escapeHtml(secondary)}</p>` : ''}</div>`;
+    return `<div class="choice-titles">${primary ? `<h2 class="card-title" data-card-field="${russian ? 'russianTitle' : 'originalTitle'}" ${translated ? 'lang="ru"' : 'lang="und"'}>${escapeHtml(primary)}</h2>` : ''}
+    ${secondary ? `<p class="original-title card-title" data-card-field="originalTitle" lang="und">${escapeHtml(secondary)}</p>` : ''}</div>`;
 }

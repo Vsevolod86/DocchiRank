@@ -1,3 +1,6 @@
+import { applyLocale } from './locale';
+import { rememberPage } from './rendering/remember-page';
+import { rememberResultTable } from '../widgets/result/result-table';
 import { ResultSections } from '../pages/result-sections';
 import { Preferences } from '../storage/preferences';
 import type { Collection } from '../entities/collection/model';
@@ -111,6 +114,27 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
 
   function handleChange(event: Event): void {
     const field = event.target;
+    if (field instanceof HTMLSelectElement && field.matches('[data-locale]')) {
+      if (field.value !== 'ru' && field.value !== 'en') return;
+      const restore = rememberPage(root);
+      const restoreTable = navigation.screen === 'result' ? rememberResultTable(root) : undefined;
+      applyLocale(root.ownerDocument, field.value, preferences);
+      renderer.refreshLanguage();
+      render(false);
+      if (navigation.screen === 'share' && imports.status.method === 'metadata') {
+        showTagStatus(root, imports.status.error?.message ?? imports.status.message, imports.status.loading);
+      }
+      for (const dialog of root.ownerDocument.querySelectorAll('dialog[open]')) {
+        dialog.dispatchEvent(new Event('docchirank-locale'));
+      }
+      restoreTable?.(root);
+      restore();
+      // После выбора языка стрелки снова должны управлять сравнением.
+      if (navigation.screen === 'comparison' && field === root.ownerDocument.activeElement) {
+        root.querySelector<HTMLElement>('.screen-content h1')?.focus({ preventScroll: true });
+      }
+      return;
+    }
     if (imports.status.loading || !(field instanceof HTMLSelectElement || field instanceof HTMLInputElement) || field.disabled) return;
     if (field instanceof HTMLInputElement && field.name === 'display-field') return settings.change(field);
     switch (navigation.screen) {
@@ -124,7 +148,7 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
   /** Заменяет недоступную обложку, сохраняя работоспособность карточки. */
   function handleImageError(event: Event): void {
     if (!(event.target instanceof HTMLImageElement)) return;
-    event.target.outerHTML = COVER_PLACEHOLDER;
+    event.target.outerHTML = COVER_PLACEHOLDER();
   }
 
   /** Открывает сохранённую коллекцию и при необходимости записывает её один раз. */
@@ -192,7 +216,9 @@ export function mountApp(root: HTMLElement, sources: ImportSources, store: Colle
     }
   }
 
+  renderer.placeLanguagePicker(!!narrowLayout?.matches);
   narrowLayout?.addEventListener('change', () => {
+    renderer.placeLanguagePicker(narrowLayout.matches);
     if (!narrowLayout.matches) renderer.closeMobileDialogs();
     if (navigation.screen === 'result') render();
   }, { signal });

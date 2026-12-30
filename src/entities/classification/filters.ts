@@ -1,8 +1,10 @@
+import { tagName } from '../../entities/work/tags';
+import { i18n } from '../../shared/i18n/i18n';
 import { tagOptions, workTags } from '../work/tags';
 import { LIST_KINDS, type ListMedia, type Work, type WorkKind, type WorkTagKind } from '../work/model';
 import { ERA_LABELS, matchesEra, POPULARITY_LABELS, type Era, type Popularity } from './popularity';
 
-export const ALL_ERAS_LABEL = 'Все периоды';
+export const ALL_ERAS_LABEL = () => i18n.media.allPeriods;
 
 export type KindFilter = WorkKind | 'unknown' | 'unknown-manga';
 export type WorkFilterGroup = 'kind' | 'era' | 'popularity' | WorkTagKind;
@@ -17,10 +19,10 @@ export function kindFilters(media: ListMedia): KindFilter[] {
 }
 
 const KIND_LABELS: Record<KindFilter, string> = {
-    tv: 'Сериал', movie: 'Фильм', ova: 'OVA', ona: 'ONA', special: 'Спецвыпуск',
-    tv_special: 'ТВ-спецвыпуск', music: 'Клип', pv: 'Проморолик', cm: 'Реклама', unknown: 'Неизвестно',
-    manga: 'Манга', manhwa: 'Манхва', manhua: 'Маньхуа', one_shot: 'Ваншот',
-    doujin: 'Додзинси', light_novel: 'Ранобэ', novel: 'Роман', 'unknown-manga': 'Неизвестно',
+    get tv() { return i18n.media.tvSeries; }, get movie() { return i18n.media.movie; }, ova: 'OVA', ona: 'ONA', get special() { return i18n.media.special; },
+    get tv_special() { return i18n.media.tvSpecial; }, get music() { return i18n.media.musicVideo; }, get pv() { return i18n.media.promo; }, get cm() { return i18n.media.commercial; }, get unknown() { return i18n.media.unknown; },
+    get manga() { return i18n.media.manga; }, get manhwa() { return i18n.media.manhwa; }, get manhua() { return i18n.media.manhua; }, get one_shot() { return i18n.media.oneShot; },
+    get doujin() { return i18n.media.doujinshi; }, get light_novel() { return i18n.media.lightNovel; }, get novel() { return i18n.media.novel; }, get 'unknown-manga'() { return i18n.media.unknown; },
 };
 
 /** Общий порядок и подписи типов в наборе и фильтрах коллажа. */
@@ -38,11 +40,11 @@ interface FilterGroup {
 export function workFilterGroups(media: ListMedia, works: readonly TaggedWork[],
     available: { era: boolean; popularity: boolean }): FilterGroup[] {
     return [
-        { key: 'kind', label: 'Тип произведения', options: kindFilterOptions(media) },
-        { key: 'era', label: 'Период выпуска', options: available.era ? Object.entries(ERA_LABELS) : [] },
-        { key: 'popularity', label: 'Популярность', options: available.popularity ? Object.entries(POPULARITY_LABELS) : [] },
-        { key: 'genre', label: 'Жанры', options: tagOptions(works, 'genre').map(tag => [tag.id, tag.name]) },
-        { key: 'theme', label: 'Темы', options: tagOptions(works, 'theme').map(tag => [tag.id, tag.name]) },
+        { key: 'kind', label: i18n.media.type, options: kindFilterOptions(media) },
+        { key: 'era', label: i18n.media.releasePeriod, options: available.era ? Object.entries(ERA_LABELS) : [] },
+        { key: 'popularity', label: i18n.media.popularity, options: available.popularity ? Object.entries(POPULARITY_LABELS) : [] },
+        { key: 'genre', label: i18n.media.genres, options: tagOptions(works, 'genre').map(tag => [tag.id, tagName(tag)]) },
+        { key: 'theme', label: i18n.media.themes, options: tagOptions(works, 'theme').map(tag => [tag.id, tagName(tag)]) },
     ];
 }
 

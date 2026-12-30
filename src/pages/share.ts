@@ -1,3 +1,4 @@
+import { i18n } from '../shared/i18n/i18n';
 import type { Preferences } from '../storage/preferences';
 import type { Collection } from '../entities/collection/model';
 import type { PopularityById } from '../entities/classification/popularity';
@@ -30,16 +31,16 @@ export class SharePage {
         return {
             content: `<section class="collage-page">
                 <div class="section-heading">
-                    <h1 tabindex="-1">Поделись впечатлениями</h1>
-                    <label class="collage-format" data-collage-format title="Формат коллажа">
-                        <span class="visually-hidden">Формат коллажа</span>
+                    <h1 tabindex="-1">${i18n.share.shareYourFavorites}</h1>
+                    <label class="collage-format" data-collage-format title="${i18n.share.collageLayout}">
+                        <span class="visually-hidden">${i18n.share.collageLayout}</span>
                         ${layoutSelect()}
                     </label>
                 </div>
                 <div id="collage-top"></div>
             </section>`,
             panel: {
-                className: 'filter-panel collage-panel', label: 'Настройки коллажа',
+                className: 'filter-panel collage-panel', label: i18n.share.collageSettings,
                 sections: { settings: shareOptions(filters) },
             },
             details: [new CollageDetail(data, this.drafts.forRating(data.id), this.preferences)],

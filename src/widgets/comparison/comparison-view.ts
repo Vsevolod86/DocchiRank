@@ -1,10 +1,11 @@
+import { i18n, format, plural } from '../../shared/i18n/i18n';
 import { COMPARISON_KEYS } from '../../config/interface';
 import { cover } from '../../entities/work/cover';
 import { renderWorkCard } from '../../entities/work/work-card';
 import { displayTitles, title, type WorkDisplayFields } from '../../entities/work/presentation';
 import type { WorkIndex } from '../../entities/work/work-index';
 import { compareReleaseDates } from '../../entities/work/metadata';
-import { tagOptions } from '../../entities/work/tags';
+import { tagName, tagOptions } from '../../entities/work/tags';
 import type { Collection } from '../../entities/collection/model';
 import type { ListEntry } from '../../entities/work/list-entry';
 import type { Work } from '../../entities/work/model';
@@ -17,7 +18,7 @@ import { escapeHtml } from '../../shared/lib/escape-html';
 import { renderButton } from '../../shared/ui/button';
 import { renderCard } from '../../shared/ui/card';
 
-const groupCount = new Intl.PluralRules('ru');
+
 
 /** Сравниваемая пара, состояние пересмотра и настройки карточек сравнения. */
 export type ComparisonOptions = Pick<CollectionView, 'sorting' | 'comparisonError' | 'comparisonRevision' | 'comparisonConflict'> & {
@@ -30,8 +31,8 @@ export type ComparisonOptions = Pick<CollectionView, 'sorting' | 'comparisonErro
 /** Показывает текущую пару или состояние завершённого сравнения. */
 export function comparisonView(collection: Collection, state: ComparisonOptions, index: WorkIndex): string {
     const view = state.sorting;
-    if (!view) return `<section><h1 tabindex="-1">Начать сравнение</h1><p class="lead">Выбери сценарий и набор тайтлов.</p>
-      ${renderButton({ label: 'К набору', variant: 'primary', attributes: { 'data-screen': 'selection' } })}</section>`;
+    if (!view) return `<section><h1 tabindex="-1">${i18n.comparison.startComparing}</h1><p class="lead">${i18n.comparison.chooseScenario}</p>
+      ${renderButton({ label: i18n.comparison.backToSelection, variant: 'primary', attributes: { 'data-screen': 'selection' } })}</section>`;
     const revision = state.comparisonRevision;
     const complete = !revision && view.status === 'complete';
     const { pair: current, swapped } = displayedComparison(state);
@@ -42,19 +43,19 @@ export function comparisonView(collection: Collection, state: ComparisonOptions,
     const rightGroup = groups?.right;
     const hasGroup = (leftGroup?.length ?? 0) > 1 || (rightGroup?.length ?? 0) > 1;
     const disabled = state.comparisonConflict !== null || state.loading;
-    const heading = revision ? 'Пересмотр ответа' : complete ? 'Сравнение завершено' : 'Что тебе понравилось больше?';
+    const heading = revision ? i18n.comparison.reviewAnswer : complete ? i18n.comparison.comparisonComplete : i18n.comparison.whichDidYouLikeMore;
     const previous = revision && (swapped ? oppositeAnswer(revision.previousAnswer) : revision.previousAnswer);
     const preferred = previous === 'left' ? left : right;
-    const previousAnswer = previous === 'tie' ? 'одинаково' : preferred ? title(preferred) : '—';
-    const lead = revision ? `Прежний ответ — ${escapeHtml(previousAnswer)}. Выбери другой ответ для этой пары.`
-        : complete ? 'Твой рейтинг готов! Посмотри, какие оценки получились.'
-            : hasGroup ? 'Выбери сторону или поставь все эти тайтлы на одно место.'
-                : 'Выбери карточку или поставь оба тайтла на одно место.';
+    const previousAnswer = previous === 'tie' ? i18n.comparison.tie : preferred ? title(preferred) : '—';
+    const lead = revision ? format(i18n.comparison.previousAnswer, { answer: escapeHtml(previousAnswer) })
+        : complete ? i18n.comparison.ready
+            : hasGroup ? i18n.comparison.groupHint
+                : i18n.comparison.pairHint;
     return `<section class="comparison-section" data-comparison-section>
     <div class="comparison-heading">
       <h1 tabindex="-1">${heading}</h1>
       ${!revision && (complete || view.orderedGroups.length > 0) ? `<div class="comparison-tools">${renderButton({
-        label: complete ? 'К результатам' : 'Посмотреть размещённые', variant: complete ? 'primary' : 'secondary',
+        label: complete ? i18n.comparison.viewResults : i18n.comparison.viewRankedTitles, variant: complete ? 'primary' : 'secondary',
         attributes: { 'data-screen': 'result' },
     })}</div>` : ''}
       <p class="lead">${lead}</p>
@@ -65,17 +66,17 @@ export function comparisonView(collection: Collection, state: ComparisonOptions,
       ${comparisonSide(left, leftGroup, collection, index, state, 'left', disabled || previous === 'left')}
       ${comparisonSide(right, rightGroup, collection, index, state, 'right', disabled || previous === 'right')}
       <div class="comparison-pair-actions">${renderButton({
-        label: 'Одинаково', variant: 'secondary', disabled: disabled || previous === 'tie',
+        label: i18n.history.tie, variant: 'secondary', disabled: disabled || previous === 'tie',
         attributes: { 'data-action': 'answer', 'data-answer': 'tie', 'aria-keyshortcuts': COMPARISON_KEYS.tie.key },
     })}
       ${revision ? '' : renderButton({
-        label: 'Пропустить', variant: 'secondary', disabled: disabled || !view.canSkip,
+        label: i18n.comparison.skip, variant: 'secondary', disabled: disabled || !view.canSkip,
         attributes: {
             'data-action': 'answer', 'data-answer': 'skip', 'aria-keyshortcuts': COMPARISON_KEYS.skip.key,
-            title: view.canSkip ? 'Показать другое сравнение, сохранив оба тайтла в наборе' : 'Другого сравнения сейчас нет',
+            title: view.canSkip ? i18n.comparison.skipHint : i18n.comparison.skipUnavailable,
         },
     })}</div>
-      ${state.showCommonTags ? `<div class="comparison-tags" data-comparison-tags role="group" aria-label="Общие жанры и темы">
+      ${state.showCommonTags ? `<div class="comparison-tags" data-comparison-tags role="group" aria-label="${i18n.comparison.sharedGenresAndThemes}">
         ${commonTags(state.groupDisplay === 'list' && hasGroup
             ? collection.works.filter(work => leftGroup?.includes(work.id) || rightGroup?.includes(work.id)
                 || work === left || work === right)
@@ -83,7 +84,7 @@ export function comparisonView(collection: Collection, state: ComparisonOptions,
       </div>` : ''}
     </div>` : ''}
     ${revision ? (state.comparisonConflict ? '' : `<div class="comparison-actions comparison-bottom-actions">
-        ${renderButton({ label: 'Отменить пересмотр', variant: 'secondary', attributes: { 'data-action': 'cancel-revision' } })}</div>`)
+        ${renderButton({ label: i18n.comparison.cancelReview, variant: 'secondary', attributes: { 'data-action': 'cancel-revision' } })}</div>`)
             : `<div class="comparison-actions comparison-bottom-actions">${undoComparisonButton(!view.canUndo || disabled, COMPARISON_KEYS.undo.key)}
       ${editSelectionButton(collection, 'text')}</div>`}
   </section>`;
@@ -93,15 +94,15 @@ export function comparisonView(collection: Collection, state: ComparisonOptions,
 export function commonTags(works: Work[]): string {
     return (['genre', 'theme'] as const).flatMap(kind => tagOptions(works, kind)
         .filter(tag => tag.count === works.length)
-        .map(tag => `<span class="comparison-tag ${kind}">${escapeHtml(tag.name)}</span>`)).join('');
+        .map(tag => `<span class="comparison-tag ${kind}">${escapeHtml(tagName(tag))}</span>`)).join('');
 }
 
 /** Показывает подсказку для текущей пары с учётом режима сравнения. */
 export function comparisonShortcuts({ sorting, comparisonRevision, comparisonConflict, loading }: ComparisonOptions): string {
     if (loading || comparisonConflict || !(comparisonRevision || sorting?.current)) return '';
-    const { left, right, tie, skip, undo } = COMPARISON_KEYS;
-    return `<p class="comparison-shortcuts"><kbd>${escapeHtml(left.label)}</kbd> / <kbd>${escapeHtml(right.label)}</kbd> — выбрать карточку · <kbd>${escapeHtml(tie.label)}</kbd> — одинаково${comparisonRevision ? '' :
-        ` · <kbd>${escapeHtml(skip.label)}</kbd> — пропустить пару · <kbd>${escapeHtml(undo.label)}</kbd> — отменить действие`}</p>`;
+    const { left, right, tie, undo } = COMPARISON_KEYS;
+    return `<p class="comparison-shortcuts"><kbd>${escapeHtml(left.label)}</kbd> / <kbd>${escapeHtml(right.label)}</kbd> ${i18n.comparison.pickACard} <kbd>${escapeHtml(tie.label)}</kbd> ${i18n.comparison.tieShortcut}${comparisonRevision ? '' :
+        ` · <kbd>${i18n.comparison.space}</kbd> ${i18n.comparison.skipPair} <kbd>${escapeHtml(undo.label)}</kbd> ${i18n.comparison.undo}`}</p>`;
 }
 
 /** Показывает сторону сравнения в выбранном режиме, сохраняя действие для всей группы. */
@@ -128,7 +129,7 @@ function comparisonSide(anime: Work, members: string[] | undefined, collection: 
               <span class="comparison-carousel-position" data-carousel-position>${startIndex + 1}</span><span class="comparison-carousel-divider">/</span><strong>${slides.length}</strong>
             </span>
             ${groupDisplay === 'carousel' ? renderButton({
-                label: side === 'left' ? 'Пауза карусели слева' : 'Пауза карусели справа',
+                label: side === 'left' ? i18n.comparison.pauseLeftCarousel : i18n.comparison.pauseRightCarousel,
                 variant: 'icon', className: 'comparison-carousel-pause', attributes: { 'data-carousel-pause': '', 'aria-pressed': 'false' },
                 iconPaths: '<path class="carousel-pause-icon" d="M9 5v14m6-14v14"/><path class="carousel-resume-icon" d="m8 5 12 7-12 7Z"/>',
             }) : ''}
@@ -138,8 +139,8 @@ function comparisonSide(anime: Work, members: string[] | undefined, collection: 
 
 /** Использует обычную карточку и подписывает действие по его области применения. */
 function comparisonCard(anime: Work, entry: ListEntry, collection: Collection, fields: Readonly<WorkDisplayFields>, side: 'left' | 'right', disabled: boolean, carousel = false): string {
-    const sideLabel = side === 'left' ? 'слева' : 'справа';
-    const label = carousel ? `Выбрать группу ${sideLabel}` : `Предпочитаю ${sideLabel}: ${title(anime)}`;
+    const sideLabel = side === 'left' ? i18n.comparison.left : i18n.comparison.right;
+    const label = carousel ? format(i18n.comparison.chooseTheGroup, { side: sideLabel }) : format(i18n.comparison.iPreferTheSide, { side: sideLabel, title: title(anime) });
     return renderWorkCard(anime, entry, {
         tag: 'article', fields, media: collection.media, comparison: true,
         attributes: carousel ? { 'data-carousel-work': anime.id } : { [`data-comparison-${side}`]: anime.id },
@@ -161,13 +162,13 @@ function comparisonGroup(id: string, works: Work[], fields: Readonly<WorkDisplay
         tag: 'article', padded: false, className: 'comparison-group',
         attributes: { [`data-comparison-${side}`]: id, 'aria-label': label },
         contentMarkup: `<p class="comparison-group-heading">${label}</p>
-          <div class="comparison-group-scroll" role="region" aria-label="Состав группы" tabindex="0">
+          <div class="comparison-group-scroll" role="region" aria-label="${i18n.comparison.groupMembers}" tabindex="0">
             <ul class="comparison-group-list" role="list">${rows}</ul>
           </div>
           ${renderButton({
-            label: 'Выбрать группу', variant: 'secondary', disabled,
+            label: i18n.comparison.chooseGroup, variant: 'secondary', disabled,
             attributes: { 'data-action': 'answer', 'data-answer': side,
-                'aria-label': `Выбрать группу ${side === 'left' ? 'слева' : 'справа'}`,
+                'aria-label': format(i18n.comparison.chooseTheGroup, { side: side === 'left' ? i18n.comparison.left : i18n.comparison.right }),
                 'aria-keyshortcuts': COMPARISON_KEYS[side].key },
         })}`,
     });
@@ -175,9 +176,7 @@ function comparisonGroup(id: string, works: Work[], fields: Readonly<WorkDisplay
 
 /** Подписывает группу количеством тайтлов на одном месте. */
 function groupLabel(count: number): string {
-    const form = groupCount.select(count);
-    const noun = form === 'one' ? 'тайтл' : form === 'few' ? 'тайтла' : 'тайтлов';
-    return `${count} ${noun} на одном месте`;
+    return format(i18n.comparison.tied, { titles: plural(i18n.selection.selectedTitles, count) });
 }
 
 /** Показывает, сколько прямых ответов дано и сколько их ориентировочно понадобится. */
@@ -185,16 +184,17 @@ function comparisonProgress(view: EngineView): string {
     const answered = view.directComparisonCount;
     const total = answered + view.remainingEstimate;
     const complete = view.status === 'complete';
-    const label = complete ? `${answered} из ${total} сравнений` : `${answered} из примерно ${total} сравнений`;
+    const label = format(complete ? i18n.comparison.ofComparisons : i18n.comparison.ofAboutComparisons,
+        { answered, total: plural(i18n.selection.comparisons, total) });
     const displayedTotal = complete ? total : `~${total}`;
     const width = complete ? 100 : 100 * answered / total;
     const percent = `${view.progressPercent}%`;
     return `<div class="comparison-progress">
-      <div class="comparison-progress-track" role="progressbar" aria-label="Прогресс сравнения"
+      <div class="comparison-progress-track" role="progressbar" aria-label="${i18n.comparison.comparisonProgress}"
         aria-valuemin="0" aria-valuemax="${Math.max(1, total)}" aria-valuenow="${total === 0 ? 1 : answered}"
         aria-valuetext="${label}, ${percent}" data-progress-percent="${percent}">
         <span class="comparison-progress-line" style="--comparison-fill:${width}%"></span>
       </div>
-      <p class="comparison-progress-label" aria-hidden="true"><strong>${answered}</strong> из ${displayedTotal}</p>
+      <p class="comparison-progress-label" aria-hidden="true"><strong>${answered}</strong> ${format(i18n.comparison.of, { total: displayedTotal })}</p>
     </div>`;
 }

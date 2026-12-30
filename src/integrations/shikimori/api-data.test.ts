@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ImportError, parseProfileInput, parseRatesPage } from './api-data';
+import { ImportError, parseProfileInput } from './api-data';
+import { parseRatesPage } from './api-response';
 
 describe('ввод профиля', () => {
   it.each([

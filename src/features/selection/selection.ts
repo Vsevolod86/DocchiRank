@@ -1,3 +1,4 @@
+import { i18n, format } from '../../shared/i18n/i18n';
 import { indexWorks } from '../../entities/work/work-index';
 import { forecastComparisons } from '../../entities/sorting/contracts';
 import { sessionAnswers } from '../../entities/sorting/checkpoint';
@@ -24,8 +25,8 @@ export function selectionDetails(collection: Collection, filters: DisplayFilters
   const allSelected = entries.length > 0 && visibleSelected === entries.length;
   return {
     worksById, entries, eligibleCount, selected, selectedCount, allSelected,
-    countLabel: `Выбрано: ${selectedCount}${hidden ? ` (вне фильтра: ${hidden})` : ''}`,
-    actionLabel: allSelected ? 'Снять видимые отметки' : 'Отметить видимые',
+    countLabel: format(i18n.selection.selected, { count: selectedCount, extra: hidden ? ` ${format(i18n.selection.outsideFilters, { count: hidden })}` : '' }),
+    actionLabel: allSelected ? i18n.selection.deselectVisible : i18n.selection.selectVisible,
   };
 }
 

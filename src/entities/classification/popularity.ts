@@ -1,3 +1,4 @@
+import { i18n } from '../../shared/i18n/i18n';
 import { POPULARITY_SETTINGS } from '../../config/classification';
 import countsByYear from '../../catalog/popularity-counts.json';
 import type { Work, WorkId } from '../work/model';
@@ -11,14 +12,14 @@ export interface Popularity {
 export type PopularityById = ReadonlyMap<WorkId, Popularity>;
 
 export const POPULARITY_LABELS: Record<Popularity['group'], string> = {
-    niche: 'Нишевые', medium: 'Средние', popular: 'Популярные',
+    get niche() { return i18n.media.niche; }, get medium() { return i18n.media.midRange; }, get popular() { return i18n.media.popular; },
 };
 
 const { oldFrom, newFrom, oldWeight, newWeight, radius, nicheP, popularP } = POPULARITY_SETTINGS;
 export const ERA_LABELS = {
-    ancient: 'Классика',
-    old: 'Современные',
-    recent: 'Новинки',
+    get ancient() { return i18n.media.classic; },
+    get old() { return i18n.media.modern; },
+    get recent() { return i18n.media.recent; },
 };
 export type Era = keyof typeof ERA_LABELS;
 export const ERAS = Object.keys(ERA_LABELS) as Era[];

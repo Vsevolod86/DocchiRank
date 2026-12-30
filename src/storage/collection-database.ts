@@ -1,3 +1,4 @@
+import { i18n } from '../shared/i18n/i18n';
 import type { Collection } from '../entities/collection/model';
 import { supportsSessionVersion } from '../entities/sorting/session';
 import { BACKUP_SCHEMA_VERSION } from './backup';
@@ -25,7 +26,7 @@ export function openCollectionDatabase(factory: IDBFactory): Promise<IDBDatabase
     let blocked = false;
     request.onblocked = () => {
       blocked = true;
-      reject(new Error('Другая вкладка блокирует открытие хранилища коллекций.'));
+      reject(new Error(i18n.backup.storageBlocked));
     };
     request.onupgradeneeded = () => {
       const transaction = request.transaction!;

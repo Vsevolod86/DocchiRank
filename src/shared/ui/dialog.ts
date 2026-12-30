@@ -70,6 +70,7 @@ export function showTemporaryDialog(dialog: HTMLDialogElement, options: Temporar
 }
 
 interface MessageDialog {
+    returnFocus?: () => HTMLElement | null;
     signal?: AbortSignal;
     id?: string;
     className: string;
@@ -92,5 +93,10 @@ export function showMessageDialog(target: HTMLElement, options: MessageDialog): 
       <h2 id="${escapeHtml(options.headingId)}">${escapeHtml(options.title)}</h2>
       <p id="${escapeHtml(options.messageId)}">${escapeHtml(options.message).replaceAll('\n', '<br>')}</p>
       <footer>${renderButton({ label: options.buttonLabel, variant: options.variant })}</footer>`;
-    showTemporaryDialog(dialog, { ...(options.signal && { signal: options.signal }), closeButton: dialog.querySelector('button')!, returnFocus: () => target });
+    dialog.addEventListener('docchirank-locale', () => {
+        dialog.querySelector('h2')!.textContent = options.title;
+        dialog.querySelector('p')!.innerHTML = escapeHtml(options.message).replaceAll('\n', '<br>');
+        dialog.querySelector('button')!.textContent = options.buttonLabel;
+    });
+    showTemporaryDialog(dialog, { ...(options.signal && { signal: options.signal }), closeButton: dialog.querySelector('button')!, returnFocus: options.returnFocus ?? (() => target) });
 }

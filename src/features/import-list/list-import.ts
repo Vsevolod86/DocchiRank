@@ -1,3 +1,4 @@
+import { i18n, format, plural } from '../../shared/i18n/i18n';
 import { DEFAULT_IMPORT_MEDIA, SCREEN_DEFAULTS } from '../../config/interface';
 import { mergeListMetadata } from '../../entities/collection/list-metadata';
 import { createCollection } from '../../entities/collection/collection';
@@ -46,16 +47,21 @@ export class ListImport {
   private disposed = false;
   private controller: AbortController | null = null;
   private refreshId: string | null = null;
-  private state: ImportStatus = {
+  private progress: ImportProgress | null = null;
+  private messages: (() => string)[] = [];
+  private state: Omit<ImportStatus, 'message'> = {
     method: SCREEN_DEFAULTS.importMode, media: DEFAULT_IMPORT_MEDIA, profileInput: '',
-    loading: false, cancellable: false, message: '', error: null,
+    loading: false, cancellable: false, error: null,
   };
 
   /** Принимает источники, хранилище и операции с коллекцией. */
   constructor(private readonly sources: ImportSources, private readonly store: CollectionStore, private readonly callbacks: ImportCallbacks) {}
 
   /** Возвращает состояние текущей операции. */
-  get status(): Readonly<ImportStatus> { return this.state; }
+  get status(): Readonly<ImportStatus> {
+    const message = this.progress ? progressMessage(this.progress) : this.messages.map(render => render()).join(' ');
+    return { ...this.state, message };
+  }
 
   /** Сохраняет черновик ника между обновлениями экрана импорта. */
   rememberInput(input: string): void { this.state.profileInput = input; }
@@ -64,13 +70,14 @@ export class ListImport {
   rememberMedia(media: ListMedia): void { this.state.media = media; }
 
   /** Убирает ошибку и задаёт новое сообщение. */
-  resetFeedback(message = ''): void {
+  resetFeedback(message?: () => string): void {
+    this.progress = null;
     this.state.error = null;
-    this.state.message = message;
+    this.messages = message ? [message] : [];
   }
 
   /** Обновляет сообщение, сохраняя состояние последнего импорта. */
-  setMessage(message: string): void { this.state.message = message; }
+  setMessage(message: () => string): void { this.messages = [message]; }
 
   /** Закрывает сценарий, включая источники, которые не поддерживают отмену. */
   dispose(): void {
@@ -97,7 +104,8 @@ export class ListImport {
     try { nickname = parseProfileInput(input); }
     catch (error) {
       if (!(error instanceof ImportError)) throw error;
-      this.state = { ...this.state, method: 'profile', profileInput: input, message: '', error };
+      this.messages = [];
+      this.state = { ...this.state, method: 'profile', profileInput: input, error };
       this.callbacks.onChange('finish');
       return;
     }
@@ -106,7 +114,7 @@ export class ListImport {
       onProfileVerified: profile => {
         if (options.signal !== this.controller?.signal || options.signal?.aborted) return;
         this.state.profileInput = profile.nickname;
-        this.state.message = progressMessage({ stage: 'access', loaded: 0 });
+        this.progress = { stage: 'access', loaded: 0 };
         this.callbacks.onChange('profile-verified');
       },
     }), nickname, refresh);
@@ -129,16 +137,20 @@ export class ListImport {
     input: string, refresh?: Collection): Promise<void> {
     if (this.state.loading) return;
     this.state.profileInput = input;
-    const message = method === 'file' ? 'Читаю JSON-файл…' : '';
+    const message = method === 'file' ? () => i18n.import.readingJSONFile : null;
     const options = this.start(method, message, method !== 'file');
     try {
       const snapshot = await read(options);
       if (this.disposed || options.signal?.aborted) return;
       await this.applyImportedList(snapshot, refresh);
     } catch (error) {
-      this.state.message = '';
-      if (error instanceof ImportError && error.code === 'cancelled') this.state.message = error.message;
-      else this.state.error = error instanceof Error ? error : { message: 'Не удалось загрузить список. Попробуй ещё раз.' };
+      this.messages = [];
+      if (error instanceof ImportError && error.code === 'cancelled') this.messages = [() => error.message];
+      else if (error instanceof ImportError) this.state.error = error;
+      else {
+        console.error(error);
+        this.state.error = { get message() { return i18n.import.loadFailed; } };
+      }
       return;
     } finally {
       this.finish();
@@ -153,8 +165,9 @@ export class ListImport {
     const next = ranking ?? imported;
     this.callbacks.apply(next, ranking ? 'ranking' : 'import');
     if (this.state.method === 'profile') this.state.profileInput = snapshot.profile.nickname;
-    this.state.message = ranking ? 'Рейтинг восстановлен.'
-      : `${refresh ? 'Список обновлён' : 'Список загружен'}. Получено записей: ${snapshot.entries.length}.`;
+    const count = snapshot.entries.length;
+    const key = refresh ? 'listUpdated' : 'listLoaded';
+    this.messages = [ranking ? () => i18n.import.rankingRestored : () => format(i18n.import[key], { count })];
     await this.callbacks.save(next);
   }
 
@@ -187,48 +200,55 @@ export class ListImport {
     if (works.length === 0) return;
     const ids = new Set(works.map(work => work.id));
     const input = scope === 'all' ? current : { ...current, works, entries: current.entries.filter(entry => ids.has(entry.workId)) };
-    const restoredMessage = this.state.method === 'file' && current.session ? this.state.message : '';
-    const options = this.start('metadata', 'Подгружаю сведения о тайтлах…', true);
+    const restoredMessage = this.state.method === 'file' && current.session ? this.messages : [];
+    const options = this.start('metadata', () => i18n.import.loadingTitleDetails, true);
     try {
       const result = await this.sources.shikimori.enrich(input, options);
       if (this.disposed) return;
       const updated = mergeImportedList(current, result.snapshot);
       this.callbacks.apply(updated, 'update');
       await this.callbacks.save(updated);
-      this.state.message = `Получены сведения о тайтлах: ${result.matched} из ${works.length}.`;
+      const counts = { matched: result.matched, total: works.length };
+      this.messages = [() => format(i18n.import.titleDetailsReceivedOf, counts)];
       if (result.error instanceof ImportError && result.error.code === 'cancelled') {
-        this.state.message += ' Подгрузка отменена; список и полученные сведения сохранены.';
+        this.messages.push(() => i18n.import.metadataCancelled);
       } else if (result.error) {
-        this.state.error = { message: scope === 'ranking-tags' ? 'Не удалось загрузить все жанры и темы. Раскрой группу ещё раз.'
-          : `Подгрузка завершена не полностью. ${result.error.message} Чтобы повторить её, импортируй тот же JSON.` };
+        const cause = result.error;
+        if (!(cause instanceof ImportError)) console.error(cause);
+        this.state.error = { get message() { return scope === 'ranking-tags' ? i18n.import.partialTags
+          : format(i18n.import.partialMetadata, { reason: cause instanceof ImportError ? cause.message : i18n.import.loadFailed }); } };
       } else if (result.matched < works.length) {
-        this.state.message += ` Для ${works.length - result.matched} произведений Shikimori не вернул сведения; они остались в наборе.`;
+        const missing = works.length - result.matched;
+        this.messages.push(() => plural(i18n.import.missingMetadata, missing));
       }
-    } catch {
-      this.state.message = '';
-      this.state.error = { message: scope === 'ranking-tags' ? 'Не удалось загрузить жанры и темы. Раскрой группу ещё раз.'
-        : 'Не удалось подгрузить сведения о тайтлах. Чтобы повторить подгрузку, импортируй тот же JSON.' };
+    } catch (error) {
+      console.error(error);
+      this.messages = [];
+      this.state.error = { get message() { return scope === 'ranking-tags' ? i18n.import.tagsFailed
+        : i18n.import.metadataFailed; } };
     } finally {
-      if (restoredMessage) this.state.message = (restoredMessage + ' ' + this.state.message).trimEnd();
+      this.messages.unshift(...restoredMessage);
       this.finish();
     }
   }
 
   /** Начинает операцию и принимает прогресс только от её источника. */
-  private start(method: ImportStatus['method'], message: string, cancellable: boolean): ImportOptions {
-    this.state = { ...this.state, method, loading: true, cancellable, message, error: null };
+  private start(method: ImportStatus['method'], message: (() => string) | null, cancellable: boolean): ImportOptions {
+    this.resetFeedback(message ?? undefined);
+    this.state = { ...this.state, method, loading: true, cancellable };
     const controller = new AbortController();
     this.controller = controller;
     this.callbacks.onChange('start');
     return { signal: controller.signal, onProgress: progress => {
       if (this.controller !== controller) return;
-      this.state.message = progressMessage(progress);
-      this.callbacks.onProgress(this.state.message);
+      this.progress = { ...progress };
+      this.callbacks.onProgress(this.status.message);
     } };
   }
 
   /** Завершает операцию до следующего импорта или подгрузки. */
   private finish(): void {
+    this.progress = null;
     this.state.loading = false;
     this.state.cancellable = false;
     this.controller = null;
@@ -240,9 +260,9 @@ export class ListImport {
 function progressMessage(progress: ImportProgress): string {
   switch (progress.stage) {
     case 'profile': return ''; // Проверка уже обозначена на кнопке импорта.
-    case 'access': return 'Проверяю доступ к списку…';
-    case 'entries': return `Загружаю список. Получено записей: ${progress.loaded}.`;
-    case 'metadata': return `Подгружаю данные тайтлов. Обработано: ${progress.loaded} из ${progress.total ?? progress.loaded}.`;
-    case 'waiting': return `Ожидаю разрешённого времени запроса: до ${progress.waitSeconds ?? 1} с. Получено записей: ${progress.loaded}.`;
+    case 'access': return i18n.import.checkingListAccess;
+    case 'entries': return format(i18n.import.entriesProgress, { loaded: progress.loaded });
+    case 'metadata': return format(i18n.import.progress, { loaded: progress.loaded, total: progress.total ?? progress.loaded });
+    case 'waiting': return format(i18n.import.rateLimitProgress, { seconds: progress.waitSeconds ?? 1, loaded: progress.loaded });
   }
 }

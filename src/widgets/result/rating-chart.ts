@@ -1,3 +1,4 @@
+import { i18n, format, plural } from '../../shared/i18n/i18n';
 import { gradeCounts } from '../../features/rating/chart-data';
 import type { Score } from '../../entities/work/list-entry';
 import { renderBarChart } from '../../shared/ui/bar-chart';
@@ -7,10 +8,10 @@ export function ratingChart(grades: Record<string, Score>): string {
     const counts = gradeCounts(grades);
     return renderBarChart({
         className: 'rating-distribution', bars: counts,
-        description: `Распределение оценок: ${counts.map(item => `${item.score}: ${item.count}`).join('; ')}`,
+        description: format(i18n.statistics.scoreDistribution, { scores: counts.map(item => `${item.score}: ${item.count}`).join('; ') }),
         barMarkup: ({ score, count }, height) => `
           <div class="rating-distribution-item ${count === 0 ? 'is-empty' : ''}"
-            data-distribution-score="${score}" title="${score} / 10: ${count} тайтлов">
+            data-distribution-score="${score}" title="${format(i18n.statistics.scoreCount, { score, titles: plural(i18n.selection.selectedTitles, count) })}">
             <div class="rating-bar-track"><span class="rating-bar" style="height:${height}%">${count > 0 ? `<span class="rating-bar-count" aria-hidden="true">${count}</span>` : ''}</span></div>
             <span class="rating-bar-label">${score}</span>
           </div>`,

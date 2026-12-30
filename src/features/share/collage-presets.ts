@@ -1,11 +1,12 @@
+import { i18n } from '../../shared/i18n/i18n';
 import { POPULARITY_SETTINGS, PRESET_COVER_SETTINGS } from '../../config/classification';
 import type { TitleClassification } from '../../entities/classification/classification';
 import type { Popularity } from '../../entities/classification/popularity';
 import type { CollagePreset } from './collage-formats';
 
 const rows = {
-    opinion: { 'high-low': 'Люблю вопреки', 'low-high': 'Не разделяю восторга' },
-    taste: { popular: 'Люблю вместе со всеми', niche: 'Скрытые жемчужины', 'high-low': 'Люблю вопреки' },
+    opinion: { get 'high-low'() { return i18n.share.loveAgainstTheOdds; }, get 'low-high'() { return i18n.share.overrated; } },
+    taste: { get popular() { return i18n.share.crowdFavorites; }, get niche() { return i18n.share.hiddenGems; }, get 'high-low'() { return i18n.share.loveAgainstTheOdds; } },
 };
 type PresetRow = keyof typeof rows.taste | keyof typeof rows.opinion;
 const { popularP, nicheP } = POPULARITY_SETTINGS;

@@ -5,14 +5,14 @@ import type { RatingChange } from '../../features/rating/rating-commands';
 import { canExportShikimori, resultViewData } from '../../features/rating/result-view-data';
 import type { ImportSources } from '../../features/import-list/list-import';
 import { bindResultRatingControls } from '../../widgets/result/rating-divider-drag';
-import { openShikimoriExportDialog } from '../../widgets/result/shikimori-export-dialog';
+import { i18n } from '../../shared/i18n/i18n';
 import type { AppRenderer } from '../rendering/app-renderer';
 import type { AppNavigation } from '../navigation';
 import type { ScreenPreferences } from '../state';
 
 interface ResultContext {
   root: HTMLElement;
-  commands: Pick<CollectionCommands, 'collection' | 'view' | 'changeRating' | 'moveRatingBoundary' | 'reevaluateRatings'>;
+  commands: Pick<CollectionCommands, 'collection' | 'view' | 'reportError' | 'changeRating' | 'moveRatingBoundary' | 'reevaluateRatings'>;
   navigation: Pick<AppNavigation, 'screen'>;
   source: ImportSources['shikimori'];
   state: ScreenPreferences['result'];
@@ -24,6 +24,39 @@ interface ResultContext {
 }
 
 export function resultController({ root, commands, navigation, source, state, renderer, saveSelection, render, signal, preferences }: ResultContext) {
+  let openingExport = false;
+  let exportDialog: typeof import('../../widgets/result/shikimori-export-dialog') | undefined;
+  async function showExport(): Promise<void> {
+    if (openingExport) return;
+    if (!exportDialog && navigator.onLine === false) {
+      commands.reportError(() => i18n.share.noInternetConnection);
+      render();
+      return;
+    }
+    openingExport = true;
+    const collection = commands.collection;
+    try {
+      exportDialog ??= await import('../../widgets/result/shikimori-export-dialog');
+      if (signal.aborted || !collection || navigation.screen !== 'result' || collection !== commands.collection) return;
+      const data = resultViewData(collection, commands.view.sorting);
+      if (!commands.view.comparisonConflict && canExportShikimori(collection, data)) {
+        if (commands.view.comparisonError) {
+          commands.reportError(null);
+          render();
+        }
+        exportDialog.openShikimoriExportDialog(collection, data.exportGrades, source, signal, preferences);
+      }
+    } catch (error) {
+      console.error(error);
+      if (!signal.aborted && navigation.screen === 'result' && collection === commands.collection) {
+        commands.reportError(() => i18n.errors.exportFailed);
+        render();
+      }
+    } finally {
+      openingExport = false;
+    }
+  }
+
   function click(target: HTMLElement): void {
     const collection = commands.collection;
     if (!collection) return;
@@ -40,10 +73,7 @@ export function resultController({ root, commands, navigation, source, state, re
       return;
     }
     if (navigation.screen === 'result' && target.dataset.action === 'export-shikimori-json') {
-      const data = resultViewData(collection, commands.view.sorting);
-      if (!commands.view.comparisonConflict && canExportShikimori(collection, data)) {
-        openShikimoriExportDialog(collection, data.exportGrades, source, signal, preferences);
-      }
+      void showExport();
       return;
     }
     if (target.dataset.action === 'open-rating-reevaluation') {

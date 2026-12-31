@@ -53,7 +53,7 @@ export function appShell(): string {
           </div>
         </div>
         <nav aria-label="${i18n.navigation.applicationScreens}"></nav>
-        <span class="sidebar-footer">© ${new Date().getFullYear()} DocchiRank.</span>
+        <span class="sidebar-footer">© 2026–${import.meta.env.BUILD_YEAR} DocchiRank.</span>
       </aside>
       <div class="workspace">
         <main id="main-content">

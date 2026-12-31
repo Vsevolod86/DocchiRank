@@ -75,6 +75,8 @@ pnpm lint && pnpm format:check && pnpm test && pnpm build && pnpm test:e2e
 
 ## Публикация
 
+Каждое 1 января в 00:17 UTC по расписанию запускается **Publish to GitHub Pages**. После успешных проверок он публикует текущую версию `main` со всеми изменениями. Vite определяет конечный год в подписи при сборке по UTC (минимум 2027). Часы посетителя на подпись не влияют.
+
 Сценарий **Check** запускает тесты и сборку в pull request. Для выпуска запусти **Publish to GitHub Pages** вручную из ветки `main`. Он повторит проверки и опубликует `dist/`. При первой публикации выбери **GitHub Actions** в **Settings → Pages → Source**. [Настройка GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-with-a-custom-github-actions-workflow)
 
 ## Устройство проекта

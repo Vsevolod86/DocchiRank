@@ -5,6 +5,9 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   base: './',
+  define: {
+    'import.meta.env.BUILD_YEAR': Math.max(2027, new Date().getUTCFullYear()),
+  },
   // Оба языка остаются доступны без сети, даже если язык ещё не переключали.
   plugins: [
     {

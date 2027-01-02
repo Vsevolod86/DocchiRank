@@ -8,7 +8,7 @@ import { escapeHtml } from '../../shared/lib/escape-html';
 export function resultTableCells(work: Work, entry: ListEntry, fields: Readonly<WorkDisplayFields>, media: ListMedia): string {
   const { primary, secondary, translated } = displayTitles(work, fields);
   const heading = primary === null ? '' : fields.shikimoriLink
-    ? `<a href="${escapeHtml(work.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(primary)}</a>` : `<span>${escapeHtml(primary)}</span>`;
+    ? `<a href="${escapeHtml(work.url)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(primary)}</span></a>` : `<span>${escapeHtml(primary)}</span>`;
   return `<td class="result-cover">${cover(work)}</td>
     ${fields.russianTitle || fields.originalTitle || fields.status ? `<td class="result-names">
       ${primary === null ? '' : `<span class="result-primary-title" data-card-field="${translated ? 'russianTitle' : 'originalTitle'}" ${translated ? 'lang="ru"' : 'lang="und"'}>${heading}</span>`}

@@ -157,20 +157,22 @@
 
 .result-names > span, .result-names small { max-width: var(--result-title-width, none); }
 .result-names > span,
-.result-names a,
+.result-names a > span,
 .result-names small {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--text);
-    text-decoration: none;
 }
 
+.result-names a {
+    max-width: 100%;
+    vertical-align: top;
+    outline-offset: -2px;
+}
 .result-names .result-primary-title { font-weight: 600; }
 .result-names .result-secondary-title,
 .result-names small { margin-top: .15rem; color: var(--muted); font-size: .7rem; }
-.result-names a:is(:hover, :focus-visible) { color: var(--accent); text-decoration: underline; }
 
 .highlight-result-links .result-primary-title a { animation: result-link-highlight var(--result-link-highlight-duration) ease-in-out; }
 

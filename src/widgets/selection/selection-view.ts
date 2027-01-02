@@ -1,5 +1,5 @@
 import { i18n, format, plural } from '../../shared/i18n/i18n';
-import { renderEmptyState } from '../../shared/ui/status-message';
+import { renderEmptyState, renderStatusMessage } from '../../shared/ui/status-message';
 import { cardLink, renderWorkCard } from '../../entities/work/work-card';
 import { displayTitles, scoreText, statusText, title, type WorkDisplayFields } from '../../entities/work/presentation';
 import type { WorksById } from '../../entities/work/work-index';
@@ -65,6 +65,9 @@ export function selectionView(collection: Collection, state: SelectionViewOption
     <header class="selection-heading">
       ${collectionSummary(collection.profile.nickname, state.import, i18n.selection.selectionLoaded, refresh)}
       ${importError(state.import)}
+      ${state.import.skippedWorks ? renderStatusMessage({
+        className: 'import-warning small', text: plural(i18n.import.skippedWorks, state.import.skippedWorks),
+      }) : ''}
       <h1 tabindex="-1" data-selection-heading>${i18n.selection.whatShallWeCompare}</h1><p class="lead">${format(i18n.selection.selectionHint, { media: media === 'manga' ? i18n.selection.mangaAndLightNovels : i18n.import.anime })}</p>
     </header>
     ${scenarioCards(collection, state, canCompare)}

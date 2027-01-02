@@ -57,6 +57,26 @@ describe('импорт Shikimori', () => {
     for (let i = 1; i < times.length; i += 1) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(800);
   });
 
+  it.each(['anime', 'manga'] as const)('пропускает недоступные тайтлы %s и читает следующие страницы', async media => {
+    const hidden = { id: '96646267', score: 0, status: 'dropped', [media]: null };
+    const full = page([...Array.from({ length: 49 }, (_, i) => rate(i + 1, media)), hidden]);
+    const fetcher = sequence(profile, [], full, page([hidden, { ...hidden, id: '96646268' }, rate(51, media)]));
+    const onSkippedWorks = vi.fn();
+    const result = await finish(new ShikimoriSource(fetcher).load('morr', { media, onSkippedWorks }));
+    expect(result.entries).toHaveLength(50);
+    expect(result.entries.at(-1)?.workId).toBe('51');
+    expect(onSkippedWorks).toHaveBeenCalledExactlyOnceWith(2);
+  });
+
+  it('продолжает после полностью недоступной страницы, но останавливается при её повторе', async () => {
+    const full = page(Array.from({ length: 50 }, (_, i) => ({ id: i + 1, score: 0, status: 'dropped', anime: null })));
+    const fetcher = sequence(profile, [], full, full);
+    const onSkippedWorks = vi.fn();
+    await failure(new ShikimoriSource(fetcher).load('morr', { onSkippedWorks }), 'response');
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    expect(onSkippedWorks).not.toHaveBeenCalled();
+  });
+
   it('возвращает пустую коллекцию, если открытый список пуст', async () => {
     const fetcher = sequence(profile, [], page([]));
     expect((await finish(new ShikimoriSource(fetcher).load('morr'))).entries).toEqual([]);

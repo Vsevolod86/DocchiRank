@@ -41,7 +41,9 @@ export function importView(state: ImportViewOptions, importIcon: string): string
       ${renderCard({
             className: 'import-card source-panel', attributes: { 'aria-labelledby': 'source-title' }, contentMarkup: `
         <span class="panel-icon">${importIcon}</span>
-        <h2 id="source-title" class="card-title">${i18n.import.shikimoriList}</h2>
+        <h2 id="source-title" class="card-title">${format(i18n.import.shikimoriList, {
+            service: '<a href="https://shikimori.io/" target="_blank" rel="noopener noreferrer">Shikimori</a>',
+        })}</h2>
         <form id="profile-form" aria-label="${i18n.import.importProfile}">
         ${renderFormField({
             id: 'import-media', label: i18n.import.listToLoad,

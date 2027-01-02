@@ -609,7 +609,7 @@ describe('выбор групп и карточек', () => {
       linkBlocked = event.defaultPrevented;
       event.preventDefault();
     }, { once: true });
-    row.querySelector('a svg')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    row.querySelector('a[href][data-card-field="shikimoriLink"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     expect(linkBlocked).toBe(false);
     expect(store.get('demo')!.selectedIds).toContain('5114');
   });

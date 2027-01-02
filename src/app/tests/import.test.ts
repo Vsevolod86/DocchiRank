@@ -279,6 +279,22 @@ describe('карточки импорта и восстановление выб
         expect(source.enrich).not.toHaveBeenCalled();
     });
 
+    it('показывает причину и число пропусков до обновления без пропусков', async () => {
+        vi.mocked(source.load).mockImplementationOnce(async (_input, options) => {
+            options?.onProfileVerified?.(profileSnapshot().profile);
+            options?.onSkippedWorks?.(1);
+            return profileSnapshot();
+        });
+        root.querySelector<HTMLInputElement>('#profile-input')!.value = 'public-user';
+        root.querySelector<HTMLFormElement>('#profile-form')!.requestSubmit();
+        await vi.waitFor(() => {
+            expect(root.querySelector('.import-warning')?.textContent).toBe('Пропущен 1 тайтл. Shikimori не вернул данные о нём.');
+        });
+        button('[data-action="refresh"]').click();
+        await vi.waitFor(() => { expect(root.querySelector('#import-status')?.textContent).toContain('Список обновлён'); });
+        expect(root.querySelector('.import-warning')).toBeNull();
+    });
+
     it('после отказа оставляет ошибку на этапе набора и повторяет загрузку без возврата к форме', async () => {
         vi.mocked(source.load).mockImplementation(async (_input, options) => {
             options?.onProfileVerified?.(profileSnapshot().profile);
@@ -386,6 +402,9 @@ describe('карточки импорта и восстановление выб
 
     it('предлагает только импорт с сайта и отдельно восстановление копии DocchiRank', () => {
         expect(Array.from(root.querySelectorAll('.import-card h2'), heading => heading.textContent)).toEqual(['Демонстрация', 'Список Shikimori', 'Продолжить']);
+        const service = root.querySelector<HTMLAnchorElement>('#source-title a')!;
+        expect(service.href).toBe('https://shikimori.io/');
+        expect(service.target).toBe('_blank');
         expect(button('[data-action="resume-selection"]').disabled).toBe(true);
         expect(root.querySelector('#import-method, #json-import-form, .source-panel input[type="file"]')).toBeNull();
         expect(root.querySelector('#profile-form #profile-input')).not.toBeNull();

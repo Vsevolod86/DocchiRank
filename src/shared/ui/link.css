@@ -1,0 +1,30 @@
+a[target="_blank"]:not(.button) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+    text-underline-offset: 3px;
+    border-radius: 5px;
+    --link-icon: var(--muted);
+}
+
+a[target="_blank"]:not(.button):is(:hover, :focus-visible) {
+    color: var(--accent);
+    text-decoration: underline;
+    --link-icon: currentColor;
+}
+
+a[target="_blank"].button {
+    gap: 5px;
+}
+
+a[target="_blank"]::after {
+    content: '';
+    width: 13px;
+    height: 13px;
+    flex: none;
+    background-color: var(--link-icon, currentColor);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.55' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3H4Q2 3 2 5v7q0 2 2 2h7q2 0 2-2V9M9.5 2H14v4.5M14 2 7.5 8.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}

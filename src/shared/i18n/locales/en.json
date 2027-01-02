@@ -294,6 +294,10 @@
     "metadataCancelled": "Download canceled. Your list and downloaded details were saved.",
     "partialTags": "Could not load all genres and themes. Expand the group again.",
     "partialMetadata": "Some details could not be loaded. {reason}",
+    "skippedWorks": {
+      "one": "Skipped {count} title because Shikimori returned no details for it.",
+      "other": "Skipped {count} titles because Shikimori returned no details for them."
+    },
     "missingMetadata": {
       "one": "Shikimori returned no details for {count} title. It remains in your selection.",
       "other": "Shikimori returned no details for {count} titles. They remain in your selection."
@@ -310,14 +314,14 @@
     "brandMeaning": "DocchiRank combines the Japanese question {docchi} (“which of the two?”) with the English word {rank}.",
     "checkingNickname": "Checking nickname…",
     "loadList": "Load list",
-    "headline": "Find out how you really rate titles",
-    "question": "Do you always like a title you rated nine more than one you rated eight?",
-    "introduction": "Compare titles in pairs and DocchiRank will suggest scores based on your choices.",
+    "headline": "Rate titles more honestly and explore your tastes",
+    "question": "Compare titles in pairs to get a personal ranking and suggested scores.",
+    "introduction": "Collages show your favorites by genre and where your tastes differ from those of the Shikimori community.",
     "demo": "Demo",
     "demoHint": "Compare nine anime and see how you rate them.",
     "noAccountRequired": "No account required",
     "openDemo": "Open demo",
-    "shikimoriList": "Shikimori list",
+    "shikimoriList": "{service} list",
     "importProfile": "Import profile",
     "publicList": "For a public list, all you need is a nickname or link.",
     "listToLoad": "List to load",
@@ -531,7 +535,7 @@
     "close": "Close",
     "language": "Interface language",
     "pageTitle": "DocchiRank — personal rankings for anime, manga and light novels from Shikimori",
-    "description": "Compare anime, manga and light novels from your Shikimori list in pairs. DocchiRank builds your personal ranking and helps you revisit your scores."
+    "description": "Compare anime, manga and light novels from your Shikimori list to revisit your scores. Explore collages that show how your tastes compare with the community’s."
   },
   "history": {
     "comparisonHistory": "Comparison history",

@@ -9,7 +9,7 @@ import { displayTitles, scoreLabel, scoreText, statusText, title, type WorkDispl
 
 /** Даёт ссылке собственную область нажатия, не смешивая её с выбором тайтла. */
 export function cardLink(work: Work): string {
-    return `<a class="card-link" data-card-field="shikimoriLink" href="${escapeHtml(work.url)}" target="_blank" rel="noopener noreferrer" title="${i18n.animeCard.shikimoriPage}" aria-label="${format(i18n.animeCard.shikimoriPageLabel, { title: escapeHtml(title(work)) })}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3h6v6m0-6-8 8M8 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg></a>`;
+    return `<a class="card-link" data-card-field="shikimoriLink" href="${escapeHtml(work.url)}" target="_blank" rel="noopener noreferrer" title="${i18n.animeCard.shikimoriPage}" aria-label="${format(i18n.animeCard.shikimoriPageLabel, { title: escapeHtml(title(work)) })}"></a>`;
 }
 
 /** Оформление карточки и готовые элементы управления от вызывающего виджета. */

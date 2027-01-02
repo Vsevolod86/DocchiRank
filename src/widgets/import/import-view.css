@@ -84,6 +84,10 @@
     margin-bottom: 1.4rem;
 }
 
+#source-title a {
+    font-weight: inherit;
+}
+
 .source-panel label {
     font-size: .875rem;
     font-weight: 600;

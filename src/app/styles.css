@@ -5,6 +5,7 @@
 @import '../shared/styles/tokens.css';
 @import '../shared/styles/base.css';
 @import '../shared/ui/button.css';
+@import '../shared/ui/link.css';
 @import '../shared/ui/input.css';
 @import '../shared/ui/card.css';
 @import '../shared/styles/typography.css';

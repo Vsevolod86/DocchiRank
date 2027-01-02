@@ -19,6 +19,7 @@ export interface ImportStatus {
   loading: boolean;
   cancellable: boolean;
   message: string;
+  skippedWorks?: number;
   error: Readonly<{ message: string; code?: ImportErrorCode }> | null;
 }
 
@@ -67,6 +68,7 @@ export class ListImport {
   /** Убирает ошибку и задаёт новое сообщение. */
   resetFeedback(message?: () => string): void {
     this.progress = null;
+    delete this.state.skippedWorks;
     this.state.error = null;
     this.messages = message ? [message] : [];
   }
@@ -106,9 +108,11 @@ export class ListImport {
     }
     this.state.profileInput = nickname;
     const options = this.start('profile');
+    let skippedWorks = 0;
     try {
       const snapshot = await this.sources.shikimori.load(nickname, {
         ...options, media,
+        onSkippedWorks: count => { skippedWorks = count; },
         onProfileVerified: profile => {
           if (options.signal !== this.controller?.signal || options.signal?.aborted) return;
           this.state.profileInput = profile.nickname;
@@ -118,6 +122,7 @@ export class ListImport {
       });
       if (this.disposed || options.signal?.aborted) return;
       await this.applyImportedList(snapshot, refresh);
+      if (skippedWorks) this.state.skippedWorks = skippedWorks;
     } catch (error) {
       this.messages = [];
       if (error instanceof ImportError && error.code === 'cancelled') this.messages = [() => error.message];

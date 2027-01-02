@@ -2,7 +2,7 @@ import { SHIKIMORI_REQUESTS } from '../../config/shikimori';
 import type { ListEntry } from '../../entities/work/list-entry';
 import type { Profile, SourceSnapshot } from '../../entities/collection/list';
 import { isWorkKind, type ListMedia, type Work, type WorkTag } from '../../entities/work/model';
-import type { ImportOptions } from '../list-source';
+import type { ListLoadOptions } from '../list-source';
 import { ImportError, readRank, isListStatus, SHIKIMORI_ORIGIN } from './api-data';
 
 /** Проверяет обязательные поля профиля на публичной границе API. */
@@ -17,10 +17,11 @@ export function parseProfile(value: unknown): Profile {
 /** Собирает страницы одного профиля и публикует снимок только после загрузки всего списка. */
 export async function collectShikimoriList(
   readPage: (page: number, loaded: number) => Promise<{ profile: Profile; result: unknown }>,
-  options: ImportOptions,
+  options: ListLoadOptions,
   media: ListMedia = 'anime',
 ): Promise<SourceSnapshot> {
-  const byWork = new Map<string, ReturnType<typeof parseRatesPage>[number]>();
+  const byWork = new Map<string, ParsedRate>();
+  const skipped = new Set<string>();
   const rateOwners = new Map<string, string>();
   const importedAt = new Date().toISOString();
   let profile: Profile | undefined;
@@ -28,21 +29,27 @@ export async function collectShikimoriList(
     const response = await readPage(page, byWork.size);
     if (profile && profile.id !== response.profile.id) throw invalidResponse();
     profile = response.profile;
-    const rates = parseRatesPage(response.result, importedAt, media);
+    const { rates, skippedIds, rawCount } = parseRatesPage(response.result, importedAt, media);
     const previousSize = byWork.size;
+    const previousSkipped = skipped.size;
+    for (const id of skippedIds) {
+      if (!rateOwners.has(id)) skipped.add(id);
+    }
     for (const rate of rates) {
+      skipped.delete(rate.entry.id);
       const owner = rateOwners.get(rate.entry.id);
       if (owner && owner !== rate.anime.id) throw invalidResponse();
       rateOwners.set(rate.entry.id, rate.anime.id);
       byWork.set(rate.anime.id, rate);
     }
     options.onProgress?.({ stage: 'entries', loaded: byWork.size });
-    if (rates.length < SHIKIMORI_REQUESTS.listPageSize) break;
-    if (byWork.size === previousSize) {
+    if (rawCount < SHIKIMORI_REQUESTS.listPageSize) break;
+    if (byWork.size === previousSize && skipped.size <= previousSkipped) {
       throw new ImportError('response', { key: 'repeatedPage' });
     }
   }
   if (options.signal?.aborted) throw cancelledImport();
+  if (skipped.size) options.onSkippedWorks?.(skipped.size);
   return { profile, media,
     works: Array.from(byWork.values(), rate => rate.anime), entries: Array.from(byWork.values(), rate => rate.entry) };
 }
@@ -52,30 +59,40 @@ export function cancelledImport(): ImportError {
   return new ImportError('cancelled', { key: 'cancelled' });
 }
 
-/** Проверяет страницу, сохраняя пользовательскую и дробную общую оценку отдельно. */
-export function parseRatesPage(value: unknown, importedAt: string, media: ListMedia = 'anime'): { anime: Work; entry: ListEntry }[] {
+interface ParsedRate { anime: Work; entry: ListEntry }
+
+/** Сохраняет исходный размер страницы для пагинации даже при недоступных тайтлах. */
+export function parseRatesPage(value: unknown, importedAt: string, media: ListMedia = 'anime') {
   const response = record(value);
   if (response.errors !== undefined && (!Array.isArray(response.errors) || response.errors.length > 0)) {
     throw new ImportError('response', { key: 'incompleteList' });
   }
   const rates = record(response.data).userRates;
   if (!Array.isArray(rates) || rates.length > SHIKIMORI_REQUESTS.listPageSize) throw invalidResponse();
-  return rates.map(value => {
+  const skippedIds: string[] = [];
+  const parsed: ParsedRate[] = [];
+  for (const value of rates) {
     const rate = record(value);
     const score = rate.score;
     if (typeof score !== 'number' || !Number.isInteger(score) || score < 0 || score > 10 || !isListStatus(rate.status)) {
       throw invalidResponse();
     }
+    const id = identifier(rate.id);
+    if (rate[media] === null) {
+      skippedIds.push(id);
+      continue;
+    }
     const anime = parseWork(rate[media], media);
-    return {
+    parsed.push({
       anime,
       entry: {
-        id: identifier(rate.id), workId: anime.id, status: rate.status,
+        id, workId: anime.id, status: rate.status,
         ...readRank(rate.text),
         originalScore: score === 0 ? null : score as ListEntry['originalScore'], importedAt,
       },
-    };
-  });
+    });
+  }
+  return { rates: parsed, skippedIds, rawCount: rates.length };
 }
 
 /** Проверяет публичный пакет произведений, отклоняя частичный ответ GraphQL и неверную форму. */

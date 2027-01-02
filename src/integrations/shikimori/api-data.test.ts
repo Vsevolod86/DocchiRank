@@ -21,7 +21,7 @@ describe('ввод профиля', () => {
 describe('ответы списка', () => {
   it('получает тип произведения из GraphQL и отклоняет неподдерживаемое значение', () => {
     const rate = { id: '1001', score: 8, status: 'completed', anime: { id: '1', name: 'Anime', url: '/animes/1', kind: 'movie' } };
-    expect(parseRatesPage({ data: { userRates: [rate] } }, 'time')[0]!.anime.kind).toBe('movie');
+    expect(parseRatesPage({ data: { userRates: [rate] } }, 'time').rates[0]!.anime.kind).toBe('movie');
     rate.anime.kind = 'book';
     expect(() => parseRatesPage({ data: { userRates: [rate] } }, 'time')).toThrow(ImportError);
   });
@@ -30,7 +30,7 @@ describe('ответы списка', () => {
     const [result] = parseRatesPage({ data: { userRates: [{
       id: '1001', score: 0, status: 'planned', text: 'Заметка\r\nDocchiRank: 42;',
       anime: { id: '1', name: 'Anime', russian: '', url: '/animes/1', poster: { mainUrl: '/uploads/poster.webp' } },
-    }] } }, 'import-time');
+    }] } }, 'import-time').rates;
     expect(result).toEqual({
       anime: { id: '1', name: 'Anime', russian: null, url: 'https://shikimori.io/animes/1', coverUrl: 'https://shikimori.io/uploads/poster.webp', communityScore: null, kind: null },
       entry: { id: '1001', workId: '1', originalRank: 42, originalScore: null, status: 'planned', importedAt: 'import-time' },
@@ -41,7 +41,7 @@ describe('ответы списка', () => {
     const [result] = parseRatesPage({ data: { userRates: [{
       id: '1001', score: 7, status: 'completed',
       anime: { id: '1', name: 'Anime', url: '/animes/1', score: 8.76 },
-    }] } }, 'time');
+    }] } }, 'time').rates;
     expect(result!.anime.communityScore).toBe(8.76);
     expect(result!.entry.originalScore).toBe(7);
   });
@@ -50,7 +50,7 @@ describe('ответы списка', () => {
     const [result] = parseRatesPage({ data: { userRates: [{
       id: '1001', score: 9, status: 'completed',
       anime: { id: '1', name: 'Anime', url: '/animes/1', score },
-    }] } }, 'time');
+    }] } }, 'time').rates;
     expect(result!.anime.communityScore).toBeNull();
     expect(result!.entry.originalScore).toBe(9);
   });
@@ -63,13 +63,13 @@ describe('ответы списка', () => {
   });
 
   it('отличает пустой список от частичного ответа GraphQL и неверной формы JSON', () => {
-    expect(parseRatesPage({ data: { userRates: [] } }, 'time')).toEqual([]);
+    expect(parseRatesPage({ data: { userRates: [] } }, 'time').rates).toEqual([]);
     expect(() => parseRatesPage({ data: { userRates: [] }, errors: [{ message: 'Partial' }] }, 'time')).toThrow(ImportError);
     expect(() => parseRatesPage({ data: null }, 'time')).toThrow(ImportError);
   });
 
   it.each([
-    { score: 11 }, { score: '8' }, { status: 'unknown' },
+    { score: 11 }, { score: '8' }, { status: 'unknown' }, { anime: undefined }, { anime: null, id: '' },
     { anime: { id: '1', name: 'Anime', url: 'javascript:alert(1)', poster: null } },
   ])('отклоняет повреждённые значения, а не подменяет их данными', fields => {
     const rate = { id: '1001', score: 8, status: 'completed', anime: { id: '1', name: 'Anime', russian: null, url: '/animes/1', poster: null }, ...fields };

@@ -20,6 +20,8 @@ export interface ListLoadOptions extends ImportOptions {
   media?: ListMedia;
   /** Уведомляет об успешной проверке профиля перед обращением к списку. */
   onProfileVerified?: (profile: Profile) => void;
+  /** Число записей без доступного произведения после загрузки всех страниц. */
+  onSkippedWorks?: (count: number) => void;
 }
 
 /** Источник списка, изолированный от выбора произведений, сортировки и хранения. */
